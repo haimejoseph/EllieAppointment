@@ -1,8 +1,28 @@
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Migrations;
 using EllieAppointment.Web.Components;
+using Serilog;
+using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSerilog((services, logger) =>
+{
+    logger
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+
+    // Readable text locally; one JSON object per line when deployed, so log tools can search by field.
+    if (builder.Environment.IsDevelopment())
+    {
+        logger.WriteTo.Console();
+    }
+    else
+    {
+        logger.WriteTo.Console(new RenderedCompactJsonFormatter());
+    }
+});
 
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 
@@ -18,6 +38,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
+app.UseSerilogRequestLogging();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

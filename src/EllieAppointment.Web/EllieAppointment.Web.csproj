@@ -7,6 +7,7 @@
   <ItemGroup>
     <!-- Needed by dotnet-ef, which uses this project as its startup project. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
 
   <ItemGroup>
