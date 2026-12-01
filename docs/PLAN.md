@@ -9,7 +9,7 @@ Each phase is a vertical slice: build it, test it, commit it, then move on.
 ---
 
 ## Vocabulary
-- **Client**: a paying business. Database column `ClientId` (renamed from the earlier "Tenant").
+- **Client**: a paying business. Property `ClientId`, database column `client_id` (renamed from the earlier "Tenant").
 - **Branch**: a location of a client, with its own address, hours, and staff. Column `BranchId`.
 - **Appointment**: a time slot a customer reserves with a staff member for a service. Used in code, database, and screens.
 - **Customer**: an end user who makes appointments with a client. No login.
@@ -39,6 +39,7 @@ Each phase is a vertical slice: build it, test it, commit it, then move on.
 
 ## Technical decisions
 - **Stack:** .NET 11, Blazor, EF Core code first, PostgreSQL. Confirm package versions in Phase 0.
+- **Database naming:** snake_case tables and columns (`client_id`, `staff_id`) through EFCore.NamingConventions (Apache-2.0), so the raw SQL for row-level security and exclusion constraints needs no quoting. C# keeps PascalCase (`ClientId`).
 - **Render modes:** Static SSR for the public site (fast, SEO); Interactive Server for client admin and super-admin. Use `IDbContextFactory` in interactive components.
 - **UI:** MudBlazor (MIT) for admin only. The public site uses custom CSS with design tokens.
 - **Solution layout** (`EllieAppointment.sln`, `src/` and `tests/`): `Domain`, `Application`, `Infrastructure`, `Migrations`, `Api` (class library hosted inside Web via `app.MapEllieApi()`), `Web` (the one runnable app). Test projects: `Domain.Tests`, `Application.Tests`, `Infrastructure.Tests` (Testcontainers), `Api.Tests`, `Web.Tests`, `Architecture.Tests` (NetArchTest).
@@ -82,7 +83,7 @@ Tips:
 ## Before you start (your tasks, not Claude's)
 - [ ] Create a Resend account before Phase 2.
 - [ ] Buy the product domain before Phase 5. Emailing real customers needs a verified sending domain (check current Resend requirements).
-- [ ] Install: .NET 11 SDK, Docker Desktop, Git, an IDE (Visual Studio, Rider, or VS Code).
+- [x] Install: .NET 11 SDK, Docker Desktop, Git, an IDE (Visual Studio, Rider, or VS Code).
 - [ ] Create the Azure DevOps project and a private Azure Repos repository.
 
 ---
