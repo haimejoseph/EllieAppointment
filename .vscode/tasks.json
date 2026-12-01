@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start database",
+      "detail": "docker compose up: starts local PostgreSQL if needed and waits until it is healthy",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "--detach", "--wait", "db"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build Web",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "build",
+        "${workspaceFolder}/src/EllieAppointment.Web/EllieAppointment.Web.csproj",
+        "/property:GenerateFullPaths=true",
+        "/consoleloggerparameters:NoSummary"
+      ],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Start database and build Web",
+      "dependsOn": ["Start database", "Build Web"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}

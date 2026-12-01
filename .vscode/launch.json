@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "EllieAppointment.Web",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Start database and build Web",
+      "program": "${workspaceFolder}/src/EllieAppointment.Web/bin/Debug/net11.0/EllieAppointment.Web.dll",
+      "cwd": "${workspaceFolder}/src/EllieAppointment.Web",
+      // Same environment and URL as `dotnet run`. Development matters: user-secrets (the database connection) load only there.
+      "launchSettingsFilePath": "${workspaceFolder}/src/EllieAppointment.Web/Properties/launchSettings.json",
+      "launchSettingsProfile": "http",
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)"
+      }
+    }
+  ]
+}
