@@ -25,6 +25,7 @@ function Get-UserSecret([string] $key) {
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     dotnet tool restore
+    dotnet restore
 
     $connectionString = Get-UserSecret $connectionStringKey
     if ($connectionString) {
