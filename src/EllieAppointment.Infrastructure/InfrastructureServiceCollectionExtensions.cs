@@ -12,7 +12,8 @@ public static class InfrastructureServiceCollectionExtensions
 
     /// <summary>
     /// Registers <see cref="AppDbContext"/> through <see cref="IDbContextFactory{TContext}"/>, which interactive
-    /// components need. Tables and columns use snake_case names so raw SQL needs no quoting.
+    /// components need, and a health check that the database is reachable.
+    /// Tables and columns use snake_case names so raw SQL needs no quoting.
     /// </summary>
     /// <param name="services">The application's services.</param>
     /// <param name="migrationsAssembly">The assembly holding the EF Core migrations, passed in by the composition root.</param>
@@ -25,6 +26,8 @@ public static class InfrastructureServiceCollectionExtensions
                 ReadConnectionString(serviceProvider.GetRequiredService<IConfiguration>()),
                 npgsql => npgsql.MigrationsAssembly(migrationsAssembly))
             .UseSnakeCaseNamingConvention());
+
+        services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
         return services;
     }

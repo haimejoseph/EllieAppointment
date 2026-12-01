@@ -12,7 +12,7 @@ pwsh scripts/dev-setup.ps1
 dotnet run --project src/EllieAppointment.Web
 ```
 
-Then open http://localhost:5000.
+Then open http://localhost:5000. http://localhost:5000/health answers `Healthy` when the database is reachable.
 
 `dev-setup.ps1` is safe to run again. It restores the repo's .NET tools (`dotnet-ef`), keeps a random local
 database password in the Web project's user-secrets and in `.env` (git-ignored), starts PostgreSQL 18 in

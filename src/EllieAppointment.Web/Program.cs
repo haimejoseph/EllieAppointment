@@ -1,3 +1,4 @@
+using EllieAppointment.Api;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Migrations;
 using EllieAppointment.Web.Components;
@@ -25,6 +26,7 @@ builder.Services.AddSerilog((services, logger) =>
 });
 
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
+builder.Services.AddEllieApi();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -41,6 +43,7 @@ app.UseHttpsRedirection();
 app.UseSerilogRequestLogging();
 
 app.MapStaticAssets();
+app.MapEllieApi();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
