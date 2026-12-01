@@ -1,6 +1,10 @@
+using EllieAppointment.Infrastructure;
+using EllieAppointment.Migrations;
 using EllieAppointment.Web.Components;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EllieAppointment.Infrastructure\EllieAppointment.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Migrations\EllieAppointment.Migrations.csproj" />
+  </ItemGroup>
+</Project>
