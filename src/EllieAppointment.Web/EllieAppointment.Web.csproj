@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EllieAppointment.Api\EllieAppointment.Api.csproj" />
+    <ProjectReference Include="..\EllieAppointment.Application\EllieAppointment.Application.csproj" />
+    <ProjectReference Include="..\EllieAppointment.Infrastructure\EllieAppointment.Infrastructure.csproj" />
+    <ProjectReference Include="..\EllieAppointment.Migrations\EllieAppointment.Migrations.csproj" />
+  </ItemGroup>
+</Project>

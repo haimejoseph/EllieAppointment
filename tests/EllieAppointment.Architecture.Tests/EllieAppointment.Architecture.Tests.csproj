@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EllieAppointment.Domain\EllieAppointment.Domain.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Application\EllieAppointment.Application.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Infrastructure\EllieAppointment.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Migrations\EllieAppointment.Migrations.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Api\EllieAppointment.Api.csproj" />
+    <ProjectReference Include="..\..\src\EllieAppointment.Web\EllieAppointment.Web.csproj" />
+  </ItemGroup>
+</Project>

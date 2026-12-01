@@ -1,0 +1,6 @@
+# Test names read as sentences (Health_returns_503_when_a_check_fails) and test methods are
+# never called by name, so the PascalCase and Async-suffix rules do not apply here.
+
+[*.cs]
+dotnet_naming_rule.async_methods_end_in_async.severity = none
+dotnet_naming_rule.types_and_members_are_pascal_case.severity = none
