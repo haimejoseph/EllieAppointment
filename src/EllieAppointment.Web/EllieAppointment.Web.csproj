@@ -1,6 +1,7 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>adadceff-0669-4bad-b53b-90d56a9ae800</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

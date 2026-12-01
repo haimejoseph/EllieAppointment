@@ -1,0 +1,23 @@
+# Local development database. The password comes from .env, which scripts/dev-setup.ps1 creates.
+name: ellieappointment
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ellieappointment
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/dev-setup.ps1 to create .env}
+    ports:
+      # 5432 is often taken by a locally installed PostgreSQL.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      # PostgreSQL 18+ images keep data in a version-specific folder below /var/lib/postgresql.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ellieappointment"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  db-data:
