@@ -1,6 +1,8 @@
 using System.Reflection;
 using EllieAppointment.Application.Hosting;
+using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Infrastructure.Email;
+using EllieAppointment.Infrastructure.SuperAdmin;
 using EllieAppointment.Infrastructure.Hosting;
 using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +53,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHostedService<DatabaseRoleGuard>();
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
         services.AddSingleton<DemoDataSeeder>();
+        services.AddSingleton<IClientAdministrationStore, ClientAdministrationStore>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddEmail();
 

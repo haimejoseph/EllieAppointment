@@ -31,4 +31,10 @@ public sealed class ClientDomain : ClientOwnedEntity
     public bool IsVerified { get; private set; }
 
     public DateTimeOffset CreatedUtc { get; private set; }
+
+    /// <summary>The super-admin checked the DNS; from now on the hostname serves the client's site.</summary>
+    public void Verify() => IsVerified = true;
+
+    /// <summary>Only <see cref="ClientDomainSet"/> changes this, so a client keeps at most one primary hostname.</summary>
+    internal void SetPrimary(bool isPrimary) => IsPrimary = isPrimary;
 }

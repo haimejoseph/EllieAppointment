@@ -1,7 +1,8 @@
 namespace EllieAppointment.Domain.Clients;
 
 /// <summary>
-/// Subscription status. Phase 2 adds the rules (sign-in blocked, public pages unavailable); Phase 1 only stores it.
+/// Subscription status. Only <see cref="Active"/> lets owners and branch managers sign in and keeps the public
+/// pages open. Changed by the super-admin, never automatically.
 /// </summary>
 public enum ClientStatus
 {

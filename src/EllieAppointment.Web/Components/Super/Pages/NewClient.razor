@@ -1,0 +1,95 @@
+@page "/super/clients/new"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.Hosting
+@using EllieAppointment.Application.SuperAdmin
+@using EllieAppointment.Domain
+@using EllieAppointment.Domain.Clients
+@inject CreateClientHandler Handler
+@inject HostSettings Hosts
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Add client</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">Add client</MudText>
+
+<MudPaper Class="pa-6" Elevation="1" Style="max-width:720px">
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-4">@_error</MudAlert>
+    }
+
+    <MudText Typo="Typo.h6">Business</MudText>
+    <MudTextField T="string" Value="_name" ValueChanged="NameChanged" Label="Business name" Required="true" MaxLength="200" Immediate="true" Class="mb-2" />
+    <MudTextField @bind-Value="_slug" Label="Subdomain" Required="true" MaxLength="63" Immediate="true"
+                  HelperText="@($"The client's address: {(_slug.Length > 0 ? _slug : "subdomain")}.{Hosts.RootDomain}")" Class="mb-2" />
+    <MudStack Row="true" Spacing="4" Class="mb-2">
+        <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="SuperAdminDisplay.SearchTimeZonesAsync" Label="Time zone" MaxItems="null" Strict="true" />
+        <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" Style="max-width:120px" />
+        <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" Style="max-width:140px" />
+    </MudStack>
+    <MudTextField @bind-Value="_firstBranchName" Label="First branch name" Required="true" MaxLength="200" Class="mb-6" />
+
+    <MudText Typo="Typo.h6">Owner</MudText>
+    <MudText Typo="Typo.body2" Class="mb-2">The owner gets an email to set a password. Leave both empty to invite later.</MudText>
+    <MudTextField @bind-Value="_ownerName" Label="Owner's name" MaxLength="200" Class="mb-2" />
+    <MudTextField @bind-Value="_ownerEmail" Label="Owner's email" InputType="InputType.Email" MaxLength="254" Class="mb-6" />
+
+    <MudStack Row="true" Spacing="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CreateAsync" Disabled="_saving">Add client</MudButton>
+        <MudButton Href="/super/clients" Variant="Variant.Text">Cancel</MudButton>
+    </MudStack>
+</MudPaper>
+
+@code {
+    private string _name = "";
+    private string _slug = "";
+    private bool _slugEdited;
+    private string? _timeZone = Client.DefaultTimeZone;
+    private string _currency = Client.DefaultCurrency;
+    private int _branchLimit = 1;
+    private string _firstBranchName = "Main";
+    private string? _ownerName;
+    private string? _ownerEmail;
+    private string? _error;
+    private bool _saving;
+
+    private void NameChanged(string name)
+    {
+        // The subdomain follows the name until it is edited by hand.
+        _slugEdited |= _slug.Length > 0 && _slug != Slugs.FromName(_name);
+        _name = name;
+        if (!_slugEdited)
+        {
+            _slug = Slugs.FromName(name);
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        _saving = true;
+        _error = null;
+        var result = await Handler.HandleAsync(
+            new CreateClientRequest(_name, _slug, _timeZone ?? "", _currency, _branchLimit, _firstBranchName, _ownerName, _ownerEmail),
+            CancellationToken.None);
+        _saving = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        if (result.Value!.Warning is { } warning)
+        {
+            Snackbar.Add(warning, Severity.Warning);
+        }
+        else
+        {
+            Snackbar.Add($"{_name.Trim()} was added.", Severity.Success);
+        }
+
+        Navigation.NavigateTo($"/super/clients/{result.Value.ClientId}");
+    }
+}

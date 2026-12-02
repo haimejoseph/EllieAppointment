@@ -35,6 +35,12 @@ public sealed class SystemDataAccessTests
 
         // Reads a user's client status at sign-in and on every session check.
         "EllieAppointment.Infrastructure.Accounts.ClientAccessChecker",
+
+        // Names the business in a re-sent invite; the account itself comes through Identity.
+        "EllieAppointment.Infrastructure.Accounts.AdminAccountService",
+
+        // The super-admin's client management, across all clients.
+        "EllieAppointment.Infrastructure.SuperAdmin.ClientAdministrationStore",
     ];
 
     [Fact]

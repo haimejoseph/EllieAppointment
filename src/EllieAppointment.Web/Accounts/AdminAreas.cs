@@ -17,7 +17,6 @@ public static class AdminAreas
     public const string RecoveryCode = "/account/recovery-code";
     public const string SetupAuthenticator = "/account/setup-authenticator";
     public const string ForgotPassword = "/account/forgot-password";
-    public const string SetPassword = "/account/set-password";
     public const string AccessDenied = "/account/access-denied";
     public const string Logout = "/account/logout";
 

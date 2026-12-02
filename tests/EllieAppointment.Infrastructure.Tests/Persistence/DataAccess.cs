@@ -1,5 +1,6 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Clients;
+using EllieAppointment.Application.Email;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Infrastructure.Accounts;
@@ -27,7 +28,10 @@ internal sealed class DataAccess : IAsyncDisposable
 
     public DataAccess(TestDatabase database)
     {
-        var configuration = new ConfigurationBuilder().AddInMemoryCollection(database.Configuration).Build();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(database.Configuration)
+            .AddInMemoryCollection(new Dictionary<string, string?> { [AccountLinks.AdminUrlKey] = "https://admin.example.com" })
+            .Build();
 
         _services = new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
@@ -36,6 +40,8 @@ internal sealed class DataAccess : IAsyncDisposable
             .AddScoped<TestClientContext>()
             .AddScoped<IClientContext>(services => services.GetRequiredService<TestClientContext>())
             .AddInfrastructure(MigrationsAssembly.Instance)
+            .AddSingleton<IEmailSender>(Emails)
+            .AddAdminIdentity().Services
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }
 
@@ -72,6 +78,12 @@ internal sealed class DataAccess : IAsyncDisposable
         scope.ServiceProvider.GetRequiredService<TestClientContext>().ClientId = clientId;
         return scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(cancellationToken);
     }
+
+    /// <summary>Every email sent through these services.</summary>
+    public RecordingEmailSender Emails { get; } = new();
+
+    public T Get<T>()
+        where T : notnull => _services.GetRequiredService<T>();
 
     public ISystemDbContextFactory SystemFactory => _services.GetRequiredService<ISystemDbContextFactory>();
 

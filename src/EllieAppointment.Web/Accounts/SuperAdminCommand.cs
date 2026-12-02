@@ -12,7 +12,7 @@ namespace EllieAppointment.Web.Accounts;
 public static class SuperAdminCommand
 {
     public const string Name = "create-super-admin";
-    public const string AdminUrlKey = "Hosting:AdminUrl";
+    public const string AdminUrlKey = AccountLinks.AdminUrlKey;
 
     /// <returns>The process exit code.</returns>
     public static async Task<int> RunAsync(IServiceProvider services, IReadOnlyList<string> args, TextWriter output)

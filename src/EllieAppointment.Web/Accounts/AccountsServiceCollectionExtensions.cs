@@ -1,7 +1,6 @@
 using System.Threading.RateLimiting;
 using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Components.Authorization;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -47,36 +46,11 @@ public static class AccountsServiceCollectionExtensions
             };
         });
 
-        services.AddIdentityCore<AppUser>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-                options.SignIn.RequireConfirmedAccount = false;
-
-                // Length over composition rules (OWASP ASVS 2.1).
-                options.Password.RequiredLength = 12;
-                options.Password.RequireDigit = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireNonAlphanumeric = false;
-
-                options.Lockout.AllowedForNewUsers = true;
-                options.Lockout.MaxFailedAccessAttempts = 5;
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-
-                options.Tokens.AuthenticatorIssuer = "EllieAppointment";
-            })
+        services.AddAdminIdentity()
             .AddSignInManager<AppSignInManager>()
-            .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>()
-            .AddDefaultTokenProviders()
-            .AddAccountStore();
+            .AddClaimsPrincipalFactory<AppClaimsPrincipalFactory>();
 
-        // Password-set links (forgotten password, first super-admin) expire after a few hours.
-        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(3));
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = RevalidatingAuthenticationStateProvider.Interval);
-
-        // A fixed name, so the create-super-admin command and the running app share keys. Keys are persisted for
-        // deployed servers in Phase 10.
-        services.AddDataProtection().SetApplicationName("EllieAppointment");
 
         services.AddAuthorization(AdminPolicies.Configure);
 

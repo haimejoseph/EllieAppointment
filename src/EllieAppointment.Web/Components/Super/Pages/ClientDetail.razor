@@ -1,0 +1,300 @@
+@page "/super/clients/{ClientId:guid}"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.Accounts
+@using EllieAppointment.Application.SuperAdmin
+@using EllieAppointment.Domain
+@using EllieAppointment.Domain.Clients
+@inject IClientAdministrationStore Store
+@inject IAdminAccounts Accounts
+@inject ClientSettingsHandler Settings
+@inject ClientDomainsHandler Domains
+@inject ClientAccountsHandler AccountsHandler
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<PageTitle>@(_client?.Name ?? "Client")</PageTitle>
+
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning">This client does not exist. <MudLink Href="/super/clients">Back to clients</MudLink></MudAlert>
+}
+else if (_client is { } client)
+{
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudText Typo="Typo.h4">@client.Name</MudText>
+            <ClientStatusChip Status="client.Status" />
+        </MudStack>
+        <MudStack Row="true" Spacing="2">
+            @if (client.Status == ClientStatus.Active)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Suspended)">Suspend</MudButton>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Success" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Active)">Reactivate</MudButton>
+            }
+            @if (client.Status != ClientStatus.Cancelled)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Cancelled)">Mark cancelled</MudButton>
+            }
+        </MudStack>
+    </MudStack>
+
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Settings</MudText>
+                <MudTextField @bind-Value="_name" Label="Business name" MaxLength="200" Class="mb-2" />
+                <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="SuperAdminDisplay.SearchTimeZonesAsync" Label="Time zone" MaxItems="null" Strict="true" Class="mb-2" />
+                <MudStack Row="true" Spacing="4" Class="mb-2">
+                    <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" />
+                    <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" />
+                </MudStack>
+                <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Branches (@client.Branches.Count(branch => branch.IsActive) active of @client.BranchLimit)</MudText>
+                <MudList T="string" Dense="true">
+                    @foreach (var branch in client.Branches)
+                    {
+                        <MudListItem T="string" Icon="@Icons.Material.Filled.Store">
+                            @branch.Name @(branch.IsActive ? "" : "(inactive)")
+                        </MudListItem>
+                    }
+                </MudList>
+                <MudText Typo="Typo.body2">The owner manages branches from their admin area.</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Addresses</MudText>
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var domain in client.Domains)
+                        {
+                            <tr>
+                                <td>@domain.Hostname</td>
+                                <td>
+                                    @if (domain.IsPrimary)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">Main</MudChip>
+                                    }
+                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(domain.IsVerified ? Color.Success : Color.Warning)">
+                                        @(domain.IsVerified ? "Verified" : "Not verified")
+                                    </MudChip>
+                                </td>
+                                <td style="text-align:right">
+                                    @if (!domain.IsVerified)
+                                    {
+                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => VerifyDomainAsync(domain)">Mark verified</MudButton>
+                                    }
+                                    else if (!domain.IsPrimary)
+                                    {
+                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => MakePrimaryAsync(domain)">Make main</MudButton>
+                                    }
+                                    @if (!domain.IsPrimary)
+                                    {
+                                        <MudButton Size="Size.Small" Color="Color.Error" Disabled="_busy" OnClick="() => RemoveDomainAsync(domain)">Remove</MudButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End" Class="mt-3">
+                    <MudTextField @bind-Value="_newHostname" Label="Add the client's own domain" Placeholder="bellasalon.com" MaxLength="253" />
+                    <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="AddDomainAsync">Add</MudButton>
+                </MudStack>
+                <MudText Typo="Typo.body2" Class="mt-2">
+                    A new domain is not served until you mark it verified, after checking that its DNS points to this server.
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Admin accounts</MudText>
+                @if (_accounts.Count == 0)
+                {
+                    <MudText Typo="Typo.body2" Class="mb-2">No accounts yet.</MudText>
+                }
+                else
+                {
+                    <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                        <tbody>
+                            @foreach (var account in _accounts)
+                            {
+                                <tr>
+                                    <td>@account.FullName</td>
+                                    <td>@account.Email</td>
+                                    <td>@(account.Kind == AccountKind.Owner ? "Owner" : "Branch manager")</td>
+                                    <td>@AccountState(account)</td>
+                                    <td style="text-align:right">
+                                        @if (!account.HasPassword)
+                                        {
+                                            <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => ResendInviteAsync(account)">Resend invite</MudButton>
+                                        }
+                                        @if (account.HasAuthenticator)
+                                        {
+                                            <MudButton Size="Size.Small" Color="Color.Warning" Disabled="_busy" OnClick="() => ResetAuthenticatorAsync(account)">Reset authenticator</MudButton>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </MudSimpleTable>
+                }
+
+                @if (!_accounts.Any(account => account.Kind == AccountKind.Owner))
+                {
+                    <MudText Typo="Typo.subtitle2">Invite the owner</MudText>
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
+                        <MudTextField @bind-Value="_ownerName" Label="Owner's name" MaxLength="200" />
+                        <MudTextField @bind-Value="_ownerEmail" Label="Owner's email" InputType="InputType.Email" MaxLength="254" />
+                        <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="InviteOwnerAsync">Invite</MudButton>
+                    </MudStack>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}
+
+@code {
+    private ClientDetails? _client;
+    private IReadOnlyList<AdminAccountInfo> _accounts = [];
+    private bool _notFound;
+    private bool _busy;
+
+    private string _name = "";
+    private string? _timeZone;
+    private string _currency = "";
+    private int _branchLimit;
+    private string? _newHostname;
+    private string? _ownerName;
+    private string? _ownerEmail;
+
+    [Parameter]
+    public Guid ClientId { get; set; }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _client = await Store.GetAsync(ClientId, CancellationToken.None);
+        _notFound = _client is null;
+        if (_client is null)
+        {
+            return;
+        }
+
+        _accounts = await Accounts.ListForClientAsync(ClientId, CancellationToken.None);
+        _name = _client.Name;
+        _timeZone = _client.TimeZone;
+        _currency = _client.Currency;
+        _branchLimit = _client.BranchLimit;
+    }
+
+    private static string AccountState(AdminAccountInfo account) => account switch
+    {
+        { IsLockedOut: true } => "Locked for a few minutes",
+        { HasPassword: false } => "Invite not accepted yet",
+        { HasAuthenticator: false } => "Authenticator not set up",
+        _ => "Active",
+    };
+
+    private Task SaveSettingsAsync() =>
+        RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit), CancellationToken.None), "Settings saved.");
+
+    private async Task ChangeStatusAsync(ClientStatus status)
+    {
+        var (title, message) = status switch
+        {
+            ClientStatus.Suspended => ("Suspend client?", "The owner and branch managers will be signed out within a minute and cannot sign in. Nothing is deleted."),
+            ClientStatus.Cancelled => ("Mark as cancelled?", "The owner and branch managers cannot sign in. Nothing is deleted; you can reactivate the client later."),
+            _ => ("Reactivate client?", "The owner and branch managers can sign in again."),
+        };
+
+        if (await Dialogs.ShowMessageBoxAsync(title, message, yesText: "Yes", cancelText: "Cancel") == true)
+        {
+            await RunAsync(() => Settings.ChangeStatusAsync(ClientId, status, CancellationToken.None), $"The client is now {status.ToString().ToLowerInvariant()}.");
+        }
+    }
+
+    private Task AddDomainAsync() =>
+        RunAsync(async () =>
+        {
+            var result = await Domains.AddAsync(ClientId, _newHostname ?? "", CancellationToken.None);
+            if (result.Succeeded)
+            {
+                _newHostname = null;
+            }
+
+            return result;
+        }, "The domain was added. Mark it verified once its DNS is set.");
+
+    private Task DomainActionAsync(Func<Guid, Guid, CancellationToken, Task<Result>> action, Guid domainId, string success) =>
+        RunAsync(() => action(ClientId, domainId, CancellationToken.None), success);
+
+    private Task VerifyDomainAsync(ClientDomainInfo domain) =>
+        DomainActionAsync(Domains.VerifyAsync, domain.Id, $"{domain.Hostname} is verified.");
+
+    private Task MakePrimaryAsync(ClientDomainInfo domain) =>
+        DomainActionAsync(Domains.MakePrimaryAsync, domain.Id, $"{domain.Hostname} is now the main address.");
+
+    private Task ResendInviteAsync(AdminAccountInfo account) =>
+        AccountActionAsync(AccountsHandler.ResendInviteAsync, account.Id, "The invite was sent again.");
+
+    private async Task RemoveDomainAsync(ClientDomainInfo domain)
+    {
+        if (await Dialogs.ShowMessageBoxAsync("Remove address?", $"{domain.Hostname} will stop showing this client's site.", yesText: "Remove", cancelText: "Cancel") == true)
+        {
+            await DomainActionAsync(Domains.RemoveAsync, domain.Id, $"{domain.Hostname} was removed.");
+        }
+    }
+
+    private Task AccountActionAsync(Func<Guid, CancellationToken, Task<Result>> action, Guid userId, string success) =>
+        RunAsync(() => action(userId, CancellationToken.None), success);
+
+    private async Task ResetAuthenticatorAsync(AdminAccountInfo account)
+    {
+        var message = $"{account.FullName} will be signed out and must set up their authenticator again at the next sign-in. Do this only after confirming who is asking.";
+        if (await Dialogs.ShowMessageBoxAsync("Reset authenticator?", message, yesText: "Reset", cancelText: "Cancel") == true)
+        {
+            await AccountActionAsync(AccountsHandler.ResetAuthenticatorAsync, account.Id, "The authenticator was reset.");
+        }
+    }
+
+    private Task InviteOwnerAsync() =>
+        RunAsync(async () =>
+        {
+            var result = await AccountsHandler.InviteOwnerAsync(ClientId, _ownerName ?? "", _ownerEmail ?? "", CancellationToken.None);
+            if (result.Succeeded)
+            {
+                _ownerName = _ownerEmail = null;
+            }
+
+            return result;
+        }, "The owner was invited by email.");
+
+    private async Task RunAsync(Func<Task<Result>> action, string success)
+    {
+        _busy = true;
+        try
+        {
+            var result = await action();
+            Snackbar.Add(result.Succeeded ? success : result.Error!, result.Succeeded ? Severity.Success : Severity.Error);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

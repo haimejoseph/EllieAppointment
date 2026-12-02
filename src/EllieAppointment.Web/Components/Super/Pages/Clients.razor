@@ -1,0 +1,75 @@
+@page "/super/clients"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.SuperAdmin
+@using EllieAppointment.Domain.Clients
+@inject IClientAdministrationStore Store
+
+<PageTitle>Clients</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Clients</MudText>
+    <MudButton Href="/super/clients/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">Add client</MudButton>
+</MudStack>
+
+<MudPaper Class="pa-4 mb-4" Elevation="1">
+    <MudStack Row="true" Spacing="4">
+        <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="Search by name, subdomain, or domain"
+                      DebounceInterval="300" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="ClientStatus?" Value="_status" ValueChanged="StatusChangedAsync" Label="Status" Style="max-width:200px">
+            <MudSelectItem T="ClientStatus?" Value="@null">All</MudSelectItem>
+            @foreach (var status in Enum.GetValues<ClientStatus>())
+            {
+                <MudSelectItem T="ClientStatus?" Value="@status">@status</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+</MudPaper>
+
+<MudTable Items="_clients" Loading="_loading" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>Address</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Branches</MudTh>
+        <MudTh>Added</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Name"><MudLink Href="@($"/super/clients/{context.Id}")">@context.Name</MudLink></MudTd>
+        <MudTd DataLabel="Address">@(context.PrimaryHostname ?? "-")</MudTd>
+        <MudTd DataLabel="Status"><ClientStatusChip Status="context.Status" /></MudTd>
+        <MudTd DataLabel="Branches">@context.ActiveBranches of @context.BranchLimit</MudTd>
+        <MudTd DataLabel="Added">@SuperAdminDisplay.Date(context.CreatedUtc)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No clients found.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private IReadOnlyList<ClientSummary> _clients = [];
+    private string? _search;
+    private ClientStatus? _status;
+    private bool _loading = true;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task SearchChangedAsync(string? search)
+    {
+        _search = search;
+        await LoadAsync();
+    }
+
+    private async Task StatusChangedAsync(ClientStatus? status)
+    {
+        _status = status;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _clients = await Store.ListAsync(_search, _status, CancellationToken.None);
+        _loading = false;
+    }
+}

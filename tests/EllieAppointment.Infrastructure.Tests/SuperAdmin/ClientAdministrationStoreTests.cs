@@ -1,0 +1,197 @@
+using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Domain;
+using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Tests.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EllieAppointment.Infrastructure.Tests.SuperAdmin;
+
+public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
+{
+    private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_new_client_is_saved_with_its_address_and_branch_and_read_back()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (client, domain, branch) = NewClient("Bella Salon");
+
+        (await store.AddAsync(client, domain, branch, _cancellationToken)).Succeeded.Should().BeTrue();
+
+        var details = await store.GetAsync(client.Id, _cancellationToken);
+        details!.Name.Should().Be("Bella Salon");
+        details.Domains.Should().Equal(new ClientDomainInfo(domain.Id, domain.Hostname, true, true));
+        details.Branches.Should().Equal(new BranchInfo(branch.Id, "Main", "main", true));
+        (await store.IsSlugTakenAsync(client.Slug, _cancellationToken)).Should().BeTrue();
+        (await store.FindHostnameOwnerAsync(domain.Hostname, _cancellationToken)).Should().Be(client.Id);
+    }
+
+    [Fact]
+    public async Task A_taken_slug_is_a_normal_failure_from_the_database()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (first, firstDomain, firstBranch) = NewClient("First");
+        await store.AddAsync(first, firstDomain, firstBranch, _cancellationToken);
+
+        var copy = new Client("Copy", first.Slug, DataAccess.Now);
+        var copyDomain = new ClientDomain($"copy-{Guid.NewGuid():N}.localhost", DataAccess.Now, isPrimary: true, isVerified: true);
+        copyDomain.AssignToClient(copy.Id);
+        var copyBranch = new Branch("Main", "main", DataAccess.Now);
+        copyBranch.AssignToClient(copy.Id);
+
+        var result = await store.AddAsync(copy, copyDomain, copyBranch, _cancellationToken);
+
+        result.Error.Should().Contain("just taken");
+        (await store.GetAsync(copy.Id, _cancellationToken)).Should().BeNull("nothing of the failed client is saved");
+    }
+
+    [Fact]
+    public async Task The_list_searches_names_slugs_and_hostnames_and_filters_by_status()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var marker = Guid.NewGuid().ToString("N")[..10];
+        var (bella, bellaDomain, bellaBranch) = NewClient($"Bella {marker}");
+        var (dental, dentalDomain, dentalBranch) = NewClient($"Dental {marker}");
+        await store.AddAsync(bella, bellaDomain, bellaBranch, _cancellationToken);
+        await store.AddAsync(dental, dentalDomain, dentalBranch, _cancellationToken);
+        await store.UpdateAsync(dental.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
+
+        (await store.ListAsync(marker, null, _cancellationToken)).Select(summary => summary.Id).Should().BeEquivalentTo([bella.Id, dental.Id]);
+        (await store.ListAsync(marker, ClientStatus.Suspended, _cancellationToken)).Select(summary => summary.Id).Should().Equal(dental.Id);
+        (await store.ListAsync(bella.Slug, null, _cancellationToken)).Select(summary => summary.Id).Should().Equal(bella.Id);
+        (await store.ListAsync(dentalDomain.Hostname.ToUpperInvariant(), null, _cancellationToken)).Select(summary => summary.Id).Should().Equal(dental.Id);
+
+        var summary = (await store.ListAsync(bella.Slug, null, _cancellationToken)).Single();
+        summary.Should().Be(new ClientSummary(bella.Id, bella.Name, bella.Slug, ClientStatus.Active, bellaDomain.Hostname, 1, 1, bella.CreatedUtc));
+    }
+
+    [Fact]
+    public async Task Search_text_is_not_a_pattern()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+
+        (await store.ListAsync("%", null, _cancellationToken)).Should().BeEmpty();
+        (await store.ListAsync("_", null, _cancellationToken)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task An_update_is_saved_only_when_it_succeeds()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (client, domain, branch) = NewClient("Bella");
+        await store.AddAsync(client, domain, branch, _cancellationToken);
+
+        var refused = await store.UpdateAsync(client.Id, (loaded, activeBranches) =>
+        {
+            activeBranches.Should().Be(1);
+            loaded.Rename("Not saved");
+            return Result.Failure("No.");
+        }, _cancellationToken);
+        var saved = await store.UpdateAsync(client.Id, (loaded, _) =>
+        {
+            loaded.Rename("Saved");
+            return Result.Success;
+        }, _cancellationToken);
+
+        refused.Error.Should().Be("No.");
+        saved.Succeeded.Should().BeTrue();
+        (await store.GetAsync(client.Id, _cancellationToken))!.Name.Should().Be("Saved");
+    }
+
+    [Fact]
+    public async Task Hostname_changes_are_saved_together()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (client, domain, branch) = NewClient("Bella");
+        await store.AddAsync(client, domain, branch, _cancellationToken);
+        var custom = $"{Guid.NewGuid():N}.example.com";
+
+        await store.UpdateDomainsAsync(client.Id, domains => domains.Add(custom, DataAccess.Now), _cancellationToken);
+        var customId = (await store.GetAsync(client.Id, _cancellationToken))!.Domains.Single(info => info.Hostname == custom).Id;
+        await store.UpdateDomainsAsync(client.Id, domains => domains.Verify(customId), _cancellationToken);
+        await store.UpdateDomainsAsync(client.Id, domains => domains.MakePrimary(customId), _cancellationToken);
+        await store.UpdateDomainsAsync(client.Id, domains => domains.Remove(domain.Id), _cancellationToken);
+
+        (await store.GetAsync(client.Id, _cancellationToken))!.Domains.Should().Equal(new ClientDomainInfo(customId, custom, true, true));
+    }
+
+    [Fact]
+    public async Task The_main_address_can_move_back_and_forth()
+    {
+        // Repeated, because the order in which the two rows are written is not fixed.
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (client, domain, branch) = NewClient("Bella");
+        await store.AddAsync(client, domain, branch, _cancellationToken);
+        var custom = $"{Guid.NewGuid():N}.example.com";
+        await store.UpdateDomainsAsync(client.Id, domains => domains.Add(custom, DataAccess.Now), _cancellationToken);
+        var customId = (await store.GetAsync(client.Id, _cancellationToken))!.Domains.Single(info => info.Hostname == custom).Id;
+        await store.UpdateDomainsAsync(client.Id, domains => domains.Verify(customId), _cancellationToken);
+
+        for (var round = 0; round < 10; round++)
+        {
+            var target = round % 2 == 0 ? customId : domain.Id;
+
+            (await store.UpdateDomainsAsync(client.Id, domains => domains.MakePrimary(target), _cancellationToken)).Succeeded.Should().BeTrue();
+
+            (await store.GetAsync(client.Id, _cancellationToken))!.Domains.Single(info => info.IsPrimary).Id.Should().Be(target);
+        }
+    }
+
+    [Fact]
+    public async Task A_hostname_another_client_took_in_the_meantime_is_a_normal_failure()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (bella, bellaDomain, bellaBranch) = NewClient("Bella");
+        var (other, otherDomain, otherBranch) = NewClient("Other");
+        await store.AddAsync(bella, bellaDomain, bellaBranch, _cancellationToken);
+        await store.AddAsync(other, otherDomain, otherBranch, _cancellationToken);
+
+        var result = await store.UpdateDomainsAsync(bella.Id, domains => domains.Add(otherDomain.Hostname, DataAccess.Now), _cancellationToken);
+
+        result.Error.Should().Contain("just taken");
+    }
+
+    [Fact]
+    public async Task Changes_to_a_missing_client_are_normal_failures()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+
+        (await store.UpdateAsync(Guid.NewGuid(), (_, _) => Result.Success, _cancellationToken)).Succeeded.Should().BeFalse();
+        (await store.UpdateDomainsAsync(Guid.NewGuid(), _ => Result.Success, _cancellationToken)).Succeeded.Should().BeFalse();
+        (await store.GetAsync(Guid.NewGuid(), _cancellationToken)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_branch_limit_is_stored()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var (client, domain, branch) = NewClient("Bella", branchLimit: 5);
+
+        await store.AddAsync(client, domain, branch, _cancellationToken);
+
+        await using var system = await data.SystemAsync(_cancellationToken);
+        (await system.Clients.SingleAsync(loaded => loaded.Id == client.Id, _cancellationToken)).BranchLimit.Should().Be(5);
+    }
+
+    private static (Client Client, ClientDomain Domain, Branch Branch) NewClient(string name, int branchLimit = 1)
+    {
+        var slug = $"c{Guid.NewGuid():N}"[..20];
+        var client = new Client(name, slug, DataAccess.Now, branchLimit: branchLimit);
+        var domain = new ClientDomain($"{slug}.localhost", DataAccess.Now, isPrimary: true, isVerified: true);
+        domain.AssignToClient(client.Id);
+        var branch = new Branch("Main", "main", DataAccess.Now);
+        branch.AssignToClient(client.Id);
+        return (client, domain, branch);
+    }
+}

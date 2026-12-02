@@ -14,6 +14,7 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(client => client.TimeZone).HasMaxLength(SchemaLimits.TimeZoneLength);
         builder.Property(client => client.Currency).HasMaxLength(3).IsFixedLength();
         builder.Property(client => client.Status).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
+        builder.Property(client => client.BranchLimit).HasDefaultValue(1);
 
         builder.HasIndex(client => client.Slug).IsUnique();
     }

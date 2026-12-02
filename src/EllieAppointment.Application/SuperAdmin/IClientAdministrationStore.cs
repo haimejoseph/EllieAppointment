@@ -1,0 +1,60 @@
+using EllieAppointment.Domain;
+using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Clients;
+
+namespace EllieAppointment.Application.SuperAdmin;
+
+/// <summary>
+/// Reads and saves clients for the super-admin, across all clients. The implementation uses system data access.
+/// </summary>
+public interface IClientAdministrationStore
+{
+    Task<IReadOnlyList<ClientSummary>> ListAsync(string? search, ClientStatus? status, CancellationToken cancellationToken);
+
+    Task<ClientDetails?> GetAsync(Guid clientId, CancellationToken cancellationToken);
+
+    Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken);
+
+    /// <returns>The client that has this hostname, verified or not, or null.</returns>
+    Task<Guid?> FindHostnameOwnerAsync(string hostname, CancellationToken cancellationToken);
+
+    /// <summary>Saves a new client with its default hostname and first branch, in one transaction.</summary>
+    /// <returns>A failure when the slug or hostname was taken in the meantime.</returns>
+    Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, CancellationToken cancellationToken);
+
+    /// <summary>Loads the client, applies <paramref name="change"/>, and saves only if it succeeded.</summary>
+    /// <param name="clientId">The client to change.</param>
+    /// <param name="change">Receives the client and its number of active branches.</param>
+    /// <param name="cancellationToken">Cancels the work.</param>
+    Task<Result> UpdateAsync(Guid clientId, Func<Client, int, Result> change, CancellationToken cancellationToken);
+
+    /// <summary>Loads the client's hostnames, applies <paramref name="change"/>, and saves only if it succeeded.</summary>
+    /// <returns>A failure when a hostname was taken by another client in the meantime.</returns>
+    Task<Result> UpdateDomainsAsync(Guid clientId, Func<ClientDomainSet, Result> change, CancellationToken cancellationToken);
+}
+
+public sealed record ClientSummary(
+    Guid Id,
+    string Name,
+    string Slug,
+    ClientStatus Status,
+    string? PrimaryHostname,
+    int ActiveBranches,
+    int BranchLimit,
+    DateTimeOffset CreatedUtc);
+
+public sealed record ClientDetails(
+    Guid Id,
+    string Name,
+    string Slug,
+    ClientStatus Status,
+    string TimeZone,
+    string Currency,
+    int BranchLimit,
+    DateTimeOffset CreatedUtc,
+    IReadOnlyList<ClientDomainInfo> Domains,
+    IReadOnlyList<BranchInfo> Branches);
+
+public sealed record ClientDomainInfo(Guid Id, string Hostname, bool IsPrimary, bool IsVerified);
+
+public sealed record BranchInfo(Guid Id, string Name, string Slug, bool IsActive);

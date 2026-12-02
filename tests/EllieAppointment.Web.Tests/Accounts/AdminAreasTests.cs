@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Infrastructure.Accounts;
 using EllieAppointment.Web.Accounts;
 
 namespace EllieAppointment.Web.Tests.Accounts;

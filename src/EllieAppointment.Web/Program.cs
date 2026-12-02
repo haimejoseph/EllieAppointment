@@ -3,6 +3,7 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Migrations;
+using EllieAppointment.Web;
 using EllieAppointment.Web.Accounts;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
@@ -33,6 +34,7 @@ builder.Services.AddSerilog((services, logger) =>
 builder.Services.AddClientResolution();
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 builder.Services.AddEllieApi();
+builder.Services.AddApplicationHandlers();
 builder.Services.AddAdminAccounts(builder.Environment);
 builder.Services.AddMudServices();
 

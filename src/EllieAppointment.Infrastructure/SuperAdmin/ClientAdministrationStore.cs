@@ -1,0 +1,172 @@
+using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Domain;
+using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+
+namespace EllieAppointment.Infrastructure.SuperAdmin;
+
+/// <summary>
+/// System access, because the super-admin works across all clients. A new context per call, since interactive
+/// screens live for a long time and must not keep one context (and its tracked rows) open.
+/// </summary>
+internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDbContextFactory) : IClientAdministrationStore
+{
+    public async Task<IReadOnlyList<ClientSummary>> ListAsync(string? search, ClientStatus? status, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        var clients = context.Clients.AsNoTracking();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern = $"%{EscapeLike(search.Trim())}%";
+            clients = clients.Where(client =>
+                EF.Functions.ILike(client.Name, pattern, "\\")
+                || EF.Functions.ILike(client.Slug, pattern, "\\")
+                || context.ClientDomains.Any(domain => domain.ClientId == client.Id && EF.Functions.ILike(domain.Hostname, pattern, "\\")));
+        }
+
+        if (status is { } wanted)
+        {
+            clients = clients.Where(client => client.Status == wanted);
+        }
+
+        return await clients
+            .OrderBy(client => client.Name)
+            .Select(client => new ClientSummary(
+                client.Id,
+                client.Name,
+                client.Slug,
+                client.Status,
+                context.ClientDomains.Where(domain => domain.ClientId == client.Id && domain.IsPrimary).Select(domain => domain.Hostname).FirstOrDefault(),
+                context.Branches.Count(branch => branch.ClientId == client.Id && branch.IsActive),
+                client.BranchLimit,
+                client.CreatedUtc))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<ClientDetails?> GetAsync(Guid clientId, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        var client = await context.Clients.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == clientId, cancellationToken);
+        if (client is null)
+        {
+            return null;
+        }
+
+        var domains = await context.ClientDomains.AsNoTracking()
+            .Where(domain => domain.ClientId == clientId)
+            .OrderByDescending(domain => domain.IsPrimary).ThenBy(domain => domain.Hostname)
+            .Select(domain => new ClientDomainInfo(domain.Id, domain.Hostname, domain.IsPrimary, domain.IsVerified))
+            .ToListAsync(cancellationToken);
+
+        var branches = await context.Branches.AsNoTracking()
+            .Where(branch => branch.ClientId == clientId)
+            .OrderByDescending(branch => branch.IsActive).ThenBy(branch => branch.Name)
+            .Select(branch => new BranchInfo(branch.Id, branch.Name, branch.Slug, branch.IsActive))
+            .ToListAsync(cancellationToken);
+
+        return new ClientDetails(
+            client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc, domains, branches);
+    }
+
+    public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Clients.AnyAsync(client => client.Slug == slug, cancellationToken);
+    }
+
+    public async Task<Guid?> FindHostnameOwnerAsync(string hostname, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.ClientDomains
+            .Where(domain => domain.Hostname == hostname)
+            .Select(domain => (Guid?)domain.ClientId)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        context.AddRange(client, defaultDomain, firstBranch);
+        return await SaveAsync(context, cancellationToken);
+    }
+
+    public async Task<Result> UpdateAsync(Guid clientId, Func<Client, int, Result> change, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        var client = await context.Clients.SingleOrDefaultAsync(candidate => candidate.Id == clientId, cancellationToken);
+        if (client is null)
+        {
+            return Result.Failure("That client no longer exists.");
+        }
+
+        var activeBranches = await context.Branches.CountAsync(branch => branch.ClientId == clientId && branch.IsActive, cancellationToken);
+        var changed = change(client, activeBranches);
+        return changed.Succeeded ? await SaveAsync(context, cancellationToken) : changed;
+    }
+
+    public async Task<Result> UpdateDomainsAsync(Guid clientId, Func<ClientDomainSet, Result> change, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        if (!await context.Clients.AnyAsync(client => client.Id == clientId, cancellationToken))
+        {
+            return Result.Failure("That client no longer exists.");
+        }
+
+        var domains = new ClientDomainSet(clientId, await context.ClientDomains.Where(domain => domain.ClientId == clientId).ToListAsync(cancellationToken));
+        var changed = change(domains);
+        if (!changed.Succeeded)
+        {
+            return changed;
+        }
+
+        context.ClientDomains.AddRange(domains.Added);
+        context.ClientDomains.RemoveRange(domains.Removed);
+
+        // The database allows one main hostname per client and checks each row as it is written, so a new main
+        // hostname is set only after the old one is cleared, in one transaction.
+        var newPrimaries = context.ChangeTracker.Entries<ClientDomain>()
+            .Where(entry => entry.State == EntityState.Modified && entry.Entity.IsPrimary && entry.Property(domain => domain.IsPrimary).IsModified)
+            .ToList();
+        if (newPrimaries.Count == 0)
+        {
+            return await SaveAsync(context, cancellationToken);
+        }
+
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        newPrimaries.ForEach(entry => entry.Property(domain => domain.IsPrimary).CurrentValue = false);
+        var cleared = await SaveAsync(context, cancellationToken);
+        if (!cleared.Succeeded)
+        {
+            return cleared;
+        }
+
+        newPrimaries.ForEach(entry => entry.Property(domain => domain.IsPrimary).CurrentValue = true);
+        var saved = await SaveAsync(context, cancellationToken);
+        if (saved.Succeeded)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        return saved;
+    }
+
+    /// <summary>The checks before saving can race with another save; the unique indexes have the last word.</summary>
+    private static async Task<Result> SaveAsync(DbContext context, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return Result.Success;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result.Failure("That subdomain or hostname was just taken by another client. Choose another.");
+        }
+    }
+
+    private static string EscapeLike(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+}
