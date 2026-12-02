@@ -1,0 +1,50 @@
+@page "/account/access-denied"
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using System.Security.Claims
+@using EllieAppointment.Application.Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>No access</PageTitle>
+
+<h1>No access</h1>
+<p>Your account cannot open that page.</p>
+
+@if (_home is not null)
+{
+    <p class="account-links"><a href="@_home">Go to your home page</a></p>
+    <form method="post" action="@AdminAreas.Logout">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@_home" />
+        <button type="submit">Sign out</button>
+    </form>
+}
+else
+{
+    <p class="account-links"><a href="@AdminAreas.AdminLogin">Sign in</a></p>
+}
+
+@code {
+    private string? _home;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override void OnInitialized()
+    {
+        var user = HttpContext.User;
+        if (user.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        // Signed in with a password but no authenticator yet: setting it up is the only way forward.
+        if (!user.HasClaim(claim => claim.Type == AdminClaims.TwoFactor))
+        {
+            Navigation.NavigateTo(AdminAreas.SetupAuthenticator);
+            return;
+        }
+
+        _home = Enum.TryParse<AccountKind>(user.FindFirstValue(ClaimTypes.Role), out var kind) ? AdminAreas.HomeFor(kind) : AdminAreas.AdminHome;
+    }
+}

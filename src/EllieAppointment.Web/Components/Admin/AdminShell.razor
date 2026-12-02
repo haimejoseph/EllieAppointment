@@ -1,0 +1,61 @@
+@using System.Security.Claims
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="() => _drawerOpen = !_drawerOpen" aria-label="Menu" />
+        <MudText Typo="Typo.h6" Class="ml-2">@Title</MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <MudText Typo="Typo.body2" Class="mr-3 d-none d-sm-flex">@context.User.FindFirstValue(AdminClaims.FullName)</MudText>
+        </AuthorizeView>
+        <form method="post" action="@AdminAreas.Logout">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@Home" />
+            <MudButton ButtonType="ButtonType.Submit" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout">Sign out</MudButton>
+        </form>
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Responsive">
+        <MudNavMenu>
+            @Navigation
+        </MudNavMenu>
+    </MudDrawer>
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
+            @ChildContent
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight { Primary = "#4f46e5", AppbarBackground = "#4f46e5" },
+    };
+
+    private bool _drawerOpen = true;
+
+    /// <summary>The area's name in the top bar: the client's name, or "Super-admin".</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    /// <summary>The area's home page; signing out returns to its sign-in page.</summary>
+    [Parameter, EditorRequired]
+    public string Home { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public RenderFragment Navigation { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+}

@@ -46,7 +46,8 @@ public static class InfrastructureServiceCollectionExtensions
                 .AddInterceptors(ClientConnectionInterceptor.Instance),
             ServiceLifetime.Scoped);
 
-        services.AddSingleton<ISystemDbContextFactory, SystemDbContextFactory>();
+        services.AddSingleton<SystemDbContextFactory>();
+        services.AddSingleton<ISystemDbContextFactory>(serviceProvider => serviceProvider.GetRequiredService<SystemDbContextFactory>());
         services.AddHostedService<DatabaseRoleGuard>();
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
         services.AddSingleton<DemoDataSeeder>();

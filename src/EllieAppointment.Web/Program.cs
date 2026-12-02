@@ -3,8 +3,10 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Migrations;
+using EllieAppointment.Web.Accounts;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
+using MudBlazor.Services;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -31,11 +33,18 @@ builder.Services.AddSerilog((services, logger) =>
 builder.Services.AddClientResolution();
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 builder.Services.AddEllieApi();
+builder.Services.AddAdminAccounts(builder.Environment);
+builder.Services.AddMudServices();
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 var app = builder.Build();
+
+if (args is [SuperAdminCommand.Name, ..])
+{
+    return await SuperAdminCommand.RunAsync(app.Services, args, Console.Out);
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -45,10 +54,15 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseSerilogRequestLogging();
+app.UseAuthentication();
 app.UseClientResolution();
+app.UseRateLimiter();
+app.UseAuthorization();
+app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapEllieApi();
+app.MapAccountEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
@@ -59,3 +73,4 @@ if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DemoDat
 }
 
 await app.RunAsync();
+return 0;

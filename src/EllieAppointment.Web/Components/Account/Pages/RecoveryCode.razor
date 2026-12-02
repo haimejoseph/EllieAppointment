@@ -1,0 +1,76 @@
+@page "/account/recovery-code"
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using System.ComponentModel.DataAnnotations
+@using EllieAppointment.Infrastructure.Accounts
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<AppUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Recovery code</PageTitle>
+
+<h1>Recovery code</h1>
+
+@if (_error is not null)
+{
+    <p class="account-error" role="alert">@_error</p>
+}
+
+<p>Enter one of the recovery codes you saved when you set up your authenticator. Each code works once.</p>
+
+<EditForm Model="Input" method="post" OnValidSubmit="VerifyAsync" FormName="recovery-code">
+    <DataAnnotationsValidator />
+    <label>
+        Recovery code
+        <InputText @bind-Value="Input.Code" autocomplete="off" />
+    </label>
+    <ValidationMessage For="() => Input.Code" />
+    <button type="submit">Continue</button>
+</EditForm>
+
+@code {
+    private string? _error;
+    private AppUser? _user;
+
+    [SupplyParameterFromForm]
+    private CodeInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+
+        _user = await SignInManager.GetTwoFactorAuthenticationUserAsync();
+        if (_user is null)
+        {
+            _error = AccountNotices.SignInExpired;
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        if (_user is null)
+        {
+            return;
+        }
+
+        var result = await SignInManager.TwoFactorRecoveryCodeSignInAsync(Input.Code.Replace(" ", ""));
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(AdminAreas.SafeReturnUrl(ReturnUrl, _user.Kind));
+        }
+        else
+        {
+            _error = result.IsLockedOut ? AccountNotices.LockedOut : result.IsNotAllowed ? AccountNotices.ClientInactive : "That recovery code is not correct or was already used.";
+        }
+    }
+
+    private sealed class CodeInput
+    {
+        [Required, StringLength(32)]
+        public string Code { get; set; } = "";
+    }
+}

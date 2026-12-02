@@ -59,11 +59,15 @@ public sealed class ClientSiteTests(WebAppFactory app)
     }
 
     [Fact]
-    public async Task The_admin_address_shows_the_admin_page()
+    public async Task The_admin_address_shows_the_sign_in_page()
     {
-        var page = await GetPageAsync("admin.localhost");
+        using var client = app.CreateClientFor("admin.localhost");
 
-        page.Should().Contain("<h1>EllieAppointment admin</h1>");
+        var response = await client.GetAsync("/", _cancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.RequestMessage!.RequestUri!.AbsolutePath.Should().Be("/admin/login");
+        (await response.Content.ReadAsStringAsync(_cancellationToken)).Should().Contain("<h1>Sign in</h1>");
     }
 
     [Fact]

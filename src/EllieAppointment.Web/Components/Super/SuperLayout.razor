@@ -1,0 +1,9 @@
+@inherits LayoutComponentBase
+@using EllieAppointment.Web.Components.Admin
+
+<AdminShell Title="Super-admin" Home="@AdminAreas.SuperHome">
+    <Navigation>
+        <MudNavLink Href="@AdminAreas.SuperHome" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+    </Navigation>
+    <ChildContent>@Body</ChildContent>
+</AdminShell>

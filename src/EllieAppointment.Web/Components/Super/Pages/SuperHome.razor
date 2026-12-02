@@ -1,0 +1,11 @@
+@page "/super"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using System.Security.Claims
+
+<PageTitle>Super-admin</PageTitle>
+
+<AuthorizeView>
+    <MudText Typo="Typo.h4" GutterBottom="true">Welcome, @context.User.FindFirstValue(AdminClaims.FullName)</MudText>
+</AuthorizeView>
+<MudText>Clients and payments will be managed here.</MudText>

@@ -1,0 +1,11 @@
+@page "/admin"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using System.Security.Claims
+
+<PageTitle>Admin</PageTitle>
+
+<AuthorizeView>
+    <MudText Typo="Typo.h4" GutterBottom="true">Welcome, @context.User.FindFirstValue(AdminClaims.FullName)</MudText>
+</AuthorizeView>
+<MudText>Services, staff, and appointments will be managed here.</MudText>

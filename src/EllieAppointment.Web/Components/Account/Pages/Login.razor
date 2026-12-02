@@ -1,0 +1,117 @@
+@page "/admin/login"
+@page "/super/login"
+@attribute [ExcludeFromInteractiveRouting]
+@layout AccountLayout
+@using System.ComponentModel.DataAnnotations
+@using EllieAppointment.Application.Accounts
+@using EllieAppointment.Infrastructure.Accounts
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<AppUser> SignInManager
+@inject UserManager<AppUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>@Heading</PageTitle>
+
+<h1>@Heading</h1>
+
+@if (_error is not null)
+{
+    <p class="account-error" role="alert">@_error</p>
+}
+else if (Notice == AccountNotices.PasswordSet)
+{
+    <p class="account-notice" role="status">Your password is set. Sign in to continue.</p>
+}
+
+<EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="login">
+    <DataAnnotationsValidator />
+    <label>
+        Email
+        <InputText @bind-Value="Input.Email" type="email" autocomplete="username" />
+    </label>
+    <ValidationMessage For="() => Input.Email" />
+    <label>
+        Password
+        <InputText @bind-Value="Input.Password" type="password" autocomplete="current-password" />
+    </label>
+    <ValidationMessage For="() => Input.Password" />
+    <button type="submit">Sign in</button>
+</EditForm>
+
+<p class="account-links"><a href="@AdminAreas.ForgotPassword">Forgot your password?</a></p>
+
+@code {
+    private string? _error;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Notice { get; set; }
+
+    private bool IsSuperAdminArea => HttpContext.Request.Path.StartsWithSegments(AdminAreas.SuperHome);
+
+    private string Heading => IsSuperAdminArea ? "Super-admin sign-in" : "Sign in";
+
+    private async Task SignInAsync()
+    {
+        // The other area's accounts are answered like unknown ones: each sign-in page knows only its own users.
+        var user = await UserManager.FindByEmailAsync(Input.Email);
+        if (user is null || (user.Kind == AccountKind.SuperAdmin) != IsSuperAdminArea)
+        {
+            _error = AccountNotices.InvalidSignIn;
+            return;
+        }
+
+        var result = await SignInManager.PasswordSignInAsync(user, Input.Password, isPersistent: false, lockoutOnFailure: true);
+        var returnUrl = AdminAreas.SafeReturnUrl(ReturnUrl, user.Kind);
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(user.TwoFactorEnabled ? returnUrl : AdminAreas.SetupAuthenticator);
+        }
+        else if (result.RequiresTwoFactor)
+        {
+            Navigation.NavigateTo($"{AdminAreas.TwoFactor}?ReturnUrl={Uri.EscapeDataString(returnUrl)}");
+        }
+        else if (result.IsLockedOut)
+        {
+            _error = AccountNotices.LockedOut;
+        }
+        else if (result.IsNotAllowed)
+        {
+            // Identity refuses an inactive client before it checks the password; check it here, counting a wrong
+            // one towards lockout, so the message reveals nothing to someone without the password.
+            if (await UserManager.CheckPasswordAsync(user, Input.Password))
+            {
+                _error = AccountNotices.ClientInactive;
+            }
+            else
+            {
+                await UserManager.AccessFailedAsync(user);
+                _error = AccountNotices.InvalidSignIn;
+            }
+        }
+        else
+        {
+            _error = AccountNotices.InvalidSignIn;
+        }
+    }
+
+    private sealed class LoginInput
+    {
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = "";
+
+        [Required, StringLength(256), DataType(DataType.Password)]
+        public string Password { get; set; } = "";
+    }
+}

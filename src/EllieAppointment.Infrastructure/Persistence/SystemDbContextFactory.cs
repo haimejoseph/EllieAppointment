@@ -12,5 +12,7 @@ internal sealed class SystemDbContextFactory(IConfiguration configuration) : ISy
                 configuration, InfrastructureServiceCollectionExtensions.SystemConnectionStringName)).Options);
 
     public Task<SystemDbContext> CreateDbContextAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new SystemDbContext(_options.Value));
+        Task.FromResult(CreateDbContext());
+
+    public SystemDbContext CreateDbContext() => new(_options.Value);
 }

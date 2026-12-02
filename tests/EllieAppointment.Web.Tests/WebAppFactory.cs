@@ -1,9 +1,13 @@
+using EllieAppointment.Application.Email;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Tests.Shared;
 using EllieAppointment.Web.Tests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using EllieAppointment.Web.Accounts;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
 
 [assembly: AssemblyFixture(typeof(WebAppFactory))]
@@ -21,6 +25,9 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
     private TestDatabase? _database;
 
     public TestDatabase Database => _database ?? throw new InvalidOperationException("The database is created in InitializeAsync.");
+
+    /// <summary>Every email the app sent, instead of sending it.</summary>
+    public FakeEmailSender Emails { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -41,6 +48,15 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
         WithWebHostBuilder(builder => builder.ConfigureAppConfiguration(configuration =>
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })));
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(Database.Configuration));
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureAppConfiguration(configuration => configuration
+            .AddInMemoryCollection(Database.Configuration)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                // Every test signs in from the same address; the limit itself has its own test.
+                [AccountsServiceCollectionExtensions.SignInRateLimitKey] = "100000",
+            }));
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
+    }
 }

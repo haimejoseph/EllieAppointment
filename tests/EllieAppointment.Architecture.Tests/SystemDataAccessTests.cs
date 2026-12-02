@@ -29,6 +29,12 @@ public sealed class SystemDataAccessTests
 
         // Creates demo clients in Development.
         $"{SystemAccessNamespace}.DemoDataSeeder",
+
+        // Identity's user store: sign-in runs before the request has a client, and emails are unique across clients.
+        "EllieAppointment.Infrastructure.Accounts.AccountStoreExtensions",
+
+        // Reads a user's client status at sign-in and on every session check.
+        "EllieAppointment.Infrastructure.Accounts.ClientAccessChecker",
     ];
 
     [Fact]
