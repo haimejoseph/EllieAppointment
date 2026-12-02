@@ -1,9 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <!-- The first Domain tests arrive in Phase 1. Until then an empty run must not fail (exit code 8 = zero tests ran). -->
-    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\..\src\EllieAppointment.Domain\EllieAppointment.Domain.csproj" />
   </ItemGroup>
