@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="EllieAppointment.Infrastructure.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\EllieAppointment.Application\EllieAppointment.Application.csproj" />
   </ItemGroup>
 </Project>

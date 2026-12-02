@@ -6,7 +6,7 @@ namespace EllieAppointment.Infrastructure.Tests.Persistence;
 
 /// <summary>
 /// The first isolation layer: EF Core query filters and save rules in <c>AppDbContext</c>.
-/// Row-level security, the second layer, has its own tests.
+/// Row-level security, the second layer, is tested in <see cref="RowLevelSecurityTests"/>.
 /// </summary>
 public sealed class ClientFilterTests(PostgresFixture postgres)
 {

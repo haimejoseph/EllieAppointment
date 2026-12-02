@@ -19,7 +19,8 @@ public static class InfrastructureServiceCollectionExtensions
 
     /// <summary>
     /// Registers one client's data access (<see cref="IDbContextFactory{TContext}"/> of <see cref="AppDbContext"/>,
-    /// which interactive components need), the system data access, and a database health check.
+    /// which interactive components need), the system data access, a database health check, and a startup check
+    /// that the database roles cannot get around row-level security.
     /// The application must register a scoped <c>IClientContext</c>.
     /// </summary>
     /// <param name="services">The application's services.</param>
@@ -32,15 +33,17 @@ public static class InfrastructureServiceCollectionExtensions
         // (test overrides, for example) still applies.
         services.AddDbContextFactory<AppDbContext>(
             (serviceProvider, options) => UseDatabase(
-                options,
-                ReadConnectionString(
-                    serviceProvider.GetRequiredService<IConfiguration>(),
-                    // Design-time tools (dotnet ef) migrate with the owner role; the running app never does.
-                    EF.IsDesignTime ? MigrationsConnectionStringName : AppConnectionStringName),
-                migrationsAssembly),
+                    options,
+                    ReadConnectionString(
+                        serviceProvider.GetRequiredService<IConfiguration>(),
+                        // Design-time tools (dotnet ef) migrate with the owner role; the running app never does.
+                        EF.IsDesignTime ? MigrationsConnectionStringName : AppConnectionStringName),
+                    migrationsAssembly)
+                .AddInterceptors(ClientConnectionInterceptor.Instance),
             ServiceLifetime.Scoped);
 
         services.AddSingleton<ISystemDbContextFactory, SystemDbContextFactory>();
+        services.AddHostedService<DatabaseRoleGuard>();
 
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 

@@ -5,7 +5,8 @@ using Npgsql;
 namespace EllieAppointment.Tests.Shared;
 
 /// <summary>
-/// A new, migrated database on a test PostgreSQL server, with the connection strings the app uses.
+/// A new, migrated database on a test PostgreSQL server, with the same three logins as a real environment:
+/// the owner (migrations), the app role (one client, row-level security), and the system role (every client).
 /// </summary>
 public sealed record TestDatabase(string MigrationsConnectionString, string AppConnectionString, string SystemConnectionString)
 {
@@ -13,11 +14,15 @@ public sealed record TestDatabase(string MigrationsConnectionString, string AppC
     /// <param name="cancellationToken">Cancels the setup.</param>
     public static async Task<TestDatabase> CreateAsync(string serverConnectionString, CancellationToken cancellationToken)
     {
-        var owner = new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = $"test_{Guid.NewGuid():N}" }.ConnectionString;
+        var databaseName = $"test_{Guid.NewGuid():N}";
+        var owner = new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = databaseName }.ConnectionString;
 
         await DatabaseMigrator.MigrateAsync(owner, MigrationsAssembly.Instance, cancellationToken);
 
-        return new TestDatabase(owner, owner, owner);
+        return new TestDatabase(
+            owner,
+            await EnableLoginAsync(owner, $"{databaseName}_app", cancellationToken),
+            await EnableLoginAsync(owner, $"{databaseName}_system", cancellationToken));
     }
 
     public IReadOnlyDictionary<string, string?> Configuration => new Dictionary<string, string?>
@@ -26,4 +31,19 @@ public sealed record TestDatabase(string MigrationsConnectionString, string AppC
         ["ConnectionStrings:System"] = SystemConnectionString,
         ["ConnectionStrings:Migrations"] = MigrationsConnectionString,
     };
+
+    /// <summary>The migrations create the roles without a login; deployment (here, the test) gives them a password.</summary>
+    private static async Task<string> EnableLoginAsync(string ownerConnectionString, string role, CancellationToken cancellationToken)
+    {
+        var password = Guid.NewGuid().ToString("N");
+
+        await using (var connection = new NpgsqlConnection(ownerConnectionString))
+        {
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand($"ALTER ROLE \"{role}\" LOGIN PASSWORD '{password}'", connection);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        return new NpgsqlConnectionStringBuilder(ownerConnectionString) { Username = role, Password = password }.ConnectionString;
+    }
 }

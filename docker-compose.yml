@@ -4,8 +4,8 @@ name: ellieappointment
 services:
   db:
     image: postgres:18-alpine
+    # The app database (ellieappointment_local) is created by the migrations, run from scripts/dev-setup.ps1.
     environment:
-      POSTGRES_DB: ellieappointment
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/dev-setup.ps1 to create .env}
     ports:
       # 5432 is often taken by a locally installed PostgreSQL.
@@ -14,7 +14,7 @@ services:
       # PostgreSQL 18+ images keep data in a version-specific folder below /var/lib/postgresql.
       - db-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ellieappointment"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 2s
       timeout: 3s
       retries: 15

@@ -14,9 +14,23 @@ dotnet run --project src/EllieAppointment.Web
 
 Then open http://localhost:5000. http://localhost:5000/health answers `Healthy` when the database is reachable.
 
-`dev-setup.ps1` is safe to run again. It restores the repo's .NET tools (`dotnet-ef`), keeps a random local
-database password in the Web project's user-secrets and in `.env` (git-ignored), starts PostgreSQL 18 in
-Docker on `localhost:5433`, and applies migrations.
+`dev-setup.ps1` is safe to run again. It restores the repo's .NET tools (`dotnet-ef`), starts PostgreSQL 18 in
+Docker on `localhost:5433`, applies migrations to the `ellieappointment_local` database, and enables its logins.
+Random local passwords are kept in the Web project's user-secrets (and the `postgres` one in `.env`, git-ignored).
+
+## Database logins
+
+Every environment's database (`ellieappointment_local`, `ellieappointment_dev`, `ellieappointment_prod`) has three logins:
+
+| Connection string | Login | Used by |
+|---|---|---|
+| `Migrations` | the table owner (`postgres` locally) | `dotnet ef` and migration runs only |
+| `App` | `{database}_app` | the running app; PostgreSQL row-level security limits it to the current client |
+| `System` | `{database}_system` | the few places that work across clients (`ISystemDbContextFactory`) |
+
+The migrations create the `_app` and `_system` roles without a login; setup (locally `dev-setup.ps1`) gives them
+passwords. The app refuses to start if `App` or `System` uses a role that could get around row-level security.
+Every new table needs `migrationBuilder.EnableClientIsolation("table")` in its migration; a test checks this.
 
 ## Everyday commands
 

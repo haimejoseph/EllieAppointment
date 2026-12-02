@@ -37,6 +37,29 @@ internal sealed class DataAccess : IAsyncDisposable
     public static async Task<DataAccess> CreateAsync(PostgresFixture postgres, CancellationToken cancellationToken) =>
         new(await postgres.GetSharedDatabaseAsync(cancellationToken));
 
+    /// <summary>Runs SQL on the context's own connection, opened by EF Core so the client is set on it.</summary>
+    public static async Task<List<T>> QueryAsync<T>(AppDbContext context, string sql, CancellationToken cancellationToken)
+    {
+        await context.Database.OpenConnectionAsync(cancellationToken);
+        try
+        {
+            await using var command = context.Database.GetDbConnection().CreateCommand();
+            command.CommandText = sql;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var values = new List<T>();
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                values.Add(reader.GetFieldValue<T>(0));
+            }
+
+            return values;
+        }
+        finally
+        {
+            await context.Database.CloseConnectionAsync();
+        }
+    }
+
     public Task<AppDbContext> ForClientAsync(Guid? clientId, CancellationToken cancellationToken)
     {
         var scope = _services.CreateAsyncScope();
