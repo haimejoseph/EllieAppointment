@@ -1,0 +1,21 @@
+namespace EllieAppointment.Application.Email;
+
+/// <summary>
+/// Sends an email now. Phase 7 puts an outbox in front of it, so callers then queue instead of sending directly.
+/// A failed send is a normal outcome and is returned, not thrown.
+/// </summary>
+public interface IEmailSender
+{
+    Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken);
+}
+
+/// <param name="Succeeded">True when the provider accepted the email.</param>
+/// <param name="ProviderMessageId">The provider's ID for the email, when it gives one.</param>
+/// <param name="Error">Why it failed, without the recipient or content.</param>
+/// <param name="IsTransient">True when trying again later may work (rate limit, outage, network error).</param>
+public sealed record EmailSendResult(bool Succeeded, string? ProviderMessageId = null, string? Error = null, bool IsTransient = false)
+{
+    public static EmailSendResult Sent(string? providerMessageId) => new(true, providerMessageId);
+
+    public static EmailSendResult Failed(string error, bool isTransient) => new(false, Error: error, IsTransient: isTransient);
+}

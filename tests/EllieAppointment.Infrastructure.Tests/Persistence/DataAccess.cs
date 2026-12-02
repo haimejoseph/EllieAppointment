@@ -7,6 +7,8 @@ using EllieAppointment.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 
 namespace EllieAppointment.Infrastructure.Tests.Persistence;
 
@@ -28,6 +30,7 @@ internal sealed class DataAccess : IAsyncDisposable
         _services = new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
             .AddLogging()
+            .AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development, ContentRootPath = AppContext.BaseDirectory })
             .AddScoped<TestClientContext>()
             .AddScoped<IClientContext>(services => services.GetRequiredService<TestClientContext>())
             .AddInfrastructure(MigrationsAssembly.Instance)

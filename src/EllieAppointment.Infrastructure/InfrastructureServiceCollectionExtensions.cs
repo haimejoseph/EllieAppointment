@@ -1,5 +1,6 @@
 using System.Reflection;
 using EllieAppointment.Application.Hosting;
+using EllieAppointment.Infrastructure.Email;
 using EllieAppointment.Infrastructure.Hosting;
 using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,7 @@ public static class InfrastructureServiceCollectionExtensions
 
     /// <summary>
     /// Registers one client's data access (<see cref="IDbContextFactory{TContext}"/> of <see cref="AppDbContext"/>,
-    /// which interactive components need), the system data access, the client hostname lookup, a database health check, and a startup check
+    /// which interactive components need), the system data access, the client hostname lookup, email sending, a database health check, and a startup check
     /// that the database roles cannot get around row-level security.
     /// The application must register a scoped <c>IClientContext</c>.
     /// </summary>
@@ -50,6 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
         services.AddSingleton<DemoDataSeeder>();
         services.TryAddSingleton(TimeProvider.System);
+        services.AddEmail();
 
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
