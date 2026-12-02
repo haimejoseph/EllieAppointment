@@ -30,6 +30,9 @@ public sealed record TestDatabase(string MigrationsConnectionString, string AppC
         ["ConnectionStrings:App"] = AppConnectionString,
         ["ConnectionStrings:System"] = SystemConnectionString,
         ["ConnectionStrings:Migrations"] = MigrationsConnectionString,
+
+        // Tests create their own clients; parallel test hosts seeding the same demo clients would collide.
+        ["DemoData:Seed"] = "false",
     };
 
     /// <summary>The migrations create the roles without a login; deployment (here, the test) gives them a password.</summary>

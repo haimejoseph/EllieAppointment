@@ -1,5 +1,7 @@
 using EllieAppointment.Api;
+using EllieAppointment.Application.Hosting;
 using EllieAppointment.Infrastructure;
+using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Migrations;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
@@ -50,4 +52,10 @@ app.MapEllieApi();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
-app.Run();
+if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("DemoData:Seed"))
+{
+    await app.Services.GetRequiredService<DemoDataSeeder>()
+        .SeedAsync(app.Services.GetRequiredService<HostSettings>().RootDomain, CancellationToken.None);
+}
+
+await app.RunAsync();

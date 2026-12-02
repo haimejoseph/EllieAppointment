@@ -26,6 +26,9 @@ public sealed class SystemDataAccessTests
 
         // Finds the client for a request host, before any client is known.
         "EllieAppointment.Infrastructure.Hosting.ClientHostLookup",
+
+        // Creates demo clients in Development.
+        $"{SystemAccessNamespace}.DemoDataSeeder",
     ];
 
     [Fact]

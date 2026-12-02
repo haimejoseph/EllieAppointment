@@ -1,0 +1,33 @@
+using EllieAppointment.Infrastructure.Persistence;
+using EllieAppointment.Tests.Shared;
+using Microsoft.EntityFrameworkCore;
+
+namespace EllieAppointment.Infrastructure.Tests.Persistence;
+
+public sealed class DemoDataSeederTests(PostgresFixture postgres)
+{
+    [Fact]
+    public async Task Seeding_twice_creates_demo1_with_one_branch_and_demo2_with_two()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = await TestDatabase.CreateAsync(postgres.ConnectionString, cancellationToken);
+        await using var data = new DataAccess(database);
+        var seeder = new DemoDataSeeder(data.SystemFactory, new FixedTimeProvider(DataAccess.Now));
+
+        await seeder.SeedAsync("localhost", cancellationToken);
+        await seeder.SeedAsync("localhost", cancellationToken);
+
+        await using var system = await data.SystemAsync(cancellationToken);
+        var clients = await system.Clients.OrderBy(client => client.Slug).ToListAsync(cancellationToken);
+        clients.Select(client => client.Slug).Should().Equal("demo1", "demo2");
+        (await system.ClientDomains.OrderBy(domain => domain.Hostname).Select(domain => domain.Hostname).ToListAsync(cancellationToken))
+            .Should().Equal("demo1.localhost", "demo2.localhost");
+        (await system.Branches.CountAsync(branch => branch.ClientId == clients[0].Id, cancellationToken)).Should().Be(1);
+        (await system.Branches.CountAsync(branch => branch.ClientId == clients[1].Id, cancellationToken)).Should().Be(2);
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

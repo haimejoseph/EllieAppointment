@@ -5,6 +5,7 @@ using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace EllieAppointment.Infrastructure;
 
@@ -47,6 +48,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISystemDbContextFactory, SystemDbContextFactory>();
         services.AddHostedService<DatabaseRoleGuard>();
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
+        services.AddSingleton<DemoDataSeeder>();
+        services.TryAddSingleton(TimeProvider.System);
 
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
