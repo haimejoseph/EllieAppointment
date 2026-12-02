@@ -1,7 +1,8 @@
 # EllieAppointment
 
 Multi-tenant appointment scheduling for small businesses: one app and one PostgreSQL database serve many clients.
-Rules and decisions are in [CLAUDE.md](CLAUDE.md); the build plan is in [docs/PLAN.md](docs/PLAN.md).
+Rules and decisions are in [CLAUDE.md](CLAUDE.md); the build plan is in [docs/PLAN.md](docs/PLAN.md); what each
+finished phase delivered is in [docs/phase-output.md](docs/phase-output.md).
 
 ## Run locally
 

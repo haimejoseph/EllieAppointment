@@ -114,9 +114,10 @@ Local clients: use `*.localhost` (for example `demo1.localhost:5000`), and `admi
 4. After each slice: summarize what changed, what was tested, and what is not covered.
 5. Ask before adding a NuGet package, changing the schema in a breaking way, or changing a hard rule.
 6. Update the Status section and tick the checklist in `docs/PLAN.md` when a slice is done.
-7. If the developer must do something (create an account, set a secret, deploy), say so explicitly with steps.
-8. Don't change `CLAUDE.md` rules or `docs/PLAN.md` scope without the developer saying so.
-9. In planning discussions, update `CLAUDE.md`, `docs/PLAN.md`, and `docs/EllieAppointment-Build-Plan.docx` after the developer answers questions, without asking first. Don't treat anything merely mentioned in discussion as wanted in the plan unless the developer explicitly says so; if unsure, ask whether to add it.
+7. **After finishing a phase, add its section to `docs/phase-output.md`**, written for the developer in plain language: what the app can do now and how to try it, what exists under the hood, how it is tested, what is not there yet, notes for later phases, and the phase's commits. Follow the format of the existing sections.
+8. If the developer must do something (create an account, set a secret, deploy), say so explicitly with steps.
+9. Don't change `CLAUDE.md` rules or `docs/PLAN.md` scope without the developer saying so.
+10. In planning discussions, update `CLAUDE.md`, `docs/PLAN.md`, and `docs/EllieAppointment-Build-Plan.docx` after the developer answers questions, without asking first. Don't treat anything merely mentioned in discussion as wanted in the plan unless the developer explicitly says so; if unsure, ask whether to add it.
 
 ## Out of scope for v1
 Online deposits and payments, automated subscription billing, SMS, Google Calendar sync, staff logins, customer accounts, client self-service design, group appointments, API-key sign-in, public API for third parties, mobile app. See `docs/PLAN.md` backlog.
