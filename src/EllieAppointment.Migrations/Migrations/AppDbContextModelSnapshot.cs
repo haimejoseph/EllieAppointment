@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202004422_AddClientRowLevelSecurity";
+    public override string LastMigrationId => "20261202011722_AddUserAccounts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -191,6 +191,191 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("client_domains");
             });
 
+        modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("AccessFailedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("access_failed_count");
+
+                b.Property<Guid?>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<string>("ConcurrencyStamp")
+                    .IsConcurrencyToken()
+                    .HasColumnType("text")
+                    .HasColumnName("concurrency_stamp");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<string>("Email")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("email");
+
+                b.Property<bool>("EmailConfirmed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("email_confirmed");
+
+                b.Property<string>("FullName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("full_name");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<bool>("LockoutEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("lockout_enabled");
+
+                b.Property<DateTimeOffset?>("LockoutEnd")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("lockout_end");
+
+                b.Property<string>("NormalizedEmail")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("normalized_email");
+
+                b.Property<string>("NormalizedUserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("normalized_user_name");
+
+                b.Property<string>("PasswordHash")
+                    .HasColumnType("text")
+                    .HasColumnName("password_hash");
+
+                b.Property<string>("PhoneNumber")
+                    .HasColumnType("text")
+                    .HasColumnName("phone_number");
+
+                b.Property<bool>("PhoneNumberConfirmed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("phone_number_confirmed");
+
+                b.Property<string>("SecurityStamp")
+                    .HasColumnType("text")
+                    .HasColumnName("security_stamp");
+
+                b.Property<bool>("TwoFactorEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("two_factor_enabled");
+
+                b.Property<string>("UserName")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("user_name");
+
+                b.HasKey("Id")
+                    .HasName("pk_users");
+
+                b.HasIndex("ClientId")
+                    .HasDatabaseName("ix_users_client_id");
+
+                b.HasIndex("NormalizedEmail")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_normalized_email");
+
+                b.HasIndex("NormalizedUserName")
+                    .IsUnique()
+                    .HasDatabaseName("ix_users_normalized_user_name");
+
+                b.ToTable("users");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<string>("ClaimType")
+                    .HasColumnType("text")
+                    .HasColumnName("claim_type");
+
+                b.Property<string>("ClaimValue")
+                    .HasColumnType("text")
+                    .HasColumnName("claim_value");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_user_claims");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_user_claims_user_id");
+
+                b.ToTable("user_claims");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            {
+                b.Property<string>("LoginProvider")
+                    .HasColumnType("text")
+                    .HasColumnName("login_provider");
+
+                b.Property<string>("ProviderKey")
+                    .HasColumnType("text")
+                    .HasColumnName("provider_key");
+
+                b.Property<string>("ProviderDisplayName")
+                    .HasColumnType("text")
+                    .HasColumnName("provider_display_name");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("LoginProvider", "ProviderKey")
+                    .HasName("pk_user_logins");
+
+                b.HasIndex("UserId")
+                    .HasDatabaseName("ix_user_logins_user_id");
+
+                b.ToTable("user_logins");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            {
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<string>("LoginProvider")
+                    .HasColumnType("text")
+                    .HasColumnName("login_provider");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<string>("Value")
+                    .HasColumnType("text")
+                    .HasColumnName("value");
+
+                b.HasKey("UserId", "LoginProvider", "Name")
+                    .HasName("pk_user_tokens");
+
+                b.ToTable("user_tokens");
+            });
+
         modelBuilder.Entity("EllieAppointment.Domain.Branches.Branch", b =>
             {
                 b.HasOne("EllieAppointment.Domain.Clients.Client", null)
@@ -209,6 +394,45 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_client_domains_clients_client_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Clients.Client", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_users_clients_client_id");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
+            {
+                b.HasOne("EllieAppointment.Infrastructure.Accounts.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_claims_users_user_id");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+            {
+                b.HasOne("EllieAppointment.Infrastructure.Accounts.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_logins_users_user_id");
+            });
+
+        modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+            {
+                b.HasOne("EllieAppointment.Infrastructure.Accounts.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_user_tokens_users_user_id");
             });
 #pragma warning restore 612, 618
     }

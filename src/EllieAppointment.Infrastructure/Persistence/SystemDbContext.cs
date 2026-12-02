@@ -1,5 +1,6 @@
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace EllieAppointment.Infrastructure.Persistence;
@@ -22,6 +23,10 @@ public sealed class SystemDbContext(DbContextOptions<SystemDbContext> options) :
     }
 
     protected override void PrepareAddedClient(Client client)
+    {
+    }
+
+    protected override void PrepareAddedUser(AppUser user)
     {
     }
 }

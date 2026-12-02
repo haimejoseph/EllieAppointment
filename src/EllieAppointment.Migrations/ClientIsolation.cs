@@ -111,6 +111,40 @@ public static class ClientIsolation
             """);
     }
 
+    /// <summary>
+    /// For a table without a client column that the app role must never reach, such as users' authenticator keys
+    /// and recovery codes: row-level security on, the system role reaches every row, the app role gets no privileges.
+    /// </summary>
+    public static void EnableSystemOnlyAccess(this MigrationBuilder migrationBuilder, string table)
+    {
+        migrationBuilder.Sql($"""
+            DO $$
+            DECLARE
+                {DeclareRoles}
+            BEGIN
+                EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I TO %I', '{table}', system_role);
+                EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', '{table}');
+                EXECUTE format('CREATE POLICY system_access ON %I TO %I USING (true) WITH CHECK (true)', '{table}', system_role);
+            END
+            $$;
+            """);
+    }
+
+    public static void DisableSystemOnlyAccess(this MigrationBuilder migrationBuilder, string table)
+    {
+        migrationBuilder.Sql($"""
+            DO $$
+            DECLARE
+                {DeclareRoles}
+            BEGIN
+                EXECUTE format('DROP POLICY system_access ON %I', '{table}');
+                EXECUTE format('ALTER TABLE %I DISABLE ROW LEVEL SECURITY', '{table}');
+                EXECUTE format('REVOKE ALL ON %I FROM %I', '{table}', system_role);
+            END
+            $$;
+            """);
+    }
+
     public static void DisableClientIsolation(this MigrationBuilder migrationBuilder, string table)
     {
         migrationBuilder.Sql($"""

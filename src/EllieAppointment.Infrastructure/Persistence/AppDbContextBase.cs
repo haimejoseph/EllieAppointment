@@ -1,6 +1,9 @@
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Accounts;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -10,8 +13,9 @@ namespace EllieAppointment.Infrastructure.Persistence;
 /// The model shared by <see cref="AppDbContext"/> (one client's data) and <see cref="SystemDbContext"/>
 /// (every client's data, for the few places that need it). Both have the same tables; they differ only in
 /// query filters, save rules, and the database role they connect with.
+/// The Identity tables (users and their tokens) are part of the model, so one migration history covers everything.
 /// </summary>
-public abstract class AppDbContextBase(DbContextOptions options) : DbContext(options)
+public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserContext<AppUser, Guid>(options)
 {
     public DbSet<Client> Clients => Set<Client>();
 
@@ -31,14 +35,26 @@ public abstract class AppDbContextBase(DbContextOptions options) : DbContext(opt
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    /// <summary>
+    /// Fixed, not read from the app's Identity options: both contexts must build the same model whatever services
+    /// they were created with. Version 3 only adds passkeys, which are not used.
+    /// </summary>
+    protected override Version SchemaVersion => IdentitySchemaVersions.Version2;
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContextBase).Assembly);
+    }
 
     /// <summary>Gives a new client-owned row its client, or throws when it may not be saved.</summary>
     protected abstract void PrepareAddedClientOwnedEntity(ClientOwnedEntity entity);
 
     /// <summary>Throws when a new <see cref="Client"/> may not be saved through this context.</summary>
     protected abstract void PrepareAddedClient(Client client);
+
+    /// <summary>Throws when a new <see cref="AppUser"/> may not be saved through this context.</summary>
+    protected abstract void PrepareAddedUser(AppUser user);
 
     private void CheckClientOwnership()
     {
@@ -49,16 +65,29 @@ public abstract class AppDbContextBase(DbContextOptions options) : DbContext(opt
                 case (ClientOwnedEntity entity, EntityState.Added):
                     PrepareAddedClientOwnedEntity(entity);
                     break;
-                case (ClientOwnedEntity, EntityState.Modified) when IsModified(entry, nameof(ClientOwnedEntity.ClientId)):
+                case (ClientOwnedEntity, EntityState.Modified) when HasChanged(entry, nameof(ClientOwnedEntity.ClientId)):
                     throw new InvalidOperationException($"{entry.Metadata.ClrType.Name} cannot move to another client.");
                 case (Client client, EntityState.Added):
                     PrepareAddedClient(client);
                     break;
-                case (Client, EntityState.Modified) when IsModified(entry, nameof(Client.Id)):
+                case (Client, EntityState.Modified) when HasChanged(entry, nameof(Client.Id)):
                     throw new InvalidOperationException("A client's ID cannot change.");
+                case (AppUser user, EntityState.Added):
+                    PrepareAddedUser(user);
+                    break;
+                case (AppUser, EntityState.Modified) when HasChanged(entry, nameof(AppUser.ClientId)):
+                    throw new InvalidOperationException("A user cannot move to another client.");
             }
         }
     }
 
-    private static bool IsModified(EntityEntry entry, string propertyName) => entry.Property(propertyName).IsModified;
+    /// <summary>
+    /// Compares values rather than trusting the modified flag: <c>DbContext.Update</c> (which Identity's store uses)
+    /// flags every property, changed or not.
+    /// </summary>
+    private static bool HasChanged(EntityEntry entry, string propertyName)
+    {
+        var property = entry.Property(propertyName);
+        return property.IsModified && !Equals(property.OriginalValue, property.CurrentValue);
+    }
 }

@@ -2,6 +2,7 @@ using System.Reflection;
 using EllieAppointment.Application.Clients;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace EllieAppointment.Infrastructure.Persistence;
@@ -31,6 +32,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClient
 
         modelBuilder.Entity<Client>().HasQueryFilter(ClientFilter, client => client.Id == _clientId);
 
+        // The super-admin has no client, so never matches.
+        modelBuilder.Entity<AppUser>().HasQueryFilter(ClientFilter, user => user.ClientId == _clientId);
+
         var clientOwnedTypes = modelBuilder.Model.GetEntityTypes()
             .Select(entityType => entityType.ClrType)
             .Where(typeof(ClientOwnedEntity).IsAssignableFrom)
@@ -59,6 +63,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, IClient
 
     protected override void PrepareAddedClient(Client client) =>
         throw new InvalidOperationException("Clients are created through system access, not inside one client's context.");
+
+    protected override void PrepareAddedUser(AppUser user) =>
+        throw new InvalidOperationException("User accounts are created through Identity, which uses system access.");
 
     private void ApplyClientFilter<TEntity>(ModelBuilder modelBuilder)
         where TEntity : ClientOwnedEntity =>

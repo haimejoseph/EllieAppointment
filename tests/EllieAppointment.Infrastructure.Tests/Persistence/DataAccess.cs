@@ -1,6 +1,8 @@
+using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Clients;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Infrastructure.Accounts;
 using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Migrations;
 using EllieAppointment.Tests.Shared;
@@ -90,6 +92,22 @@ internal sealed class DataAccess : IAsyncDisposable
         context.AddRange(client, domain, branch);
         await context.SaveChangesAsync(cancellationToken);
         return client;
+    }
+
+    /// <summary>A user saved directly through system access, without Identity's password or token handling.</summary>
+    public async Task<AppUser> CreateUserAsync(AccountKind kind, Guid? clientId, CancellationToken cancellationToken)
+    {
+        var email = $"u{Guid.NewGuid():N}@example.com";
+        var user = new AppUser(email, "Test User", kind, clientId, Now)
+        {
+            NormalizedEmail = email.ToUpperInvariant(),
+            NormalizedUserName = email.ToUpperInvariant(),
+        };
+
+        await using var context = await SystemAsync(cancellationToken);
+        context.Users.Add(user);
+        await context.SaveChangesAsync(cancellationToken);
+        return user;
     }
 
     public async ValueTask DisposeAsync()
