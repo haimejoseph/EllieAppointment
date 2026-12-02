@@ -1,5 +1,4 @@
 using EllieAppointment.Api;
-using EllieAppointment.Application.Clients;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Migrations;
 using EllieAppointment.Web.Clients;
@@ -27,8 +26,7 @@ builder.Services.AddSerilog((services, logger) =>
     }
 });
 
-builder.Services.AddScoped<ClientContext>();
-builder.Services.AddScoped<IClientContext>(services => services.GetRequiredService<ClientContext>());
+builder.Services.AddClientResolution();
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 builder.Services.AddEllieApi();
 
@@ -45,6 +43,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseSerilogRequestLogging();
+app.UseClientResolution();
 
 app.MapStaticAssets();
 app.MapEllieApi();

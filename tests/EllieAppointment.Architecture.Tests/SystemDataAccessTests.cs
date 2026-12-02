@@ -23,6 +23,9 @@ public sealed class SystemDataAccessTests
         $"{SystemAccessNamespace}.SystemDbContextFactory",
         $"{SystemAccessNamespace}.ISystemDbContextFactory",
         "EllieAppointment.Infrastructure.InfrastructureServiceCollectionExtensions",
+
+        // Finds the client for a request host, before any client is known.
+        "EllieAppointment.Infrastructure.Hosting.ClientHostLookup",
     ];
 
     [Fact]

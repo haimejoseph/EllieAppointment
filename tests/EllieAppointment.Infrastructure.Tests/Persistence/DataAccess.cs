@@ -68,8 +68,9 @@ internal sealed class DataAccess : IAsyncDisposable
         return scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync(cancellationToken);
     }
 
-    public Task<SystemDbContext> SystemAsync(CancellationToken cancellationToken) =>
-        _services.GetRequiredService<ISystemDbContextFactory>().CreateDbContextAsync(cancellationToken);
+    public ISystemDbContextFactory SystemFactory => _services.GetRequiredService<ISystemDbContextFactory>();
+
+    public Task<SystemDbContext> SystemAsync(CancellationToken cancellationToken) => SystemFactory.CreateDbContextAsync(cancellationToken);
 
     /// <summary>A new client with one domain and one branch, saved through system access.</summary>
     public async Task<Client> CreateClientAsync(CancellationToken cancellationToken)

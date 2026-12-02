@@ -1,5 +1,43 @@
 @page "/"
+@using EllieAppointment.Application.Hosting
+@using EllieAppointment.Infrastructure.Persistence
+@using EllieAppointment.Web.Clients
+@using Microsoft.EntityFrameworkCore
+@inject ClientContext ClientContext
+@inject IDbContextFactory<AppDbContext> DbContextFactory
 
-<PageTitle>EllieAppointment</PageTitle>
+@switch (ClientContext.HostKind)
+{
+    case HostKind.Client:
+        <PageTitle>@_clientName</PageTitle>
+        <h1>@_clientName</h1>
+        <p>Online appointments are coming soon.</p>
+        break;
 
-<h1>EllieAppointment</h1>
+    case HostKind.Admin:
+        <PageTitle>EllieAppointment admin</PageTitle>
+        <h1>EllieAppointment admin</h1>
+        <p>Sign-in is coming soon.</p>
+        break;
+
+    default:
+        <PageTitle>EllieAppointment</PageTitle>
+        <h1>EllieAppointment</h1>
+        break;
+}
+
+@code {
+    private string? _clientName;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (ClientContext is { HostKind: HostKind.Client, ClientId: { } clientId })
+        {
+            await using var context = await DbContextFactory.CreateDbContextAsync();
+            _clientName = await context.Clients
+                .Where(client => client.Id == clientId)
+                .Select(client => client.Name)
+                .SingleAsync();
+        }
+    }
+}
