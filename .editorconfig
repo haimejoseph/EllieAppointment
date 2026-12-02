@@ -100,3 +100,9 @@ dotnet_naming_style.underscore_camel_case.required_prefix = _
 dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
 dotnet_naming_style.camel_case.capitalization = camel_case
+
+#### Generated EF Core migrations
+# dotnet ef writes these; style analyzers (unused usings, for example) would otherwise need hand edits after each one.
+
+[src/EllieAppointment.Migrations/Migrations/*.cs]
+generated_code = true

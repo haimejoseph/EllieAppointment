@@ -1,0 +1,6 @@
+<Project>
+  <!-- Integration test projects share a few helpers as linked source, not as another project. -->
+  <ItemGroup Condition="'$(UsesSharedTestDatabase)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

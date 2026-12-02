@@ -1,4 +1,5 @@
 using EllieAppointment.Infrastructure.Tests;
+using EllieAppointment.Tests.Shared;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -7,12 +8,15 @@ using Testcontainers.PostgreSql;
 namespace EllieAppointment.Infrastructure.Tests;
 
 /// <summary>
-/// One PostgreSQL server (in Docker) for the whole test assembly. Tests that change the database use
-/// <see cref="ConnectionStringForNewDatabase"/> so they cannot affect each other.
+/// One PostgreSQL server (in Docker) for the whole test assembly. Tests that change the schema use
+/// <see cref="ConnectionStringForNewDatabase"/>; data tests share <see cref="GetSharedDatabaseAsync"/> and keep apart
+/// by creating their own clients.
 /// </summary>
 public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private readonly SemaphoreSlim _sharedDatabaseLock = new(1, 1);
+    private TestDatabase? _sharedDatabase;
 
     public string ConnectionString => _container.GetConnectionString();
 
@@ -22,7 +26,25 @@ public sealed class PostgresFixture : IAsyncLifetime
     public string ConnectionStringForNewDatabase() =>
         new NpgsqlConnectionStringBuilder(ConnectionString) { Database = $"test_{Guid.NewGuid():N}" }.ConnectionString;
 
+    /// <summary>A migrated database shared by the tests in this assembly.</summary>
+    public async Task<TestDatabase> GetSharedDatabaseAsync(CancellationToken cancellationToken)
+    {
+        await _sharedDatabaseLock.WaitAsync(cancellationToken);
+        try
+        {
+            return _sharedDatabase ??= await TestDatabase.CreateAsync(ConnectionString, cancellationToken);
+        }
+        finally
+        {
+            _sharedDatabaseLock.Release();
+        }
+    }
+
     public async ValueTask InitializeAsync() => await _container.StartAsync();
 
-    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        _sharedDatabaseLock.Dispose();
+        await _container.DisposeAsync();
+    }
 }

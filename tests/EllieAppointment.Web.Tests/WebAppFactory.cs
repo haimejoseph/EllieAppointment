@@ -1,4 +1,5 @@
 using EllieAppointment.Infrastructure;
+using EllieAppointment.Tests.Shared;
 using EllieAppointment.Web.Tests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,20 +11,27 @@ using Testcontainers.PostgreSql;
 namespace EllieAppointment.Web.Tests;
 
 /// <summary>
-/// The whole Web app in memory, using a PostgreSQL container shared by every test in this assembly.
+/// The whole Web app in memory, using a migrated database on a PostgreSQL container shared by every test in this assembly.
 /// </summary>
 public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public const string ConnectionStringKey = $"ConnectionStrings:{InfrastructureServiceCollectionExtensions.ConnectionStringName}";
+    public const string AppConnectionStringKey = $"ConnectionStrings:{InfrastructureServiceCollectionExtensions.AppConnectionStringName}";
 
-    private readonly PostgreSqlContainer _database = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private readonly PostgreSqlContainer _server = new PostgreSqlBuilder("postgres:18-alpine").Build();
+    private TestDatabase? _database;
 
-    public async ValueTask InitializeAsync() => await _database.StartAsync();
+    public TestDatabase Database => _database ?? throw new InvalidOperationException("The database is created in InitializeAsync.");
+
+    public async ValueTask InitializeAsync()
+    {
+        await _server.StartAsync();
+        _database = await TestDatabase.CreateAsync(_server.GetConnectionString(), CancellationToken.None);
+    }
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        await _database.DisposeAsync();
+        await _server.DisposeAsync();
     }
 
     /// <summary>
@@ -34,9 +42,5 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
             configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureAppConfiguration(configuration =>
-            configuration.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                [ConnectionStringKey] = _database.GetConnectionString(),
-            }));
+        builder.ConfigureAppConfiguration(configuration => configuration.AddInMemoryCollection(Database.Configuration));
 }

@@ -8,40 +8,69 @@ namespace EllieAppointment.Infrastructure;
 
 public static class InfrastructureServiceCollectionExtensions
 {
-    public const string ConnectionStringName = "App";
+    /// <summary>The app's own role: row-level security limits it to the current client.</summary>
+    public const string AppConnectionStringName = "App";
+
+    /// <summary>The system role: sees every client. Used only through <see cref="ISystemDbContextFactory"/>.</summary>
+    public const string SystemConnectionStringName = "System";
+
+    /// <summary>The role that owns the tables. Only design-time tools and migration runs use it, never the running app.</summary>
+    public const string MigrationsConnectionStringName = "Migrations";
 
     /// <summary>
-    /// Registers <see cref="AppDbContext"/> through <see cref="IDbContextFactory{TContext}"/>, which interactive
-    /// components need, and a health check that the database is reachable.
-    /// Tables and columns use snake_case names so raw SQL needs no quoting.
+    /// Registers one client's data access (<see cref="IDbContextFactory{TContext}"/> of <see cref="AppDbContext"/>,
+    /// which interactive components need), the system data access, and a database health check.
+    /// The application must register a scoped <c>IClientContext</c>.
     /// </summary>
     /// <param name="services">The application's services.</param>
     /// <param name="migrationsAssembly">The assembly holding the EF Core migrations, passed in by the composition root.</param>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, Assembly migrationsAssembly)
     {
+        // Scoped, not the default singleton: the factory builds contexts with the scope's IClientContext.
+        // A singleton factory would resolve it from the root container and share one client across requests.
         // The connection string is read when a context is first created, so configuration added late
         // (test overrides, for example) still applies.
-        services.AddDbContextFactory<AppDbContext>((serviceProvider, options) => options
-            .UseNpgsql(
-                ReadConnectionString(serviceProvider.GetRequiredService<IConfiguration>()),
-                npgsql => npgsql.MigrationsAssembly(migrationsAssembly))
-            .UseSnakeCaseNamingConvention());
+        services.AddDbContextFactory<AppDbContext>(
+            (serviceProvider, options) => UseDatabase(
+                options,
+                ReadConnectionString(
+                    serviceProvider.GetRequiredService<IConfiguration>(),
+                    // Design-time tools (dotnet ef) migrate with the owner role; the running app never does.
+                    EF.IsDesignTime ? MigrationsConnectionStringName : AppConnectionStringName),
+                migrationsAssembly),
+            ServiceLifetime.Scoped);
+
+        services.AddSingleton<ISystemDbContextFactory, SystemDbContextFactory>();
 
         services.AddHealthChecks().AddDbContextCheck<AppDbContext>("database");
 
         return services;
     }
 
-    private static string? ReadConnectionString(IConfiguration configuration)
+    /// <summary>
+    /// Shared database settings. Tables and columns use snake_case names so raw SQL needs no quoting.
+    /// </summary>
+    internal static DbContextOptionsBuilder UseDatabase(DbContextOptionsBuilder options, string? connectionString, Assembly? migrationsAssembly = null) =>
+        options
+            .UseNpgsql(connectionString, npgsql =>
+            {
+                if (migrationsAssembly is not null)
+                {
+                    npgsql.MigrationsAssembly(migrationsAssembly);
+                }
+            })
+            .UseSnakeCaseNamingConvention();
+
+    internal static string? ReadConnectionString(IConfiguration configuration, string name)
     {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        var connectionString = configuration.GetConnectionString(name);
 
         // Design-time tools (adding a migration, for example) build the model without connecting.
         if (string.IsNullOrWhiteSpace(connectionString) && !EF.IsDesignTime)
         {
             throw new InvalidOperationException(
-                $"Connection string '{ConnectionStringName}' is not set. Locally, run scripts/dev-setup.ps1. " +
-                $"Elsewhere, set the ConnectionStrings__{ConnectionStringName} environment variable.");
+                $"Connection string '{name}' is not set. Locally, run scripts/dev-setup.ps1. " +
+                $"Elsewhere, set the ConnectionStrings__{name} environment variable.");
         }
 
         return connectionString;

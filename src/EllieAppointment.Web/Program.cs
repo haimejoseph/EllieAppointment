@@ -1,6 +1,8 @@
 using EllieAppointment.Api;
+using EllieAppointment.Application.Clients;
 using EllieAppointment.Infrastructure;
 using EllieAppointment.Migrations;
+using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -25,6 +27,8 @@ builder.Services.AddSerilog((services, logger) =>
     }
 });
 
+builder.Services.AddScoped<ClientContext>();
+builder.Services.AddScoped<IClientContext>(services => services.GetRequiredService<ClientContext>());
 builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 builder.Services.AddEllieApi();
 
