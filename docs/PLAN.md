@@ -304,7 +304,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 ## Phase checklist
 - [ ] 0 Setup
 - [x] 1 Client foundation
-- [ ] 2 Auth, admin, billing
+- [x] 2 Auth, admin, billing
 - [ ] 3 Services and staff
 - [ ] 4 Availability engine
 - [ ] 5 Public guest appointments

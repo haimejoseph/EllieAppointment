@@ -219,3 +219,148 @@ Interactive screens (Phase 2 onwards) get their client the same way when they op
 `12bcb2e` client, domain, and branch model with address resolution · `3e79047` app-level filters and system access ·
 `5ee6551` PostgreSQL row-level security · `225d9c6` client from the request address and signed-in user · `4b4acd8`
 demo clients · `a024fbd` decisions and status
+
+---
+
+## Phase 2: Authentication, admin shell, and client billing
+
+**Finished:** 2026-12-02, on `develop`.
+
+### In short
+People can now **sign in**. You (the super-admin) can add businesses, invite their owners, record what they pay,
+see who is paid or overdue, and suspend or reactivate them. Owners can manage their branches and invite branch
+managers, who see only their own branches. Every admin action is written to an audit log. There are still no
+services, staff, or appointments; those start in Phase 3.
+
+### What you can do now
+**1. Create your super-admin account (once).** There is no sign-up page for super-admins on purpose.
+
+```
+dotnet run --project src/EllieAppointment.Web -- create-super-admin you@example.com "Your Name"
+```
+
+It prints a link that works for 3 hours. Start the app, open the link, set a password (12 characters or more),
+then sign in at `http://admin.localhost:5000/super/login`. The first time, you scan a QR code with an authenticator
+app (Google Authenticator, Microsoft Authenticator, or similar) and save 10 recovery codes.
+
+**2. Find the emails.** Locally nothing is really sent: every email is saved as a page in
+`src/EllieAppointment.Web/App_Data/emails/`. Open the newest file in a browser to click its link.
+
+**3. Try the super-admin area** (`/super`):
+
+| Page | What it does |
+|---|---|
+| Clients | Search and filter clients; **Add client** (name, subdomain, time zone, currency, branch limit, first branch, and optionally the owner to invite) |
+| A client's page | Edit settings and grace days; suspend, reactivate, or mark cancelled; the subscription state; record, correct, or void payments with a receipt; add the client's own domain, verify it, make it the main address; see and help its admin accounts (resend an invite, reset a lost authenticator); recent activity |
+| Payments | Every client as paid, due soon, in grace days, overdue, suspended, or cancelled; **Export all payments (CSV)** |
+| Audit log | The latest 300 admin actions |
+
+**4. Try the owner area** (`/admin`). Add a client with an owner, open the invite email, set the password, and sign
+in at `http://admin.localhost:5000/admin/login`. The owner sees **Branches** (add, edit, deactivate, reactivate,
+within the branch limit) and **Branch managers** (invite for chosen branches, change their branches, remove). A
+branch manager signs in the same way and sees only their branches.
+
+**5. See a suspended site.** Suspend `demo1` on its client page, then open `http://demo1.localhost:5000`: it says
+"This site is temporarily unavailable". Reactivate it and the site is back.
+
+### What exists in the app
+**Sign-in and accounts.**
+- Owners and branch managers sign in at `/admin/login`, the super-admin at `/super/login`, both on the admin address
+  only (`admin.localhost`, later `admin.yourapp.com`). Each page signs in only its own kind of account.
+- **An authenticator is required.** After the password, the authenticator code (or a one-time recovery code). An
+  account without an authenticator can only set one up; until then it has no access to any business's data.
+- **Lockout:** 5 wrong passwords or codes lock the account for 15 minutes. Sign-in forms also allow 20 tries a minute
+  per address.
+- **Passwords:** at least 12 characters, no other rules. "Forgot your password?" emails a link valid for 3 hours and
+  gives the same answer whether or not the account exists. Invites are links valid for 7 days. Each link works once.
+- **An email belongs to one business**, checked by the app and by the database.
+- **Sessions end on their own** within a minute when: the business is suspended or cancelled, the password changes, a
+  super-admin resets the authenticator, or the person is removed. This applies to open admin screens too.
+
+**The admin screens** use MudBlazor and stay connected to the server (Interactive Server); the sign-in pages are
+plain server-rendered forms. The public site is unchanged.
+
+**Clients and billing.**
+- A new client gets a **14-day trial**. The day the trial ends is its **billing day**: every paid month ends on that
+  day of a later month (or that month's last day, for the 29th to 31st).
+- A **payment** records the amount, currency, months covered, method (bank transfer, GCash, Maya, cash, other),
+  reference, date paid, notes, and an optional receipt. **Paid until** is always worked out from all payments that
+  are not voided, so a late or early payment never moves the billing day, and voiding or correcting one fixes
+  everything after it. Payments are never deleted, only voided with a reason.
+- **States:** paid, due soon (7 days before), in grace days (default 7, set per client), overdue. An hourly check
+  flags each newly overdue client once and emails the super-admins. **It never suspends anyone**; you decide.
+- **Suspended or cancelled:** owners and managers cannot sign in, and every page of the client's site (including
+  later private links) shows "temporarily unavailable". Nothing is deleted.
+
+**Receipts and other private files** are stored on the server's disk under `App_Data/files/{client ID}/receipts/`
+with random names, never in the public web folder. Only PDF, JPG, and PNG up to 5 MB are accepted, recognized by
+their content, not their name. Only the super-admin can download them.
+
+**Branches and managers.**
+- The branch limit counts active branches. A business always keeps at least one active branch.
+- A branch manager is linked to one or more branches. The rule "a manager sees only their branches" lives in one
+  place (`BranchAccess`) that every later branch feature must use.
+
+**Audit log.** Each entry says when, who (their name at the time, or "System" for the hourly check), which client,
+and what happened in one sentence. The database lets nobody change or delete an entry.
+
+**Database keys.** Four new kinds of data, each locked like Phase 1's tables:
+
+| Data | Who can read it |
+|---|---|
+| user accounts | the business's own login sees its own users (read-only); sign-in uses the all-clients login |
+| authenticator secrets, recovery codes | the all-clients login only |
+| payments, audit log | the all-clients login only (the audit log: add and read, never change) |
+| branch manager links | the business's own login, its own rows only |
+
+### How it is checked
+481 tests in total (up from 139).
+- **Sign-in over HTTP (real pages, real cookies, real authenticator codes):** password plus code, wrong code, recovery
+  code works once, lockout, one message for wrong password and unknown email, each area's own accounts, return
+  addresses that point elsewhere are ignored, sign-out, forms without their anti-forgery token are refused.
+- **Access:** signed-out visitors go to the right sign-in page; owners cannot open the super-admin area and the
+  super-admin cannot open a business's area; each owner sees only their business; admin pages do not exist on a
+  client's address; managers cannot open owner pages and see only their branches.
+- **Sessions ending:** suspending a client and removing a manager both sign them out on the next request.
+- **Billing:** trial and billing day (including the time zone at midnight), every state boundary, on time, early,
+  late, several months, months with fewer days, void, correction, the overdue flag set once and cleared when paid.
+- **Receipts:** PDF/JPG/PNG by content, a renamed program refused, over 5 MB refused, a failed save leaves no file,
+  a replaced receipt leaves one file, downloads are attachments with safe names, only the super-admin gets them.
+- **CSV:** quoting, and text that looks like a spreadsheet formula is made harmless.
+- **Database locks:** each new table refuses the business's own login where it should, the audit log refuses even the
+  all-clients login to change or delete, and managers' branch links are invisible across businesses.
+- **A real bug found by a test:** making a custom domain the main address failed about half the time, because the
+  database checks "one main address per client" row by row. The fix clears the old one first, in one transaction.
+- **Manual check:** the `create-super-admin` command, the printed link, and sign-in up to the authenticator setup
+  were run against the real app and database, and the app was started to check that it boots without errors.
+
+### Not there yet
+- **The interactive buttons have no automated tests.** Clicking "Record payment", "Suspend", "Add branch", and the
+  like calls handlers that are tested, but the screens themselves were not clicked through. Please click through
+  each page once (see "What you can do now").
+- **Deactivating a branch does not check future appointments yet**; there are no appointments until Phase 5.
+- **The super-admin cannot invite branch managers** for a business. Super-admin help is resending invites and
+  resetting authenticators on the client's page.
+- **No real emails** until Resend is set up (see below).
+- **Server-only items for Phase 10:** keeping sign-in keys across restarts and servers (today a restart on a server
+  would sign everyone out), and reading the visitor's real address behind a proxy (the sign-in rate limit needs it).
+
+### Your to-do (before going live, not needed for local work)
+1. **Create a Resend account** (still unticked in the plan). Locally you do not need it.
+2. When there is a server (Phase 10), set these environment variables there: `Email__Provider=Resend`,
+   `Email__Resend__ApiKey`, `Email__From` (for example `EllieAppointment <no-reply@yourapp.com>`, from a domain
+   verified in Resend), and `Hosting__AdminUrl` (for example `https://admin.yourapp.com`). Then run
+   `create-super-admin` on the server once.
+
+### Notes for later phases
+- Every admin action calls `IAuditLog.RecordAsync` after it succeeds.
+- Every branch feature (staff, hours, appointments, reports) asks `BranchAccess` which branches the person may use;
+  owner-only features call `BranchAccess.RequireOwnerAsync`. Row-level security separates businesses, not branches.
+- Normal failures return `Result`; handlers are registered in `ApplicationServiceCollectionExtensions` in Web.
+- New private files go through `IFileStorage`, under the client's folder.
+- Phases 5 and 6 add the "future appointments" check to deactivating a branch (in `ClientBranches`).
+
+### Commits
+`eeadf8c` decisions recorded · `36fe0ab` email · `e40e898` user accounts with row-level security · `a4eb2ba` sign-in
+with required authenticator · `1476af8` super-admin client management · `78a962b` subscriptions and unavailable
+sites · `40628e2` payments, receipts, and CSV · `b146685` audit log · `43935d1` branches and branch managers
