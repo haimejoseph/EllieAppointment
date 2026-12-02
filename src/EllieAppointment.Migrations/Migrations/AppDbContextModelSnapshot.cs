@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202015219_AddClientSubscription";
+    public override string LastMigrationId => "20261202015818_AddPayments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -211,6 +211,117 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_client_domains_hostname");
 
                 b.ToTable("client_domains");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Payments.Payment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<Guid?>("CorrectedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("corrected_by_user_id");
+
+                b.Property<DateTimeOffset?>("CorrectedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("corrected_utc");
+
+                b.Property<string>("Currency")
+                    .IsRequired()
+                    .HasMaxLength(3)
+                    .HasColumnType("character(3)")
+                    .HasColumnName("currency")
+                    .IsFixedLength();
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("method");
+
+                b.Property<int>("MonthsCovered")
+                    .HasColumnType("integer")
+                    .HasColumnName("months_covered");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("notes");
+
+                b.Property<DateOnly>("PaidOn")
+                    .HasColumnType("date")
+                    .HasColumnName("paid_on");
+
+                b.Property<DateOnly>("PeriodEnd")
+                    .HasColumnType("date")
+                    .HasColumnName("period_end");
+
+                b.Property<DateOnly>("PeriodStart")
+                    .HasColumnType("date")
+                    .HasColumnName("period_start");
+
+                b.Property<string>("ReceiptContentType")
+                    .HasMaxLength(50)
+                    .HasColumnType("character varying(50)")
+                    .HasColumnName("receipt_content_type");
+
+                b.Property<string>("ReceiptFileName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("receipt_file_name");
+
+                b.Property<string>("ReceiptKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("receipt_key");
+
+                b.Property<long?>("ReceiptSize")
+                    .HasColumnType("bigint")
+                    .HasColumnName("receipt_size");
+
+                b.Property<Guid>("RecordedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recorded_by_user_id");
+
+                b.Property<DateTimeOffset>("RecordedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("recorded_utc");
+
+                b.Property<string>("ReferenceNumber")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("reference_number");
+
+                b.Property<string>("VoidReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("void_reason");
+
+                b.Property<Guid?>("VoidedByUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("voided_by_user_id");
+
+                b.Property<DateTimeOffset?>("VoidedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("voided_utc");
+
+                b.HasKey("Id")
+                    .HasName("pk_payments");
+
+                b.HasIndex("ClientId", "PaidOn")
+                    .HasDatabaseName("ix_payments_client_id_paid_on");
+
+                b.ToTable("payments");
             });
 
         modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>
@@ -416,6 +527,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_client_domains_clients_client_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Payments.Payment", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Clients.Client", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_payments_clients_client_id");
             });
 
         modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>

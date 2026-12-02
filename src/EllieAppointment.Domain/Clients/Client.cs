@@ -144,6 +144,19 @@ public sealed class Client
         : SubscriptionState.Paid;
 
     /// <summary>
+    /// Set by <see cref="Payments.PaymentLedger"/> from the client's payments. Once the client is no longer overdue,
+    /// the overdue flag is cleared, so a later lapse is reported again.
+    /// </summary>
+    internal void SetPaidUntil(DateOnly paidUntil, DateTimeOffset now)
+    {
+        PaidUntil = paidUntil;
+        if (SubscriptionOn(LocalDate(now)) != SubscriptionState.Overdue)
+        {
+            OverdueFlaggedOn = null;
+        }
+    }
+
+    /// <summary>
     /// Flags an active client whose grace period has ended, once. Only a flag for the super-admin: access is never
     /// changed automatically.
     /// </summary>

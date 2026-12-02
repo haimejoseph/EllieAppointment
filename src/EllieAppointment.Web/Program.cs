@@ -65,6 +65,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapEllieApi();
 app.MapAccountEndpoints();
+app.MapSuperAdminEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

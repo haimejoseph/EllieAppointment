@@ -1,6 +1,9 @@
 using System.Reflection;
 using EllieAppointment.Application.Hosting;
+using EllieAppointment.Application.Files;
 using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Application.SuperAdmin.Payments;
+using EllieAppointment.Infrastructure.Files;
 using EllieAppointment.Infrastructure.Email;
 using EllieAppointment.Infrastructure.SuperAdmin;
 using EllieAppointment.Infrastructure.Hosting;
@@ -54,6 +57,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
         services.AddSingleton<DemoDataSeeder>();
         services.AddSingleton<IClientAdministrationStore, ClientAdministrationStore>();
+        services.AddSingleton<IPaymentStore, PaymentStore>();
+        services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddEmail();
 

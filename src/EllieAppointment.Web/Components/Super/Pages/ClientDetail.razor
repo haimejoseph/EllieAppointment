@@ -11,6 +11,7 @@
 @inject ClientDomainsHandler Domains
 @inject ClientAccountsHandler AccountsHandler
 @inject IDialogService Dialogs
+@inject TimeProvider TimeProvider
 @inject ISnackbar Snackbar
 
 <PageTitle>@(_client?.Name ?? "Client")</PageTitle>
@@ -82,6 +83,10 @@ else if (_client is { } client)
                 </MudList>
                 <MudText Typo="Typo.body2">The owner manages branches from their admin area.</MudText>
             </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12">
+            <ClientPayments ClientId="client.Id" Currency="client.Currency" Today="_today" OnChanged="LoadAsync" />
         </MudItem>
 
         <MudItem xs="12">
@@ -182,6 +187,7 @@ else if (_client is { } client)
     private ClientDetails? _client;
     private IReadOnlyList<AdminAccountInfo> _accounts = [];
     private bool _notFound;
+    private DateOnly _today;
     private bool _busy;
 
     private string _name = "";
@@ -208,6 +214,7 @@ else if (_client is { } client)
         }
 
         _accounts = await Accounts.ListForClientAsync(ClientId, CancellationToken.None);
+        _today = Client.LocalDate(_client.TimeZone, TimeProvider.GetUtcNow());
         _name = _client.Name;
         _timeZone = _client.TimeZone;
         _currency = _client.Currency;

@@ -36,6 +36,9 @@ public sealed record TestDatabase(string MigrationsConnectionString, string AppC
 
         // Background jobs would act on other tests' data; tests run the handlers directly.
         ["Jobs:Enabled"] = "false",
+
+        // Uploaded files go to a temporary folder, not the source tree.
+        ["Storage:Root"] = Path.Combine(Path.GetTempPath(), "ellieappointment-tests", "files"),
     };
 
     /// <summary>The migrations create the roles without a login; deployment (here, the test) gives them a password.</summary>

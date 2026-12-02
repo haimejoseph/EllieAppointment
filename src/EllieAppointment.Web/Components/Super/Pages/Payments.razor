@@ -1,0 +1,69 @@
+@page "/super/payments"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.SuperAdmin
+@using EllieAppointment.Domain.Clients
+@inject IClientAdministrationStore Store
+
+<PageTitle>Payments</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudText Typo="Typo.h4">Payments</MudText>
+    <MudButton Href="/super/payments/export.csv" Target="_blank" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download">Export all payments (CSV)</MudButton>
+</MudStack>
+
+<MudStack Row="true" Spacing="2" Class="mb-4" Wrap="Wrap.Wrap">
+    @foreach (var filter in _filters)
+    {
+        <MudChip T="string" Color="@(_filter == filter.Key ? Color.Primary : Color.Default)" Variant="@(_filter == filter.Key ? Variant.Filled : Variant.Outlined)"
+                 OnClick="() => _filter = filter.Key">
+            @filter.Label (@_clients.Count(filter.Matches))
+        </MudChip>
+    }
+</MudStack>
+
+<MudTable Items="_clients.Where(_filters.Single(filter => filter.Key == _filter).Matches)" Loading="_loading" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh>Client</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh>Payment</MudTh>
+        <MudTh>Paid until</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Client"><MudLink Href="@($"/super/clients/{context.Id}")">@context.Name</MudLink></MudTd>
+        <MudTd DataLabel="Status"><ClientStatusChip Status="context.Status" /></MudTd>
+        <MudTd DataLabel="Payment"><SubscriptionChip State="context.Subscription" /></MudTd>
+        <MudTd DataLabel="Paid until">@context.PaidUntil.ToString("yyyy-MM-dd")</MudTd>
+        <MudTd><MudButton Href="@($"/super/clients/{context.Id}")" Size="Size.Small">History and record payment</MudButton></MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No clients in this list.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    private sealed record Filter(string Key, string Label, Func<ClientSummary, bool> Matches);
+
+    // Suspended and cancelled clients have their own lists, so the payment lists show active clients only.
+    private static readonly Filter[] _filters =
+    [
+        new("all", "All", _ => true),
+        new("paid", "Paid", client => client.Status == ClientStatus.Active && client.Subscription == SubscriptionState.Paid),
+        new("due", "Due soon", client => client.Status == ClientStatus.Active && client.Subscription == SubscriptionState.DueSoon),
+        new("grace", "In grace days", client => client.Status == ClientStatus.Active && client.Subscription == SubscriptionState.InGrace),
+        new("overdue", "Overdue", client => client.Status == ClientStatus.Active && client.Subscription == SubscriptionState.Overdue),
+        new("suspended", "Suspended", client => client.Status == ClientStatus.Suspended),
+        new("cancelled", "Cancelled", client => client.Status == ClientStatus.Cancelled),
+    ];
+
+    private IReadOnlyList<ClientSummary> _clients = [];
+    private string _filter = "all";
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _clients = await Store.ListAsync(null, null, CancellationToken.None);
+        _loading = false;
+    }
+}

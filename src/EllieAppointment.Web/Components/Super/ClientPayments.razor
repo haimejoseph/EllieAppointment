@@ -1,0 +1,209 @@
+@using EllieAppointment.Application.Files
+@using EllieAppointment.Application.SuperAdmin.Payments
+@using Microsoft.AspNetCore.Components.Forms
+@inject IPaymentStore Store
+@inject PaymentsHandler Payments
+@inject IDialogService Dialogs
+@inject ISnackbar Snackbar
+
+<MudPaper Class="pa-4" Elevation="1">
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+        <MudText Typo="Typo.h6">Payments</MudText>
+        <MudButton Href="@($"/super/payments/export.csv?clientId={ClientId}")" Target="_blank" Size="Size.Small" StartIcon="@Icons.Material.Filled.Download">CSV</MudButton>
+    </MudStack>
+
+    <MudText Typo="Typo.subtitle2" Class="mb-2">Record a payment</MudText>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+    }
+    <PaymentFields @bind-Model="_newPayment" />
+    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mt-3 mb-6">
+        <MudFileUpload T="IBrowserFile" FilesChanged="ReceiptChosenAsync" Accept=".pdf,.png,.jpg,.jpeg">
+            <CustomContent Context="upload">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AttachFile" OnClick="upload.OpenFilePickerAsync">
+                    @(_receipt is null ? "Attach receipt" : _receipt.FileName)
+                </MudButton>
+            </CustomContent>
+            <SelectedTemplate Context="file"></SelectedTemplate>
+        </MudFileUpload>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="RecordAsync">Record payment</MudButton>
+    </MudStack>
+
+    @if (_payments.Count == 0)
+    {
+        <MudText Typo="Typo.body2">No payments yet. The client is in its free trial until the paid-until date above.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Elevation="0">
+            <thead>
+                <tr>
+                    <th>Paid on</th>
+                    <th>Amount</th>
+                    <th>Covers</th>
+                    <th>Method</th>
+                    <th>Reference</th>
+                    <th>Recorded by</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var payment in _payments)
+                {
+                    <tr style="@(payment.IsVoided ? "opacity:0.55" : "")">
+                        <td>@payment.PaidOn.ToString("yyyy-MM-dd")</td>
+                        <td>@payment.Amount.ToString("N2") @payment.Currency</td>
+                        <td>
+                            @if (payment.IsVoided)
+                            {
+                                <span>Voided: @payment.VoidReason</span>
+                            }
+                            else
+                            {
+                                <span>@payment.MonthsCovered mo: @payment.PeriodStart.ToString("yyyy-MM-dd") to @payment.PeriodEnd.ToString("yyyy-MM-dd")</span>
+                            }
+                        </td>
+                        <td>@PaymentFields.MethodName(payment.Method)</td>
+                        <td>@payment.ReferenceNumber</td>
+                        <td>@payment.RecordedBy @(payment.CorrectedUtc is null ? "" : "(corrected)")</td>
+                        <td style="text-align:right;white-space:nowrap">
+                            @if (payment.ReceiptFileName is not null)
+                            {
+                                <MudIconButton Href="@($"/super/payments/{payment.Id}/receipt")" Target="_blank" Icon="@Icons.Material.Filled.Receipt" Size="Size.Small" aria-label="Download receipt" title="@payment.ReceiptFileName" />
+                            }
+                            <MudFileUpload T="IBrowserFile" FilesChanged="file => AttachReceiptAsync(payment, file)" Accept=".pdf,.png,.jpg,.jpeg" Style="display:inline-block">
+                                <CustomContent Context="upload">
+                                    <MudIconButton Icon="@Icons.Material.Filled.AttachFile" Size="Size.Small" OnClick="upload.OpenFilePickerAsync" aria-label="Attach or replace receipt" title="Attach or replace receipt" />
+                                </CustomContent>
+                                <SelectedTemplate Context="file"></SelectedTemplate>
+                            </MudFileUpload>
+                            @if (!payment.IsVoided)
+                            {
+                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="() => CorrectAsync(payment)" aria-label="Correct" title="Correct" />
+                                <MudIconButton Icon="@Icons.Material.Filled.Block" Size="Size.Small" Color="Color.Error" OnClick="() => VoidAsync(payment)" aria-label="Void" title="Void" />
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+</MudPaper>
+
+@code {
+    private IReadOnlyList<PaymentInfo> _payments = [];
+    private PaymentFormModel _newPayment = default!;
+    private UploadedFile? _receipt;
+    private string? _error;
+    private bool _busy;
+
+    [Parameter, EditorRequired]
+    public Guid ClientId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Currency { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public DateOnly Today { get; set; }
+
+    /// <summary>Called after a change, so the page can show the new paid-until date.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthenticationState { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _newPayment = PaymentFormModel.New(Currency, Today);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => _payments = await Store.ListAsync(ClientId, CancellationToken.None);
+
+    private async Task<Guid> ActingUserIdAsync() => CurrentUser.IdOf((await AuthenticationState).User);
+
+    private async Task ReceiptChosenAsync(IBrowserFile? file)
+    {
+        _error = null;
+        _receipt = file is null ? null : await ReadAsync(file);
+    }
+
+    private async Task RecordAsync()
+    {
+        _busy = true;
+        _error = null;
+        var result = await Payments.RecordAsync(ClientId, _newPayment.ToInput(), _receipt, await ActingUserIdAsync(), CancellationToken.None);
+        _busy = false;
+
+        if (!result.Succeeded)
+        {
+            _error = result.Error;
+            return;
+        }
+
+        Snackbar.Add("The payment was recorded.", Severity.Success);
+        _newPayment = PaymentFormModel.New(Currency, Today);
+        _receipt = null;
+        await ChangedAsync();
+    }
+
+    private async Task AttachReceiptAsync(PaymentInfo payment, IBrowserFile? file)
+    {
+        if (file is null || await ReadAsync(file) is not { } receipt)
+        {
+            return;
+        }
+
+        var result = await Payments.AttachReceiptAsync(ClientId, payment.Id, receipt, CancellationToken.None);
+        Snackbar.Add(result.Succeeded ? "The receipt was saved." : result.Error!, result.Succeeded ? Severity.Success : Severity.Error);
+        await LoadAsync();
+    }
+
+    private async Task CorrectAsync(PaymentInfo payment)
+    {
+        var parameters = new DialogParameters { [nameof(CorrectPaymentDialog.Payment)] = payment, [nameof(CorrectPaymentDialog.ActingUserId)] = await ActingUserIdAsync() };
+        var dialog = await Dialogs.ShowAsync<CorrectPaymentDialog>("Correct payment", parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        if (await dialog.Result is { Canceled: false })
+        {
+            Snackbar.Add("The payment was corrected.", Severity.Success);
+            await ChangedAsync();
+        }
+    }
+
+    private async Task VoidAsync(PaymentInfo payment)
+    {
+        var parameters = new DialogParameters { [nameof(VoidPaymentDialog.Payment)] = payment, [nameof(VoidPaymentDialog.ActingUserId)] = await ActingUserIdAsync() };
+        var dialog = await Dialogs.ShowAsync<VoidPaymentDialog>("Void payment", parameters);
+        if (await dialog.Result is { Canceled: false })
+        {
+            Snackbar.Add("The payment was voided.", Severity.Success);
+            await ChangedAsync();
+        }
+    }
+
+    private async Task ChangedAsync()
+    {
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    /// <summary>Reads at most one byte more than allowed, so the handler can refuse an oversized file.</summary>
+    private async Task<UploadedFile?> ReadAsync(IBrowserFile file)
+    {
+        try
+        {
+            await using var stream = file.OpenReadStream(PaymentsHandler.MaxReceiptBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            return new UploadedFile(file.Name, buffer.ToArray());
+        }
+        catch (IOException)
+        {
+            _error = "A receipt must be a PDF, JPG, or PNG file of at most 5 MB.";
+            Snackbar.Add(_error, Severity.Error);
+            return null;
+        }
+    }
+}

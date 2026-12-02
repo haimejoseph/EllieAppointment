@@ -1,0 +1,51 @@
+@using EllieAppointment.Application.SuperAdmin.Payments
+@inject PaymentsHandler Payments
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Class="mb-3">
+            The payment stays in the history, marked voided, and no longer counts towards paid months.
+            The paid-until date is recalculated.
+        </MudText>
+        <MudTextField @bind-Value="_reason" Label="Why is it voided?" MaxLength="EllieAppointment.Domain.Payments.Payment.MaxVoidReasonLength" Lines="2" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="_saving" OnClick="VoidAsync">Void payment</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string? _reason;
+    private string? _error;
+    private bool _saving;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public PaymentInfo Payment { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public Guid ActingUserId { get; set; }
+
+    private async Task VoidAsync()
+    {
+        _saving = true;
+        var result = await Payments.VoidAsync(Payment.ClientId, Payment.Id, _reason ?? "", ActingUserId, CancellationToken.None);
+        _saving = false;
+
+        if (result.Succeeded)
+        {
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            _error = result.Error;
+        }
+    }
+}

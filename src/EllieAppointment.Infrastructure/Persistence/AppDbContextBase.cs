@@ -1,6 +1,7 @@
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Domain.Payments;
 using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -22,6 +23,8 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<ClientDomain> ClientDomains => Set<ClientDomain>();
 
     public DbSet<Branch> Branches => Set<Branch>();
+
+    public DbSet<Payment> Payments => Set<Payment>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
