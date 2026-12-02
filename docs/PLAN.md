@@ -44,12 +44,12 @@ Each phase is a vertical slice: build it, test it, commit it, then move on.
 - **UI:** MudBlazor (MIT) for admin only. The public site uses custom CSS with design tokens.
 - **Solution layout** (`EllieAppointment.sln`, `src/` and `tests/`): `Domain`, `Application`, `Infrastructure`, `Migrations`, `Api` (class library hosted inside Web via `app.MapEllieApi()`), `Web` (the one runnable app). Test projects: `Domain.Tests`, `Application.Tests`, `Infrastructure.Tests` (Testcontainers), `Api.Tests`, `Web.Tests`, `Architecture.Tests` (NetArchTest).
 - **Why an Api library inside Web:** one deployment and simple hosting now. It can become a separate host with a small host project when other apps need it (calendar sync, SMS webhook, partner integrations). API-key sign-in is in the backlog; v1 has only the health endpoint and endpoints the app's own pages need.
-- **Isolation:** EF Core global query filters, plus PostgreSQL row-level security from Phase 1. The app uses a database role that neither owns the tables nor bypasses row-level security; migrations use a separate role. The current client is set on each database connection (and reset safely with pooling). Background jobs, sign-in, and super-admin use explicit, tested, controlled access.
-- **Addresses:** public pages find the client from the request host. Owners and branch managers sign in at one central address (`admin.yourapp.com`, `/admin`), where the client comes from the signed-in user. Super-admin (`/super`) is on the same central address. One owner email belongs to one business.
+- **Isolation:** EF Core global query filters, plus PostgreSQL row-level security from Phase 1. The app uses two database logins that neither own the tables nor bypass row-level security: `{database}_app`, limited to the current client, and `{database}_system`, a separate login that sees every client. Only explicit system access uses the system login (finding the client for a hostname, sign-in, super-admin, background jobs), and an architecture test lists where. Migrations use the owner role. The current client is set on each database connection (and reset safely with pooling).
+- **Addresses:** public pages find the client from the request host. The product domain itself shows the product page (the marketing page in 10.7). Owners and branch managers sign in at one central address (`admin.yourapp.com`, `/admin`), where the client comes from the signed-in user. Super-admin (`/super`) is on the same central address. One owner email belongs to one business.
 - **Sign-in:** authenticator-app 2FA is required for owners, branch managers, and super-admin.
 - **Email:** Resend (free tier: 100 per day, 3,000 per month at time of writing) behind `IEmailSender`, with a local fake for development. Allow about 4 emails per appointment. Stay on the free tier for now: warn the super-admin at 80 emails in a day and send codes ahead of other emails. Once the daily limit is used up, customers cannot receive codes. Ask before moving to a paid plan.
 - **Images:** SkiaSharp (MIT), added in Phase 3.
-- **Environments:** the dev environment runs on the production server as a separate app and database.
+- **Environments:** the dev environment runs on the production server as a separate app and database. Databases are named `ellieappointment_{env}` (`ellieappointment_local`, `ellieappointment_dev`, `ellieappointment_prod`), each with its own logins, so one environment cannot open another's data.
 - **Handlers:** plain classes, no HttpContext or UI types, result objects for normal failures, validation in Application.
 - **Test libraries:** xUnit, AwesomeAssertions, NSubstitute, Testcontainers.
 - **Comments:** no obvious comments; XML docs only where they add information; comments explain why; no commented-out code.
@@ -111,7 +111,7 @@ Tips:
 - 1.5 Base entity with `ClientId`, EF Core **global query filters**, and automatic `ClientId` assignment on save.
 - 1.6 PostgreSQL row-level security: policies on every client-owned table, separate app and migration roles, the client set on each database connection, and controlled access for background jobs, sign-in, and super-admin.
 - 1.7 `Branch` entity (client, name, URL slug, address, contact details, active flag). Every client has at least one branch.
-- 1.8 Seed two demo clients (`demo1` with one branch, `demo2` with two).
+- 1.8 Seed two demo clients (`demo1` with one branch, `demo2` with two), in Development only and never through migrations.
 
 **Test as we go:**
 - Unit tests for host parsing and resolution.
@@ -302,7 +302,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 
 ## Phase checklist
 - [ ] 0 Setup
-- [ ] 1 Client foundation
+- [x] 1 Client foundation
 - [ ] 2 Auth, admin, billing
 - [ ] 3 Services and staff
 - [ ] 4 Availability engine

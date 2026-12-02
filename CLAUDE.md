@@ -20,7 +20,7 @@ Customers (the clients' end users) make an appointment for a service with a staf
 - Blazor render modes: **Static SSR** for the public appointment site and public posts (fast, SEO) with small interactive pieces where needed; **Interactive Server** for the client admin and super-admin.
 - UI library: **MudBlazor** (MIT) for admin areas only. The public site uses custom CSS with design tokens (MudBlazor does not support static rendering).
 - Data: EF Core (code first) + PostgreSQL. Shared database with `ClientId` on every client-owned table. Use `IDbContextFactory` in interactive components. Database tables and columns are snake_case (`client_id`) through EFCore.NamingConventions, so raw SQL needs no quoting; C# stays PascalCase.
-- Multi-tenancy: public pages resolve the client from the request host through a Domains table (a client can have several hostnames). Owners and branch managers sign in at one central admin address and the client comes from the signed-in user; super-admin is on the same address. EF Core global query filters, plus PostgreSQL row-level security from Phase 1 (non-owner app role, separate migration role, client set on each connection, controlled access for jobs, sign-in, and super-admin).
+- Multi-tenancy: public pages resolve the client from the request host through a Domains table (a client can have several hostnames). Owners and branch managers sign in at one central admin address and the client comes from the signed-in user; super-admin is on the same address. EF Core global query filters, plus PostgreSQL row-level security from Phase 1 (non-owner app role `{database}_app`, a separate system login `{database}_system` for controlled access by jobs, sign-in, and super-admin, separate migration role, client set on each connection). Databases are named `ellieappointment_{env}` (`_local`, `_dev`, `_prod`).
 - Auth: ASP.NET Core Identity (client users, one business per email) + a separate super-admin area. TOTP 2FA required for owners, branch managers, and super-admin.
 - Background work: `BackgroundService` in the web app (email outbox, reminders, auto-completion, cleanup).
 - Email: Resend (free tier) behind `IEmailSender`, with a local fake for development. Basic sending from Phase 2, outbox from Phase 7. Stay on the free tier for now (100 a day): warn the super-admin at 80 emails in a day and send codes first. SMS is NOT in v1 (see Good to have in the plan).
@@ -80,7 +80,7 @@ Identity with lockout, TOTP 2FA for admins, anti-forgery, CSP and HSTS, rate lim
 
 ## Commands
 ```
-pwsh scripts/dev-setup.ps1       # once per clone, safe to repeat: tools, local DB password, database, migrations
+pwsh scripts/dev-setup.ps1       # once per clone, safe to repeat: tools, database logins, database, migrations
 dotnet build
 dotnet test                      # integration tests need Docker running
 dotnet run --project src/EllieAppointment.Web
@@ -126,7 +126,9 @@ See the "Open decisions" section in `docs/PLAN.md`. Do not assume an answer for 
 
 ## Status
 - [ ] Phase 0: Setup. Code, tests, and pipeline file done 2026-12-02 on `develop`; not ticked until the first Azure Pipelines run is green (the Azure DevOps project does not exist yet).
-- Current phase: 0
+- [x] Phase 1: Client foundation, done 2026-12-02 on `develop`.
+- Current phase: 2 (next)
 - Last updated: 2026-12-02
 - Notes / decisions: planning decisions settled 2026-11-30, including multiple branches, branch managers, home page, and contact form (see `docs/PLAN.md`). Subscription price and hosting are still open.
-- 2026-12-02: database names are snake_case (EFCore.NamingConventions). `dotnet test` runs xUnit v3 on Microsoft.Testing.Platform (`global.json`), which fails a test project that runs zero tests (exit code 8); `Domain.Tests` and `Application.Tests` pass `--ignore-exit-code 8` until their first tests in Phase 1, then remove it. The local database uses port 5433.
+- 2026-12-02: database names are snake_case (EFCore.NamingConventions). `dotnet test` runs xUnit v3 on Microsoft.Testing.Platform (`global.json`), which fails a test project that runs zero tests (exit code 8). The local database uses port 5433.
+- 2026-12-02 (Phase 1): three connection strings: `Migrations` (owner, `dotnet ef` only), `App` (`{database}_app`), `System` (`{database}_system`). Migrations create the two roles without a login; setup gives them passwords. Every new table's migration calls `migrationBuilder.EnableClientIsolation("table")` (a test fails otherwise), and every client-owned entity derives from `ClientOwnedEntity`. One-client data goes through `IDbContextFactory<AppDbContext>` (scoped); cross-client work through `ISystemDbContextFactory`, whose users are listed in `SystemDataAccessTests`. The root domain shows the product page. Demo clients `demo1`/`demo2` are seeded at startup in Development only (`DemoData:Seed`). The app refuses to start if `App` or `System` uses a role that can get around row-level security. Phase 2 must put `UseClientResolution()` after authentication and issue the `ellie:client_id` claim.
