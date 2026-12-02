@@ -1,0 +1,19 @@
+@page "/super/audit"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.Audit
+@inject IAuditLog Audit
+
+<PageTitle>Audit log</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Audit log</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">The latest @Limit admin and super-admin actions. Entries cannot be changed or deleted.</MudText>
+
+<AuditTable Entries="_entries" ShowClient="true" />
+
+@code {
+    private const int Limit = 300;
+    private IReadOnlyList<AuditEntryInfo> _entries = [];
+
+    protected override async Task OnInitializedAsync() => _entries = await Audit.ListAsync(null, Limit, CancellationToken.None);
+}

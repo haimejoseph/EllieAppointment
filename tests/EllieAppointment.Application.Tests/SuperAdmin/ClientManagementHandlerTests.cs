@@ -9,6 +9,7 @@ public sealed class ClientManagementHandlerTests
 {
     private readonly FakeClientStore _store = new();
     private readonly FakeAccounts _accounts = new();
+    private readonly FakeAuditLog _audit = new();
     private readonly HostSettings _hosts = new("yourapp.com", "admin.yourapp.com");
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
@@ -17,7 +18,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella");
 
-        var result = await new ClientSettingsHandler(_store).UpdateAsync(
+        var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
             new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4, 10), _cancellationToken);
 
         result.Succeeded.Should().BeTrue();
@@ -29,7 +30,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella", activeBranches: 3, branchLimit: 3);
 
-        var result = await new ClientSettingsHandler(_store).UpdateAsync(
+        var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
             new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2, 7), _cancellationToken);
 
         result.Error.Should().Contain("3 active branches");
@@ -41,7 +42,7 @@ public sealed class ClientManagementHandlerTests
     public async Task Status_changes_follow_the_client_rules()
     {
         var client = _store.AddClient("bella");
-        var handler = new ClientSettingsHandler(_store);
+        var handler = new ClientSettingsHandler(_store, _audit);
 
         (await handler.ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken)).Succeeded.Should().BeTrue();
         (await handler.ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken)).Succeeded.Should().BeFalse();
@@ -52,7 +53,7 @@ public sealed class ClientManagementHandlerTests
     [Fact]
     public async Task A_missing_client_is_a_normal_failure()
     {
-        var result = await new ClientSettingsHandler(_store).ChangeStatusAsync(Guid.NewGuid(), ClientStatus.Suspended, _cancellationToken);
+        var result = await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(Guid.NewGuid(), ClientStatus.Suspended, _cancellationToken);
 
         result.Error.Should().Contain("no longer exists");
     }
@@ -108,20 +109,45 @@ public sealed class ClientManagementHandlerTests
         (await DomainsHandler().MakePrimaryAsync(client.Id, custom.Id, _cancellationToken)).Succeeded.Should().BeTrue();
 
         _store.Domains.Single(domain => domain.IsPrimary).Should().Be(custom);
+        _audit.Entries.Select(entry => entry.Summary).Should().Equal(
+            "Added the hostname bellasalon.com (not verified yet).", "Marked bellasalon.com as verified.", "Made bellasalon.com the main address.");
+    }
+
+    [Fact]
+    public async Task Account_help_is_audited_with_the_persons_name()
+    {
+        var client = _store.AddClient("bella");
+        var userId = Guid.NewGuid();
+        _accounts.Existing.Add(new AdminAccountInfo(userId, client.Id, "Ana Cruz", "ana@example.com", AccountKind.Owner, true, true, false));
+
+        await new ClientAccountsHandler(_store, _accounts, _audit).ResetAuthenticatorAsync(userId, _cancellationToken);
+
+        _audit.Entries.Should().Equal((client.Id, "account.authenticator_reset", "Reset the authenticator of Ana Cruz (ana@example.com).", userId));
+    }
+
+    [Fact]
+    public async Task Status_changes_are_audited()
+    {
+        var client = _store.AddClient("bella");
+
+        await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
+        await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
+
+        _audit.Entries.Should().Equal((client.Id, "client.status_changed", "Changed the status to Suspended.", client.Id));
     }
 
     [Fact]
     public async Task The_owner_is_invited_once()
     {
         var client = _store.AddClient("bella");
-        var handler = new ClientAccountsHandler(_store, _accounts);
+        var handler = new ClientAccountsHandler(_store, _accounts, _audit);
 
         var result = await handler.InviteOwnerAsync(client.Id, " Ana Cruz ", "ana@example.com", _cancellationToken);
 
         result.Succeeded.Should().BeTrue();
         _accounts.Invited.Single().Invitation.Should().Be(new AccountInvitation(client.Id, AccountKind.Owner, "ana@example.com", "Ana Cruz", client.Name));
 
-        _accounts.Existing.Add(new AdminAccountInfo(Guid.NewGuid(), "Ana Cruz", "ana@example.com", AccountKind.Owner, false, false, false));
+        _accounts.Existing.Add(new AdminAccountInfo(Guid.NewGuid(), client.Id, "Ana Cruz", "ana@example.com", AccountKind.Owner, false, false, false));
         (await handler.InviteOwnerAsync(client.Id, "Ben", "ben@example.com", _cancellationToken)).Error.Should().Contain("already has an owner");
     }
 
@@ -130,7 +156,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella");
         _accounts.TakenEmails.Add("ana@example.com");
-        var handler = new ClientAccountsHandler(_store, _accounts);
+        var handler = new ClientAccountsHandler(_store, _accounts, _audit);
 
         (await handler.InviteOwnerAsync(client.Id, "Ana", "ana@example.com", _cancellationToken)).Error.Should().Contain("one business only");
         (await handler.InviteOwnerAsync(Guid.NewGuid(), "Ana", "new@example.com", _cancellationToken)).Error.Should().Contain("no longer exists");
@@ -139,5 +165,5 @@ public sealed class ClientManagementHandlerTests
         _accounts.Invited.Should().BeEmpty();
     }
 
-    private ClientDomainsHandler DomainsHandler() => new(_store, _hosts, TimeProvider.System);
+    private ClientDomainsHandler DomainsHandler() => new(_store, _hosts, _audit, TimeProvider.System);
 }

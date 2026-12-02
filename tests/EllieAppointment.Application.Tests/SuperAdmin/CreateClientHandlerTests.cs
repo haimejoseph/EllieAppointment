@@ -8,6 +8,7 @@ public sealed class CreateClientHandlerTests
 {
     private readonly FakeClientStore _store = new();
     private readonly FakeAccounts _accounts = new();
+    private readonly FakeAuditLog _audit = new();
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
     [Fact]
@@ -32,6 +33,10 @@ public sealed class CreateClientHandlerTests
 
         var invite = _accounts.Invited.Should().ContainSingle().Subject.Invitation;
         invite.Should().Be(new AccountInvitation(client.Id, AccountKind.Owner, "ana@example.com", "Ana Cruz", "Bella Salon"));
+
+        _audit.Entries.Select(entry => entry.Action).Should().Equal("client.created", "account.invited");
+        _audit.Entries.Should().OnlyContain(entry => entry.ClientId == client.Id);
+        _audit.Entries[0].Summary.Should().Be("Added client Bella Salon at bella.yourapp.com.");
     }
 
     [Fact]
@@ -83,6 +88,7 @@ public sealed class CreateClientHandlerTests
 
         result.Error.Should().Contain("already used");
         _store.Clients.Should().HaveCount(1);
+        _audit.Entries.Should().BeEmpty("only successful changes are audited");
     }
 
     [Theory]
@@ -159,7 +165,7 @@ public sealed class CreateClientHandlerTests
     }
 
     private CreateClientHandler Handler(HostSettings? hosts = null) =>
-        new(_store, _accounts, hosts ?? new HostSettings("yourapp.com", "admin.yourapp.com"), TimeProvider.System);
+        new(_store, _accounts, hosts ?? new HostSettings("yourapp.com", "admin.yourapp.com"), _audit, TimeProvider.System);
 
     private static CreateClientRequest Request() =>
         new("Bella Salon", "bella", "Asia/Manila", "php", 2, "Quezon City", null, null);

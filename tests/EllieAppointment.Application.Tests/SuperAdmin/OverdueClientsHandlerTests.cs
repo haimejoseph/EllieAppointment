@@ -9,6 +9,7 @@ public sealed class OverdueClientsHandlerTests
     private readonly FakeClientStore _store = new();
     private readonly FakeAccounts _accounts = new();
     private readonly RecordingSender _emails = new();
+    private readonly FakeAuditLog _audit = new();
     private readonly FixedTimeProvider _time = new(new DateTimeOffset(2026, 3, 1, 1, 0, 0, TimeSpan.Zero));
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
@@ -26,6 +27,7 @@ public sealed class OverdueClientsHandlerTests
         _emails.Sent[0].Subject.Should().Be("1 client is overdue");
         _emails.Sent[0].TextBody.Should().Contain("Client late: paid until 2026-01-24").And.Contain("Nothing was changed");
         overdue.Status.Should().Be(ClientStatus.Active);
+        _audit.Entries.Should().Equal((overdue.Id, "client.flagged_overdue", "Flagged as overdue (paid until 2026-01-24).", overdue.Id));
 
         (await Handler().FlagAsync(_cancellationToken)).Should().BeEmpty();
         _emails.Sent.Should().HaveCount(2, "a client is reported once");
@@ -42,7 +44,7 @@ public sealed class OverdueClientsHandlerTests
         _emails.Sent.Should().BeEmpty();
     }
 
-    private OverdueClientsHandler Handler() => new(_store, _accounts, _emails, _time);
+    private OverdueClientsHandler Handler() => new(_store, _accounts, _emails, _audit, _time);
 
     private sealed class RecordingSender : IEmailSender
     {

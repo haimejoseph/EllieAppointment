@@ -1,4 +1,5 @@
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Audit;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Domain.Payments;
@@ -25,6 +26,8 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<Branch> Branches => Set<Branch>();
 
     public DbSet<Payment> Payments => Set<Payment>();
+
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

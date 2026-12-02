@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202015818_AddPayments";
+    public override string LastMigrationId => "20261202020848_AddAuditLog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,58 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("EllieAppointment.Domain.Audit.AuditEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("action");
+
+                b.Property<string>("ActorName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("actor_name");
+
+                b.Property<Guid?>("ActorUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_user_id");
+
+                b.Property<Guid?>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("OccurredUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("occurred_utc");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("summary");
+
+                b.Property<Guid?>("TargetId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("target_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_audit_log");
+
+                b.HasIndex("OccurredUtc")
+                    .HasDatabaseName("ix_audit_log_occurred_utc");
+
+                b.HasIndex("ClientId", "OccurredUtc")
+                    .HasDatabaseName("ix_audit_log_client_id_occurred_utc");
+
+                b.ToTable("audit_log");
+            });
 
         modelBuilder.Entity("EllieAppointment.Domain.Branches.Branch", b =>
             {

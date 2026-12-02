@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Validation;
 using EllieAppointment.Domain;
 
@@ -8,7 +9,7 @@ namespace EllieAppointment.Application.SuperAdmin;
 /// The super-admin's help with a client's admin accounts: invite the owner, resend an invite, and reset an
 /// authenticator after a lost phone. A client has one owner.
 /// </summary>
-public sealed class ClientAccountsHandler(IClientAdministrationStore store, IAdminAccounts accounts)
+public sealed class ClientAccountsHandler(IClientAdministrationStore store, IAdminAccounts accounts, IAuditLog audit)
 {
     public const int MaxFullNameLength = 200;
 
@@ -42,12 +43,35 @@ public sealed class ClientAccountsHandler(IClientAdministrationStore store, IAdm
 
         var invited = await accounts.InviteAsync(
             new AccountInvitation(clientId, AccountKind.Owner, address, fullName.Trim(), client.Name), cancellationToken);
-        return invited.Succeeded ? Result.Success : Result.Failure(invited.Error!);
+        if (!invited.Succeeded)
+        {
+            return Result.Failure(invited.Error!);
+        }
+
+        await audit.RecordAsync(clientId, AuditActions.AccountInvited, $"Invited {fullName.Trim()} ({address}) as owner.", invited.Value, cancellationToken);
+        return Result.Success;
     }
 
     public Task<Result> ResendInviteAsync(Guid userId, CancellationToken cancellationToken) =>
-        accounts.ResendInviteAsync(userId, cancellationToken);
+        AuditedAsync(userId, accounts.ResendInviteAsync, AuditActions.InviteResent, "Sent the invite to {0} again.", cancellationToken);
 
     public Task<Result> ResetAuthenticatorAsync(Guid userId, CancellationToken cancellationToken) =>
-        accounts.ResetAuthenticatorAsync(userId, cancellationToken);
+        AuditedAsync(userId, accounts.ResetAuthenticatorAsync, AuditActions.AuthenticatorReset, "Reset the authenticator of {0}.", cancellationToken);
+
+    private async Task<Result> AuditedAsync(
+        Guid userId,
+        Func<Guid, CancellationToken, Task<Result>> action,
+        string auditAction,
+        string summaryFormat,
+        CancellationToken cancellationToken)
+    {
+        var account = await accounts.FindAsync(userId, cancellationToken);
+        var result = await action(userId, cancellationToken);
+        if (result.Succeeded && account is not null)
+        {
+            await audit.RecordAsync(account.ClientId, auditAction, string.Format(System.Globalization.CultureInfo.InvariantCulture, summaryFormat, $"{account.FullName} ({account.Email})"), userId, cancellationToken);
+        }
+
+        return result;
+    }
 }

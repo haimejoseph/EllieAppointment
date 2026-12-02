@@ -1,0 +1,38 @@
+@using EllieAppointment.Application.Audit
+
+<MudTable Items="Entries" Dense="true" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh>When</MudTh>
+        <MudTh>Who</MudTh>
+        @if (ShowClient)
+        {
+            <MudTh>Client</MudTh>
+        }
+        <MudTh>What</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="When" Style="white-space:nowrap">@SuperAdminDisplay.DateTime(context.OccurredUtc)</MudTd>
+        <MudTd DataLabel="Who">@context.ActorName</MudTd>
+        @if (ShowClient)
+        {
+            <MudTd DataLabel="Client">
+                @if (context.ClientId is { } clientId)
+                {
+                    <MudLink Href="@($"/super/clients/{clientId}")">@(context.ClientName ?? "(deleted client)")</MudLink>
+                }
+            </MudTd>
+        }
+        <MudTd DataLabel="What">@context.Summary</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>Nothing recorded yet.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AuditEntryInfo> Entries { get; set; } = [];
+
+    [Parameter]
+    public bool ShowClient { get; set; }
+}

@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
 @layout SuperLayout
 @using EllieAppointment.Application.Accounts
+@using EllieAppointment.Application.Audit
 @using EllieAppointment.Application.SuperAdmin
 @using EllieAppointment.Domain
 @using EllieAppointment.Domain.Clients
@@ -11,6 +12,7 @@
 @inject ClientDomainsHandler Domains
 @inject ClientAccountsHandler AccountsHandler
 @inject IDialogService Dialogs
+@inject IAuditLog Audit
 @inject TimeProvider TimeProvider
 @inject ISnackbar Snackbar
 
@@ -180,12 +182,17 @@ else if (_client is { } client)
                 }
             </MudPaper>
         </MudItem>
+        <MudItem xs="12">
+            <MudText Typo="Typo.h6" Class="mb-2">Recent activity</MudText>
+            <AuditTable Entries="_activity" />
+        </MudItem>
     </MudGrid>
 }
 
 @code {
     private ClientDetails? _client;
     private IReadOnlyList<AdminAccountInfo> _accounts = [];
+    private IReadOnlyList<AuditEntryInfo> _activity = [];
     private bool _notFound;
     private DateOnly _today;
     private bool _busy;
@@ -214,6 +221,7 @@ else if (_client is { } client)
         }
 
         _accounts = await Accounts.ListForClientAsync(ClientId, CancellationToken.None);
+        _activity = await Audit.ListAsync(ClientId, 20, CancellationToken.None);
         _today = Client.LocalDate(_client.TimeZone, TimeProvider.GetUtcNow());
         _name = _client.Name;
         _timeZone = _client.TimeZone;

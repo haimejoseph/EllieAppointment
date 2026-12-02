@@ -31,6 +31,7 @@ internal sealed class AdminAccountService(
             .OrderBy(user => user.Kind).ThenBy(user => user.FullName)
             .Select(user => new AdminAccountInfo(
                 user.Id,
+                user.ClientId,
                 user.FullName,
                 user.Email!,
                 user.Kind,
@@ -38,6 +39,26 @@ internal sealed class AdminAccountService(
                 user.TwoFactorEnabled,
                 user.LockoutEnd != null && user.LockoutEnd > now))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<AdminAccountInfo?> FindAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var now = timeProvider.GetUtcNow();
+
+        return await userManager.Users
+            .Where(user => user.Id == userId)
+            .Select(user => new AdminAccountInfo(
+                user.Id,
+                user.ClientId,
+                user.FullName,
+                user.Email!,
+                user.Kind,
+                user.PasswordHash != null,
+                user.TwoFactorEnabled,
+                user.LockoutEnd != null && user.LockoutEnd > now))
+            .SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<bool> IsEmailTakenAsync(string email, CancellationToken cancellationToken)

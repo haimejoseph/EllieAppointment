@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
@@ -94,6 +95,9 @@ internal sealed class FakeAccounts : IAdminAccounts
     public Task<IReadOnlyList<AdminAccountInfo>> ListForClientAsync(Guid clientId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AdminAccountInfo>>(Existing);
 
+    public Task<AdminAccountInfo?> FindAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(Existing.SingleOrDefault(account => account.Id == userId));
+
     public List<string> SuperAdminEmails { get; } = [];
 
     public Task<bool> IsEmailTakenAsync(string email, CancellationToken cancellationToken) => Task.FromResult(TakenEmails.Contains(email));
@@ -116,4 +120,17 @@ internal sealed class FakeAccounts : IAdminAccounts
     public Task<Result> ResendInviteAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Result.Success);
 
     public Task<Result> ResetAuthenticatorAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Result.Success);
+}
+
+internal sealed class FakeAuditLog : IAuditLog
+{
+    public List<(Guid? ClientId, string Action, string Summary, Guid? TargetId)> Entries { get; } = [];
+
+    public Task RecordAsync(Guid? clientId, string action, string summary, Guid? targetId, CancellationToken cancellationToken, CurrentAdminInfo? actor = null)
+    {
+        Entries.Add((clientId, action, summary, targetId));
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<AuditEntryInfo>> ListAsync(Guid? clientId, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
 }

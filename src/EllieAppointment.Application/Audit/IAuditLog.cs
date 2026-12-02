@@ -1,0 +1,55 @@
+namespace EllieAppointment.Application.Audit;
+
+/// <summary>
+/// Records admin actions. The actor is the signed-in admin (or "System" for background jobs), found by the
+/// implementation, so handlers only say what happened. Call it after the change succeeded.
+/// </summary>
+public interface IAuditLog
+{
+    /// <param name="clientId">The client concerned, or null for product-wide actions.</param>
+    /// <param name="action">A stable code from <see cref="AuditActions"/>.</param>
+    /// <param name="summary">One sentence for people; no customer personal data.</param>
+    /// <param name="targetId">The thing acted on, if any.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <param name="actor">Who acted, when the request is not signed in yet (the sign-in itself); otherwise found.</param>
+    Task RecordAsync(Guid? clientId, string action, string summary, Guid? targetId, CancellationToken cancellationToken, CurrentAdminInfo? actor = null);
+
+    Task<IReadOnlyList<AuditEntryInfo>> ListAsync(Guid? clientId, int limit, CancellationToken cancellationToken);
+}
+
+public sealed record AuditEntryInfo(DateTimeOffset OccurredUtc, string ActorName, Guid? ClientId, string? ClientName, string Action, string Summary);
+
+/// <summary>The current admin, for audit entries and "recorded by" fields.</summary>
+public interface ICurrentAdmin
+{
+    /// <returns>The signed-in admin, or null outside a signed-in request (background jobs).</returns>
+    Task<CurrentAdminInfo?> GetAsync();
+}
+
+public sealed record CurrentAdminInfo(Guid UserId, string FullName);
+
+public static class AuditActions
+{
+    public const string SignedIn = "account.signed_in";
+    public const string ClientCreated = "client.created";
+    public const string ClientUpdated = "client.updated";
+    public const string ClientStatusChanged = "client.status_changed";
+    public const string ClientFlaggedOverdue = "client.flagged_overdue";
+    public const string DomainAdded = "domain.added";
+    public const string DomainVerified = "domain.verified";
+    public const string DomainMadePrimary = "domain.made_primary";
+    public const string DomainRemoved = "domain.removed";
+    public const string AccountInvited = "account.invited";
+    public const string InviteResent = "account.invite_resent";
+    public const string AuthenticatorReset = "account.authenticator_reset";
+    public const string AccountRemoved = "account.removed";
+    public const string ManagerBranchesChanged = "account.branches_changed";
+    public const string PaymentRecorded = "payment.recorded";
+    public const string PaymentCorrected = "payment.corrected";
+    public const string PaymentVoided = "payment.voided";
+    public const string ReceiptAttached = "payment.receipt_attached";
+    public const string BranchAdded = "branch.added";
+    public const string BranchUpdated = "branch.updated";
+    public const string BranchDeactivated = "branch.deactivated";
+    public const string BranchReactivated = "branch.reactivated";
+}

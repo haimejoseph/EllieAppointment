@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Email;
 
 namespace EllieAppointment.Application.SuperAdmin;
@@ -11,6 +12,7 @@ public sealed class OverdueClientsHandler(
     IClientAdministrationStore store,
     IAdminAccounts accounts,
     IEmailSender emailSender,
+    IAuditLog audit,
     TimeProvider timeProvider)
 {
     /// <returns>The clients flagged by this run.</returns>
@@ -20,6 +22,11 @@ public sealed class OverdueClientsHandler(
         if (flagged.Count == 0)
         {
             return flagged;
+        }
+
+        foreach (var client in flagged)
+        {
+            await audit.RecordAsync(client.Id, AuditActions.ClientFlaggedOverdue, $"Flagged as overdue (paid until {client.PaidUntil:yyyy-MM-dd}).", client.Id, cancellationToken);
         }
 
         var content = new EmailContent()

@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -18,6 +19,8 @@ public static class AccountsServiceCollectionExtensions
     {
         services.AddCascadingAuthenticationState();
         services.AddScoped<AuthenticationStateProvider, RevalidatingAuthenticationStateProvider>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentAdmin, CurrentAdminAccessor>();
 
         services.AddAuthentication(options =>
             {

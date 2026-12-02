@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Files;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Clients;
@@ -30,7 +31,7 @@ public sealed record ReceiptDownload(string ContentType, string FileName, Stream
 /// The super-admin records, corrects, and voids client payments, and attaches receipts. Each change recalculates
 /// the client's paid-until date. Payments are never deleted.
 /// </summary>
-public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, TimeProvider timeProvider)
+public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, IAuditLog audit, TimeProvider timeProvider)
 {
     public const int MaxReceiptBytes = 5 * 1024 * 1024;
     public const string ReceiptsFolder = "receipts";
@@ -86,6 +87,7 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, Tim
             return Result.Failure<Guid>(result.Error!);
         }
 
+        await audit.RecordAsync(clientId, AuditActions.PaymentRecorded, $"Recorded a payment of {Describe(input)}{(key is null ? "" : ", with receipt")}.", paymentId, cancellationToken);
         return Result.Of(paymentId);
     }
 
@@ -97,10 +99,17 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, Tim
         }
 
         var now = timeProvider.GetUtcNow();
-        return await store.UpdateLedgerAsync(clientId, (client, ledger) =>
+        var result = await store.UpdateLedgerAsync(clientId, (client, ledger) =>
             TooLate(client, input.PaidOn, now) is { } error
                 ? Result.Failure(error)
                 : ledger.Correct(paymentId, Details(input), actingUserId, now), cancellationToken);
+
+        if (result.Succeeded)
+        {
+            await audit.RecordAsync(clientId, AuditActions.PaymentCorrected, $"Corrected a payment to {Describe(input)}.", paymentId, cancellationToken);
+        }
+
+        return result;
     }
 
     public async Task<Result> VoidAsync(Guid clientId, Guid paymentId, string reason, Guid actingUserId, CancellationToken cancellationToken)
@@ -111,7 +120,13 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, Tim
         }
 
         var now = timeProvider.GetUtcNow();
-        return await store.UpdateLedgerAsync(clientId, (_, ledger) => ledger.Void(paymentId, reason, actingUserId, now), cancellationToken);
+        var result = await store.UpdateLedgerAsync(clientId, (_, ledger) => ledger.Void(paymentId, reason, actingUserId, now), cancellationToken);
+        if (result.Succeeded)
+        {
+            await audit.RecordAsync(clientId, AuditActions.PaymentVoided, $"Voided a payment: {reason.Trim()}", paymentId, cancellationToken);
+        }
+
+        return result;
     }
 
     /// <summary>Adds a receipt to a payment, or replaces its receipt.</summary>
@@ -140,6 +155,11 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, Tim
         if ((result.Succeeded ? replacedKey : key) is { } unused)
         {
             await files.DeleteAsync(unused, cancellationToken);
+        }
+
+        if (result.Succeeded)
+        {
+            await audit.RecordAsync(clientId, AuditActions.ReceiptAttached, replacedKey is null ? "Attached a receipt to a payment." : "Replaced a payment's receipt.", paymentId, cancellationToken);
         }
 
         return result;
@@ -205,6 +225,9 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, Tim
     /// <summary>A payment date may not be in the future for the client; one day of slack covers time zones.</summary>
     private static string? TooLate(Client client, DateOnly paidOn, DateTimeOffset now) =>
         paidOn > client.LocalDate(now).AddDays(1) ? "The payment date cannot be in the future." : null;
+
+    private static string Describe(PaymentInput input) =>
+        $"{input.Amount:N2} {input.Currency.Trim().ToUpperInvariant()} for {input.MonthsCovered} month{(input.MonthsCovered == 1 ? "" : "s")}, paid {input.PaidOn:yyyy-MM-dd}";
 
     private static PaymentDetails Details(PaymentInput input) =>
         new(input.Amount, input.Currency.Trim().ToUpperInvariant(), input.MonthsCovered, input.Method, input.ReferenceNumber, input.PaidOn, input.Notes);

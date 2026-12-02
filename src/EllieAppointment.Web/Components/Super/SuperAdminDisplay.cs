@@ -18,6 +18,8 @@ public static class SuperAdminDisplay
 
     public static string Date(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _homeZone).ToString("yyyy-MM-dd");
 
+    public static string DateTime(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _homeZone).ToString("yyyy-MM-dd HH:mm");
+
     public static Task<IEnumerable<string>> SearchTimeZonesAsync(string? text, CancellationToken cancellationToken) =>
         Task.FromResult(string.IsNullOrWhiteSpace(text)
             ? TimeZones.AsEnumerable()

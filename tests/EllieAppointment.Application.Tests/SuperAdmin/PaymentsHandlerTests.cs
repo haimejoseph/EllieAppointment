@@ -15,6 +15,7 @@ public sealed class PaymentsHandlerTests
     private readonly Client _client = new("Bella", "bella", new DateTimeOffset(2026, 1, 10, 3, 0, 0, TimeSpan.Zero));
     private readonly FakePaymentStore _store;
     private readonly FakeFileStorage _files = new();
+    private readonly FakeAuditLog _audit = new();
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
     public PaymentsHandlerTests() => _store = new FakePaymentStore(_client);
@@ -34,6 +35,7 @@ public sealed class PaymentsHandlerTests
         payment.ReceiptFileName.Should().Be("GCash.pdf");
         payment.ReceiptKey.Should().StartWith($"{_client.Id}/receipts/").And.EndWith(".pdf");
         _files.Stored.Keys.Should().Equal(payment.ReceiptKey);
+        _audit.Entries.Should().Equal((_client.Id, "payment.recorded", "Recorded a payment of 1,500.00 PHP for 1 month, paid 2026-01-20, with receipt.", payment.Id));
     }
 
     [Fact]
@@ -165,7 +167,7 @@ public sealed class PaymentsHandlerTests
         (await Handler().OpenReceiptAsync(Guid.NewGuid(), _cancellationToken)).Succeeded.Should().BeFalse();
     }
 
-    private PaymentsHandler Handler() => new(_store, _files, new FixedTimeProvider(_now));
+    private PaymentsHandler Handler() => new(_store, _files, _audit, new FixedTimeProvider(_now));
 
     private static PaymentInput Input() => new(1500m, "php", 1, PaymentMethod.GCash, "REF-1", new DateOnly(2026, 1, 20), null);
 

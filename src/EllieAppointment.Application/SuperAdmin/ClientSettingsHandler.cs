@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Clients;
 
@@ -6,7 +7,7 @@ namespace EllieAppointment.Application.SuperAdmin;
 public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit, int GraceDays);
 
 /// <summary>The super-admin's changes to a client: name, region, branch limit, grace days, and status.</summary>
-public sealed class ClientSettingsHandler(IClientAdministrationStore store)
+public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAuditLog audit)
 {
     public async Task<Result> UpdateAsync(UpdateClientRequest request, CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store)
             return Result.Failure($"Grace days must be between 0 and {Client.MaxGraceDays}.");
         }
 
-        return await store.UpdateAsync(request.ClientId, (client, activeBranches) =>
+        var result = await store.UpdateAsync(request.ClientId, (client, activeBranches) =>
         {
             if (request.BranchLimit < activeBranches)
             {
@@ -50,12 +51,32 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store)
             client.SetGraceDays(request.GraceDays);
             return Result.Success;
         }, cancellationToken);
+
+        if (result.Succeeded)
+        {
+            await audit.RecordAsync(
+                request.ClientId,
+                AuditActions.ClientUpdated,
+                $"Saved settings: name {request.Name.Trim()}, {request.TimeZone}, {currency}, branch limit {request.BranchLimit}, {request.GraceDays} grace days.",
+                request.ClientId,
+                cancellationToken);
+        }
+
+        return result;
     }
 
     /// <summary>
     /// Suspending or cancelling stops sign-in for the client's owner and branch managers; open sessions end within a
     /// minute. Nothing is deleted.
     /// </summary>
-    public Task<Result> ChangeStatusAsync(Guid clientId, ClientStatus status, CancellationToken cancellationToken) =>
-        store.UpdateAsync(clientId, (client, _) => client.ChangeStatus(status), cancellationToken);
+    public async Task<Result> ChangeStatusAsync(Guid clientId, ClientStatus status, CancellationToken cancellationToken)
+    {
+        var result = await store.UpdateAsync(clientId, (client, _) => client.ChangeStatus(status), cancellationToken);
+        if (result.Succeeded)
+        {
+            await audit.RecordAsync(clientId, AuditActions.ClientStatusChanged, $"Changed the status to {status}.", clientId, cancellationToken);
+        }
+
+        return result;
+    }
 }

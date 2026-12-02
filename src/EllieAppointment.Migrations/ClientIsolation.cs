@@ -130,6 +130,23 @@ public static class ClientIsolation
             """);
     }
 
+    /// <summary>
+    /// For a log that must never be rewritten: after <see cref="EnableSystemOnlyAccess"/>, takes away the system
+    /// role's right to change or delete rows, so entries can only be added and read.
+    /// </summary>
+    public static void MakeAppendOnly(this MigrationBuilder migrationBuilder, string table)
+    {
+        migrationBuilder.Sql($"""
+            DO $$
+            DECLARE
+                {DeclareRoles}
+            BEGIN
+                EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON %I FROM %I', '{table}', system_role);
+            END
+            $$;
+            """);
+    }
+
     public static void DisableSystemOnlyAccess(this MigrationBuilder migrationBuilder, string table)
     {
         migrationBuilder.Sql($"""

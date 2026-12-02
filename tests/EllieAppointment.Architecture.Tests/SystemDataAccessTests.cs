@@ -42,6 +42,9 @@ public sealed class SystemDataAccessTests
         // The super-admin's client management, across all clients.
         "EllieAppointment.Infrastructure.SuperAdmin.ClientAdministrationStore",
         "EllieAppointment.Infrastructure.SuperAdmin.PaymentStore",
+
+        // Writes and reads the audit log, which spans all clients.
+        "EllieAppointment.Infrastructure.Audit.AuditLog",
     ];
 
     [Fact]

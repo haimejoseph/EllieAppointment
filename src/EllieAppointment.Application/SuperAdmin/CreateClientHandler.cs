@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.Validation;
 using EllieAppointment.Domain;
@@ -37,6 +38,7 @@ public sealed class CreateClientHandler(
     IClientAdministrationStore store,
     IAdminAccounts accounts,
     HostSettings hosts,
+    IAuditLog audit,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -119,6 +121,8 @@ public sealed class CreateClientHandler(
             return Result.Failure<CreatedClient>(added.Error!);
         }
 
+        await audit.RecordAsync(client.Id, AuditActions.ClientCreated, $"Added client {client.Name} at {hostname}.", client.Id, cancellationToken);
+
         if (owner.Value is not { } invite)
         {
             return Result.Of(new CreatedClient(client.Id, null));
@@ -126,6 +130,11 @@ public sealed class CreateClientHandler(
 
         var invited = await accounts.InviteAsync(
             new AccountInvitation(client.Id, AccountKind.Owner, invite.Email, invite.Name, client.Name), cancellationToken);
+        if (invited.Succeeded)
+        {
+            await audit.RecordAsync(client.Id, AuditActions.AccountInvited, $"Invited {invite.Name} ({invite.Email}) as owner.", invited.Value, cancellationToken);
+        }
+
         return Result.Of(new CreatedClient(client.Id, invited.Succeeded ? null : $"The client was created, but the owner invite failed: {invited.Error}"));
     }
 

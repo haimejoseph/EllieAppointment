@@ -11,6 +11,8 @@ public interface IAdminAccounts
 {
     Task<IReadOnlyList<AdminAccountInfo>> ListForClientAsync(Guid clientId, CancellationToken cancellationToken);
 
+    Task<AdminAccountInfo?> FindAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<bool> IsEmailTakenAsync(string email, CancellationToken cancellationToken);
 
     /// <summary>Where notices for the product owner go.</summary>
@@ -38,6 +40,7 @@ public sealed record AccountInvitation(Guid? ClientId, AccountKind Kind, string 
 
 public sealed record AdminAccountInfo(
     Guid Id,
+    Guid? ClientId,
     string FullName,
     string Email,
     AccountKind Kind,
