@@ -115,6 +115,20 @@ internal sealed class AdminAccountService(
         return await SendInviteAsync(userManager, user, businessName, cancellationToken);
     }
 
+    public async Task<Result> RemoveAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+
+        if (await userManager.FindByIdAsync(userId.ToString()) is not { } user)
+        {
+            return Result.Failure("That account no longer exists.");
+        }
+
+        var deleted = await userManager.DeleteAsync(user);
+        return deleted.Succeeded ? Result.Success : Result.Failure(string.Join(" ", deleted.Errors.Select(error => error.Description)));
+    }
+
     public async Task<Result> ResetAuthenticatorAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();

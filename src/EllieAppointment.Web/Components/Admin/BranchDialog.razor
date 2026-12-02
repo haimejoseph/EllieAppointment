@@ -1,0 +1,71 @@
+@using EllieAppointment.Application.ClientAdmin
+@using EllieAppointment.Domain.Branches
+@inject BranchesHandler Branches
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudTextField @bind-Value="_name" Label="Branch name" MaxLength="Branch.MaxNameLength" Class="mb-2" />
+        <MudTextField @bind-Value="_slug" Label="Web address part" MaxLength="63" Class="mb-2"
+                      HelperText="Used in the branch's direct link. Leave empty to make one from the name." />
+        <MudTextField @bind-Value="_addressLine" Label="Street address" MaxLength="Branch.MaxAddressLineLength" Class="mb-2" />
+        <MudStack Row="true" Spacing="3" Class="mb-2">
+            <MudTextField @bind-Value="_city" Label="City" MaxLength="Branch.MaxPlaceLength" />
+            <MudTextField @bind-Value="_province" Label="Province" MaxLength="Branch.MaxPlaceLength" />
+            <MudTextField @bind-Value="_postalCode" Label="Postal code" MaxLength="Branch.MaxPostalCodeLength" Style="max-width:130px" />
+        </MudStack>
+        <MudStack Row="true" Spacing="3">
+            <MudTextField @bind-Value="_phone" Label="Phone" MaxLength="Branch.MaxPhoneLength" />
+            <MudTextField @bind-Value="_email" Label="Email" InputType="InputType.Email" MaxLength="Branch.MaxEmailLength" />
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private string _name = "";
+    private string? _slug, _addressLine, _city, _province, _postalCode, _phone, _email;
+    private string? _error;
+    private bool _saving;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>The branch to edit, or null to add one.</summary>
+    [Parameter]
+    public BranchDetails? Existing { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Existing is { } branch)
+        {
+            (_name, _slug, _addressLine, _city, _province, _postalCode, _phone, _email) =
+                (branch.Name, branch.Slug, branch.AddressLine, branch.City, branch.Province, branch.PostalCode, branch.Phone, branch.Email);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var input = new BranchInput(_name, _slug, _addressLine, _city, _province, _postalCode, _phone, _email);
+        var result = Existing is null
+            ? await Branches.AddAsync(input, CancellationToken.None)
+            : await Branches.UpdateAsync(Existing.Id, input, CancellationToken.None);
+        _saving = false;
+
+        if (result.Succeeded)
+        {
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            _error = result.Error;
+        }
+    }
+}

@@ -68,7 +68,7 @@
 
         if (result.Succeeded)
         {
-            await Audit.RecordAsync(_user.ClientId, AuditActions.SignedIn, "Signed in with the authenticator.", _user.Id, CancellationToken.None, new CurrentAdminInfo(_user.Id, _user.FullName));
+            await Audit.RecordAsync(_user.ClientId, AuditActions.SignedIn, "Signed in with the authenticator.", _user.Id, CancellationToken.None, new CurrentAdminInfo(_user.Id, _user.FullName, _user.Kind));
             Navigation.NavigateTo(AdminAreas.SafeReturnUrl(ReturnUrl, _user.Kind));
         }
         else

@@ -8,15 +8,16 @@ public sealed class Branch : ClientOwnedEntity
 {
     public const int MaxNameLength = 200;
 
+    public const int MaxAddressLineLength = 300;
+    public const int MaxPlaceLength = 100;
+    public const int MaxPostalCodeLength = 20;
+    public const int MaxPhoneLength = 40;
+    public const int MaxEmailLength = 254;
+
     public Branch(string name, string slug, DateTimeOffset createdUtc)
     {
-        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > MaxNameLength)
-        {
-            throw new ArgumentException($"A branch name is required, up to {MaxNameLength} characters.", nameof(name));
-        }
-
         Id = Guid.CreateVersion7(createdUtc);
-        Name = name.Trim();
+        Rename(name);
         Slug = Slugs.EnsureValid(slug, nameof(slug));
         IsActive = true;
         CreatedUtc = createdUtc.ToUniversalTime();
@@ -48,6 +49,24 @@ public sealed class Branch : ClientOwnedEntity
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedUtc { get; private set; }
+
+    public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
+
+    public void Rename(string name)
+    {
+        if (!IsValidName(name))
+        {
+            throw new ArgumentException($"A branch name is required, up to {MaxNameLength} characters.", nameof(name));
+        }
+
+        Name = name.Trim();
+    }
+
+    /// <summary>Only <see cref="ClientBranches"/> changes it, so slugs stay unique within the client.</summary>
+    internal void ChangeSlug(string slug) => Slug = Slugs.EnsureValid(slug, nameof(slug));
+
+    /// <summary>Only <see cref="ClientBranches"/> changes it, so the branch limit and "at least one active" hold.</summary>
+    internal void SetActive(bool isActive) => IsActive = isActive;
 
     public void SetAddress(string? addressLine, string? city, string? province, string? postalCode)
     {

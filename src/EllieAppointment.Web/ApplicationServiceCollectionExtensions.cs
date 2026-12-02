@@ -1,3 +1,4 @@
+using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
 using EllieAppointment.Web.Background;
@@ -19,6 +20,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<OverdueClientsHandler>();
         services.AddScoped<PaymentsHandler>();
         services.AddScoped<PaymentsExport>();
+        services.AddScoped<BranchAccess>();
+        services.AddScoped<BranchesHandler>();
+        services.AddScoped<BranchManagersHandler>();
         services.AddHostedService<OverdueClientsJob>();
         return services;
     }

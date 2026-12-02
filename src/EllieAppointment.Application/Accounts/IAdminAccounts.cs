@@ -24,6 +24,9 @@ public interface IAdminAccounts
     /// <summary>Emails a new invite link, for an account whose password is not set yet.</summary>
     Task<Result> ResendInviteAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Deletes the account; the person's open sessions end within a minute. Audit entries keep their name.</summary>
+    Task<Result> RemoveAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Turns off two-factor sign-in and removes the authenticator, for a lost phone. The person's sessions end and
     /// they set up a new authenticator at their next sign-in.

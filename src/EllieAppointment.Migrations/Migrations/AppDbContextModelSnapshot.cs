@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202020848_AddAuditLog";
+    public override string LastMigrationId => "20261202021625_AddBranchManagers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -147,6 +147,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_branches_client_id_slug");
 
                 b.ToTable("branches");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Branches.BranchManagerAssignment", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("branch_id");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_branch_managers");
+
+                b.HasIndex("BranchId")
+                    .HasDatabaseName("ix_branch_managers_branch_id");
+
+                b.HasIndex("ClientId")
+                    .HasDatabaseName("ix_branch_managers_client_id");
+
+                b.HasIndex("UserId", "BranchId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_branch_managers_user_id_branch_id");
+
+                b.ToTable("branch_managers");
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Clients.Client", b =>
@@ -569,6 +607,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_branches_clients_client_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Branches.BranchManagerAssignment", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Branches.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("BranchId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_branch_managers_branches_branch_id");
+
+                b.HasOne("EllieAppointment.Infrastructure.Accounts.AppUser", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_branch_managers_users_user_id");
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Clients.ClientDomain", b =>

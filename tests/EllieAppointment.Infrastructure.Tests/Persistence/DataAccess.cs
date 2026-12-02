@@ -96,6 +96,16 @@ internal sealed class DataAccess : IAsyncDisposable
         return scope.ServiceProvider.GetRequiredService<T>();
     }
 
+    /// <summary>A service from a new scope working for <paramref name="clientId"/>, like a signed-in admin's request.</summary>
+    public T ForClient<T>(Guid? clientId)
+        where T : notnull
+    {
+        var scope = _services.CreateAsyncScope();
+        _scopes.Add(scope);
+        scope.ServiceProvider.GetRequiredService<TestClientContext>().ClientId = clientId;
+        return scope.ServiceProvider.GetRequiredService<T>();
+    }
+
     public ISystemDbContextFactory SystemFactory => _services.GetRequiredService<ISystemDbContextFactory>();
 
     public Task<SystemDbContext> SystemAsync(CancellationToken cancellationToken) => SystemFactory.CreateDbContextAsync(cancellationToken);

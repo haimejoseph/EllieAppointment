@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Audit;
 using Microsoft.AspNetCore.Components.Authorization;
 
@@ -26,8 +27,10 @@ public sealed class CurrentAdminAccessor(AuthenticationStateProvider authenticat
             user = httpContextAccessor.HttpContext?.User;
         }
 
-        return user?.Identity?.IsAuthenticated == true && Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-            ? new CurrentAdminInfo(id, user.FindFirstValue(AdminClaims.FullName) ?? user.Identity.Name ?? "Unknown")
-            : null;
+        return user?.Identity?.IsAuthenticated == true
+            && Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+            && Enum.TryParse<AccountKind>(user.FindFirstValue(ClaimTypes.Role), out var kind)
+                ? new CurrentAdminInfo(id, user.FindFirstValue(AdminClaims.FullName) ?? user.Identity.Name ?? "Unknown", kind)
+                : null;
     }
 }

@@ -1,11 +1,13 @@
 using System.Reflection;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.Audit;
+using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Files;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
 using EllieAppointment.Infrastructure.Files;
 using EllieAppointment.Infrastructure.Audit;
+using EllieAppointment.Infrastructure.ClientAdmin;
 using EllieAppointment.Infrastructure.Email;
 using EllieAppointment.Infrastructure.SuperAdmin;
 using EllieAppointment.Infrastructure.Hosting;
@@ -61,6 +63,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClientAdministrationStore, ClientAdministrationStore>();
         services.AddSingleton<IPaymentStore, PaymentStore>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
+
+        // Scoped: one client's data, through the scope's AppDbContext factory.
+        services.AddScoped<IBranchStore, BranchStore>();
 
         // Scoped: it asks the request's or circuit's ICurrentAdmin (registered by the web app) who is acting.
         services.AddScoped<IAuditLog, AuditLog>();

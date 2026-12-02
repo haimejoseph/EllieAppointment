@@ -2,10 +2,33 @@
 @attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
 @layout AdminLayout
 @using System.Security.Claims
+@using EllieAppointment.Application.ClientAdmin
+@inject BranchAccess Access
 
 <PageTitle>Admin</PageTitle>
 
 <AuthorizeView>
     <MudText Typo="Typo.h4" GutterBottom="true">Welcome, @context.User.FindFirstValue(AdminClaims.FullName)</MudText>
 </AuthorizeView>
-<MudText>Services, staff, and appointments will be managed here.</MudText>
+<MudText Class="mb-4">Services, staff, and appointments will be managed here.</MudText>
+
+<MudText Typo="Typo.h6" Class="mb-2">Your branches</MudText>
+@if (_branches.Count == 0)
+{
+    <MudText>No branches are assigned to you yet. Ask the owner.</MudText>
+}
+else
+{
+    <MudList T="string" Dense="true">
+        @foreach (var branch in _branches)
+        {
+            <MudListItem T="string" Icon="@Icons.Material.Filled.Store">@branch.Name @(branch.IsActive ? "" : "(inactive)")</MudListItem>
+        }
+    </MudList>
+}
+
+@code {
+    private IReadOnlyList<BranchDetails> _branches = [];
+
+    protected override async Task OnInitializedAsync() => _branches = await Access.VisibleBranchesAsync(CancellationToken.None);
+}

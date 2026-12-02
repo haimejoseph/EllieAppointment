@@ -117,7 +117,15 @@ internal sealed class FakeAccounts : IAdminAccounts
         return Task.FromResult(Result.Of(id));
     }
 
+    public List<Guid> Removed { get; } = [];
+
     public Task<Result> ResendInviteAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Result.Success);
+
+    public Task<Result> RemoveAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        Removed.Add(userId);
+        return Task.FromResult(Result.Success);
+    }
 
     public Task<Result> ResetAuthenticatorAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Result.Success);
 }

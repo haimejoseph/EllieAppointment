@@ -79,7 +79,7 @@ else if (Notice == AccountNotices.PasswordSet)
         if (result.Succeeded)
         {
             // Only accounts without an authenticator get here; they can do nothing but set one up.
-            await Audit.RecordAsync(user.ClientId, AuditActions.SignedIn, "Signed in with a password, to set up the authenticator.", user.Id, CancellationToken.None, new CurrentAdminInfo(user.Id, user.FullName));
+            await Audit.RecordAsync(user.ClientId, AuditActions.SignedIn, "Signed in with a password, to set up the authenticator.", user.Id, CancellationToken.None, new CurrentAdminInfo(user.Id, user.FullName, user.Kind));
             Navigation.NavigateTo(user.TwoFactorEnabled ? returnUrl : AdminAreas.SetupAuthenticator);
         }
         else if (result.RequiresTwoFactor)

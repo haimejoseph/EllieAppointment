@@ -25,6 +25,8 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
 
     public DbSet<Branch> Branches => Set<Branch>();
 
+    public DbSet<BranchManagerAssignment> BranchManagerAssignments => Set<BranchManagerAssignment>();
+
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();

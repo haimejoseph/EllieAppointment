@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Infrastructure.Tests.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ public sealed class AuditLogTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var client = await data.CreateClientAsync(_cancellationToken);
         var adminId = Guid.NewGuid();
-        data.CurrentAdmin.Admin = new CurrentAdminInfo(adminId, "Joseph");
+        data.CurrentAdmin.Admin = new CurrentAdminInfo(adminId, "Joseph", AccountKind.SuperAdmin);
         var audit = data.Get<IAuditLog>();
 
         await audit.RecordAsync(client.Id, AuditActions.ClientUpdated, "Saved settings.", client.Id, _cancellationToken);
@@ -32,7 +33,7 @@ public sealed class AuditLogTests(PostgresFixture postgres)
         var audit = data.Get<IAuditLog>();
 
         await audit.RecordAsync(client.Id, AuditActions.ClientFlaggedOverdue, "Flagged.", null, _cancellationToken);
-        await audit.RecordAsync(client.Id, AuditActions.SignedIn, "Signed in.", null, _cancellationToken, new CurrentAdminInfo(Guid.NewGuid(), "Ana"));
+        await audit.RecordAsync(client.Id, AuditActions.SignedIn, "Signed in.", null, _cancellationToken, new CurrentAdminInfo(Guid.NewGuid(), "Ana", AccountKind.Owner));
 
         (await audit.ListAsync(client.Id, 10, _cancellationToken)).Select(entry => entry.ActorName).Should().BeEquivalentTo(["System", "Ana"]);
     }

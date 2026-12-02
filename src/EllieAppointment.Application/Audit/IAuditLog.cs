@@ -1,3 +1,5 @@
+using EllieAppointment.Application.Accounts;
+
 namespace EllieAppointment.Application.Audit;
 
 /// <summary>
@@ -26,7 +28,7 @@ public interface ICurrentAdmin
     Task<CurrentAdminInfo?> GetAsync();
 }
 
-public sealed record CurrentAdminInfo(Guid UserId, string FullName);
+public sealed record CurrentAdminInfo(Guid UserId, string FullName, AccountKind Kind);
 
 public static class AuditActions
 {

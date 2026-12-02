@@ -1,0 +1,50 @@
+@using EllieAppointment.Application.ClientAdmin
+@inject BranchManagersHandler Managers
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Class="mb-3">@Manager.Account.FullName can work with these branches:</MudText>
+        <BranchPicker Branches="AllBranches" @bind-Selected="_selected" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private IReadOnlyCollection<Guid> _selected = [];
+    private string? _error;
+    private bool _saving;
+
+    [CascadingParameter]
+    private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ManagerInfo Manager { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BranchDetails> AllBranches { get; set; } = [];
+
+    protected override void OnInitialized() => _selected = Manager.Branches.Select(branch => branch.Id).ToList();
+
+    private async Task SaveAsync()
+    {
+        _saving = true;
+        var result = await Managers.ChangeBranchesAsync(Manager.Account.Id, _selected, CancellationToken.None);
+        _saving = false;
+
+        if (result.Succeeded)
+        {
+            Dialog.Close(DialogResult.Ok(true));
+        }
+        else
+        {
+            _error = result.Error;
+        }
+    }
+}
