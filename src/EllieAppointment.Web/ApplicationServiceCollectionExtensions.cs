@@ -1,12 +1,13 @@
 using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Web.Background;
 
 namespace EllieAppointment.Web;
 
 public static class ApplicationServiceCollectionExtensions
 {
     /// <summary>
-    /// The Application layer's handlers. Registered here because Application has no dependency-injection package.
-    /// Scoped: a request or an interactive circuit gets its own.
+    /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
+    /// has no dependency-injection package. Scoped: a request or an interactive circuit gets its own.
     /// </summary>
     public static IServiceCollection AddApplicationHandlers(this IServiceCollection services)
     {
@@ -14,6 +15,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ClientSettingsHandler>();
         services.AddScoped<ClientDomainsHandler>();
         services.AddScoped<ClientAccountsHandler>();
+        services.AddScoped<OverdueClientsHandler>();
+        services.AddHostedService<OverdueClientsJob>();
         return services;
     }
 }

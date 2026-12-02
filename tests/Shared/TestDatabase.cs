@@ -33,6 +33,9 @@ public sealed record TestDatabase(string MigrationsConnectionString, string AppC
 
         // Tests create their own clients; parallel test hosts seeding the same demo clients would collide.
         ["DemoData:Seed"] = "false",
+
+        // Background jobs would act on other tests' data; tests run the handlers directly.
+        ["Jobs:Enabled"] = "false",
     };
 
     /// <summary>The migrations create the roles without a login; deployment (here, the test) gives them a password.</summary>

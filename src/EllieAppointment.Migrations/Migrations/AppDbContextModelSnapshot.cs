@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202014024_AddClientBranchLimit";
+    public override string LastMigrationId => "20261202015219_AddClientSubscription";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -103,6 +103,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateOnly>("BillingAnchor")
+                    .HasColumnType("date")
+                    .HasColumnName("billing_anchor");
+
                 b.Property<int>("BranchLimit")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("integer")
@@ -120,11 +124,23 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("currency")
                     .IsFixedLength();
 
+                b.Property<int>("GraceDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("grace_days");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(200)
                     .HasColumnType("character varying(200)")
                     .HasColumnName("name");
+
+                b.Property<DateOnly?>("OverdueFlaggedOn")
+                    .HasColumnType("date")
+                    .HasColumnName("overdue_flagged_on");
+
+                b.Property<DateOnly>("PaidUntil")
+                    .HasColumnType("date")
+                    .HasColumnName("paid_until");
 
                 b.Property<string>("Slug")
                     .IsRequired()

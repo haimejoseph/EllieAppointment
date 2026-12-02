@@ -9,6 +9,7 @@ namespace EllieAppointment.Web.Clients;
 /// Sets the request's <see cref="ClientContext"/> from its host and answers 404 for hosts that are not ours.
 /// <c>/health</c> works on any host, because uptime monitors and load balancers may call it by IP address.
 /// Admin and sign-in pages answer only on the admin address, whose root goes to the client admin area.
+/// A suspended or cancelled client's site answers every page with "temporarily unavailable".
 /// Must run after authentication, so the admin address can read the signed-in user's client.
 /// </summary>
 public sealed class ClientResolutionMiddleware(RequestDelegate next)
@@ -30,6 +31,14 @@ public sealed class ClientResolutionMiddleware(RequestDelegate next)
         if (isUnknownHost && !isHealthCheck && !isRenderingErrorPage)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (clientContext.HostKind == HostKind.Client && !clientContext.IsClientActive && !isHealthCheck)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            context.Response.ContentType = "text/html; charset=utf-8";
+            await context.Response.WriteAsync(UnavailablePage.Html, context.RequestAborted);
             return;
         }
 

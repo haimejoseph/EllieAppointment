@@ -76,10 +76,10 @@ public sealed class ClientHostResolverTests
     {
         public List<string> Requested { get; } = [];
 
-        public Task<Guid?> FindClientIdByVerifiedHostnameAsync(string hostname, CancellationToken cancellationToken)
+        public Task<ClientHostMatch?> FindByVerifiedHostnameAsync(string hostname, CancellationToken cancellationToken)
         {
             Requested.Add(hostname);
-            return Task.FromResult(TryGetValue(hostname, out var clientId) ? clientId : (Guid?)null);
+            return Task.FromResult(TryGetValue(hostname, out var clientId) ? new ClientHostMatch(clientId, IsActive: true) : null);
         }
     }
 }

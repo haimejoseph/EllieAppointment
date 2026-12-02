@@ -51,6 +51,7 @@ else if (_client is { } client)
                 <MudStack Row="true" Spacing="4" Class="mb-2">
                     <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" />
                     <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" />
+                    <MudNumericField @bind-Value="_graceDays" Label="Grace days" Min="0" Max="Client.MaxGraceDays" />
                 </MudStack>
                 <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
@@ -58,6 +59,17 @@ else if (_client is { } client)
         </MudItem>
 
         <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Subscription</MudText>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <SubscriptionChip State="client.Subscription" />
+                    <MudText>Paid until @client.PaidUntil.ToString("yyyy-MM-dd")</MudText>
+                </MudStack>
+                <MudText Typo="Typo.body2" Class="mt-2">
+                    Billed monthly on day @client.BillingAnchor.Day (the trial ended @client.BillingAnchor.ToString("yyyy-MM-dd")).
+                    Overdue after @client.GraceDays grace days; you decide whether to suspend.
+                </MudText>
+            </MudPaper>
             <MudPaper Class="pa-4" Elevation="1">
                 <MudText Typo="Typo.h6" Class="mb-2">Branches (@client.Branches.Count(branch => branch.IsActive) active of @client.BranchLimit)</MudText>
                 <MudList T="string" Dense="true">
@@ -176,6 +188,7 @@ else if (_client is { } client)
     private string? _timeZone;
     private string _currency = "";
     private int _branchLimit;
+    private int _graceDays;
     private string? _newHostname;
     private string? _ownerName;
     private string? _ownerEmail;
@@ -199,6 +212,7 @@ else if (_client is { } client)
         _timeZone = _client.TimeZone;
         _currency = _client.Currency;
         _branchLimit = _client.BranchLimit;
+        _graceDays = _client.GraceDays;
     }
 
     private static string AccountState(AdminAccountInfo account) => account switch
@@ -210,7 +224,7 @@ else if (_client is { } client)
     };
 
     private Task SaveSettingsAsync() =>
-        RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit), CancellationToken.None), "Settings saved.");
+        RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit, _graceDays), CancellationToken.None), "Settings saved.");
 
     private async Task ChangeStatusAsync(ClientStatus status)
     {

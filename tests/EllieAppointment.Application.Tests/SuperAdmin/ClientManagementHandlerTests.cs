@@ -18,10 +18,10 @@ public sealed class ClientManagementHandlerTests
         var client = _store.AddClient("bella");
 
         var result = await new ClientSettingsHandler(_store).UpdateAsync(
-            new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4), _cancellationToken);
+            new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4, 10), _cancellationToken);
 
         result.Succeeded.Should().BeTrue();
-        (client.Name, client.TimeZone, client.Currency, client.BranchLimit).Should().Be(("Bella Spa", "Asia/Singapore", "SGD", 4));
+        (client.Name, client.TimeZone, client.Currency, client.BranchLimit, client.GraceDays).Should().Be(("Bella Spa", "Asia/Singapore", "SGD", 4, 10));
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class ClientManagementHandlerTests
         var client = _store.AddClient("bella", activeBranches: 3, branchLimit: 3);
 
         var result = await new ClientSettingsHandler(_store).UpdateAsync(
-            new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2), _cancellationToken);
+            new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2, 7), _cancellationToken);
 
         result.Error.Should().Contain("3 active branches");
         client.BranchLimit.Should().Be(3);

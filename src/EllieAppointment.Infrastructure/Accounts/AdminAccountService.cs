@@ -46,6 +46,15 @@ internal sealed class AdminAccountService(
         return await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(email) is not null;
     }
 
+    public async Task<IReadOnlyList<string>> ListSuperAdminEmailsAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>().Users
+            .Where(user => user.Kind == AccountKind.SuperAdmin && user.PasswordHash != null)
+            .Select(user => user.Email!)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Result<Guid>> InviteAsync(AccountInvitation invitation, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();

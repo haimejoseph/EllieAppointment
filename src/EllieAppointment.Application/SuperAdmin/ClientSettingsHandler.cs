@@ -3,9 +3,9 @@ using EllieAppointment.Domain.Clients;
 
 namespace EllieAppointment.Application.SuperAdmin;
 
-public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit);
+public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit, int GraceDays);
 
-/// <summary>The super-admin's changes to a client: name, region, branch limit, and status.</summary>
+/// <summary>The super-admin's changes to a client: name, region, branch limit, grace days, and status.</summary>
 public sealed class ClientSettingsHandler(IClientAdministrationStore store)
 {
     public async Task<Result> UpdateAsync(UpdateClientRequest request, CancellationToken cancellationToken)
@@ -31,6 +31,11 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store)
             return Result.Failure($"The branch limit must be between 1 and {Client.MaxBranchLimit}.");
         }
 
+        if (!Client.IsValidGraceDays(request.GraceDays))
+        {
+            return Result.Failure($"Grace days must be between 0 and {Client.MaxGraceDays}.");
+        }
+
         return await store.UpdateAsync(request.ClientId, (client, activeBranches) =>
         {
             if (request.BranchLimit < activeBranches)
@@ -42,6 +47,7 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store)
             client.Rename(request.Name);
             client.ChangeRegion(request.TimeZone, currency);
             client.SetBranchLimit(request.BranchLimit);
+            client.SetGraceDays(request.GraceDays);
             return Result.Success;
         }, cancellationToken);
     }

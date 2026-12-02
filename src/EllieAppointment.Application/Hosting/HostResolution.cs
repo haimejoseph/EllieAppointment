@@ -15,7 +15,10 @@ public enum HostKind
     Client,
 }
 
-public sealed record HostResolution(HostKind Kind, Guid? ClientId = null)
+/// <param name="Kind">What the host is.</param>
+/// <param name="ClientId">The client, for a client host.</param>
+/// <param name="IsClientActive">False when the client is suspended or cancelled.</param>
+public sealed record HostResolution(HostKind Kind, Guid? ClientId = null, bool IsClientActive = true)
 {
     public static HostResolution Unknown { get; } = new(HostKind.Unknown);
 
@@ -23,5 +26,5 @@ public sealed record HostResolution(HostKind Kind, Guid? ClientId = null)
 
     public static HostResolution Admin { get; } = new(HostKind.Admin);
 
-    public static HostResolution ForClient(Guid clientId) => new(HostKind.Client, clientId);
+    public static HostResolution ForClient(Guid clientId, bool isActive = true) => new(HostKind.Client, clientId, isActive);
 }

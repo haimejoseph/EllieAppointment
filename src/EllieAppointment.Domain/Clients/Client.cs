@@ -10,6 +10,12 @@ public sealed class Client
     public const string DefaultCurrency = "PHP";
     public const int MaxNameLength = 200;
     public const int MaxBranchLimit = 1000;
+    public const int TrialDays = 14;
+    public const int DefaultGraceDays = 7;
+    public const int MaxGraceDays = 90;
+
+    /// <summary>How many days before <see cref="PaidUntil"/> a client counts as due soon.</summary>
+    public const int DueSoonDays = 7;
 
     public Client(string name, string slug, DateTimeOffset createdUtc, string timeZone = DefaultTimeZone, string currency = DefaultCurrency, int branchLimit = 1)
     {
@@ -20,6 +26,11 @@ public sealed class Client
         SetBranchLimit(branchLimit);
         Status = ClientStatus.Active;
         CreatedUtc = createdUtc.ToUniversalTime();
+
+        // The free trial ends 14 days after the start; monthly billing counts from that day.
+        BillingAnchor = LocalDate(createdUtc).AddDays(TrialDays);
+        PaidUntil = BillingAnchor;
+        GraceDays = DefaultGraceDays;
     }
 
     private Client()
@@ -45,6 +56,21 @@ public sealed class Client
     public int BranchLimit { get; private set; }
 
     public DateTimeOffset CreatedUtc { get; private set; }
+
+    /// <summary>
+    /// The day the trial ended, in the client's time zone. Paid months run from it: the n-th month ends on the same
+    /// day n months later, or on the month's last day when that day does not exist.
+    /// </summary>
+    public DateOnly BillingAnchor { get; private set; }
+
+    /// <summary>The day payment is next due, in the client's time zone. A calendar date, not an instant.</summary>
+    public DateOnly PaidUntil { get; private set; }
+
+    /// <summary>Days after <see cref="PaidUntil"/> before the client counts as overdue.</summary>
+    public int GraceDays { get; private set; }
+
+    /// <summary>When the daily check found the client overdue and told the super-admin; cleared once paid up.</summary>
+    public DateOnly? OverdueFlaggedOn { get; private set; }
 
     public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
 
@@ -89,6 +115,49 @@ public sealed class Client
         }
 
         BranchLimit = branchLimit;
+    }
+
+    public static bool IsValidGraceDays(int graceDays) => graceDays is >= 0 and <= MaxGraceDays;
+
+    public void SetGraceDays(int graceDays)
+    {
+        if (!IsValidGraceDays(graceDays))
+        {
+            throw new ArgumentException($"Grace days must be between 0 and {MaxGraceDays}.", nameof(graceDays));
+        }
+
+        GraceDays = graceDays;
+    }
+
+    /// <summary>The calendar date in the client's time zone at <paramref name="utc"/>.</summary>
+    public DateOnly LocalDate(DateTimeOffset utc) => LocalDate(TimeZone, utc);
+
+    public static DateOnly LocalDate(string timeZone, DateTimeOffset utc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utc, TimeZoneInfo.FindSystemTimeZoneById(timeZone)).DateTime);
+
+    public SubscriptionState SubscriptionOn(DateOnly today) => SubscriptionOn(PaidUntil, GraceDays, today);
+
+    public static SubscriptionState SubscriptionOn(DateOnly paidUntil, int graceDays, DateOnly today) =>
+        today > paidUntil.AddDays(graceDays) ? SubscriptionState.Overdue
+        : today > paidUntil ? SubscriptionState.InGrace
+        : today >= paidUntil.AddDays(-DueSoonDays) ? SubscriptionState.DueSoon
+        : SubscriptionState.Paid;
+
+    /// <summary>
+    /// Flags an active client whose grace period has ended, once. Only a flag for the super-admin: access is never
+    /// changed automatically.
+    /// </summary>
+    /// <returns>True when the client was flagged now.</returns>
+    public bool FlagIfOverdue(DateTimeOffset now)
+    {
+        var today = LocalDate(now);
+        if (Status != ClientStatus.Active || OverdueFlaggedOn is not null || SubscriptionOn(today) != SubscriptionState.Overdue)
+        {
+            return false;
+        }
+
+        OverdueFlaggedOn = today;
+        return true;
     }
 
     /// <summary>

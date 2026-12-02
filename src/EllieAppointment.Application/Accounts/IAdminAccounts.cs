@@ -13,6 +13,9 @@ public interface IAdminAccounts
 
     Task<bool> IsEmailTakenAsync(string email, CancellationToken cancellationToken);
 
+    /// <summary>Where notices for the product owner go.</summary>
+    Task<IReadOnlyList<string>> ListSuperAdminEmailsAsync(CancellationToken cancellationToken);
+
     /// <summary>Creates the account and emails the invite.</summary>
     Task<Result<Guid>> InviteAsync(AccountInvitation invitation, CancellationToken cancellationToken);
 

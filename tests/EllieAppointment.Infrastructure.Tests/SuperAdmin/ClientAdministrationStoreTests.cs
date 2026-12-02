@@ -66,7 +66,9 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         (await store.ListAsync(dentalDomain.Hostname.ToUpperInvariant(), null, _cancellationToken)).Select(summary => summary.Id).Should().Equal(dental.Id);
 
         var summary = (await store.ListAsync(bella.Slug, null, _cancellationToken)).Single();
-        summary.Should().Be(new ClientSummary(bella.Id, bella.Name, bella.Slug, ClientStatus.Active, bellaDomain.Hostname, 1, 1, bella.CreatedUtc));
+        summary.Should().Be(new ClientSummary(
+            bella.Id, bella.Name, bella.Slug, ClientStatus.Active, bellaDomain.Hostname, 1, 1, bella.CreatedUtc, bella.PaidUntil,
+            bella.SubscriptionOn(bella.LocalDate(DateTimeOffset.UtcNow))));
     }
 
     [Fact]
@@ -184,10 +186,36 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         (await system.Clients.SingleAsync(loaded => loaded.Id == client.Id, _cancellationToken)).BranchLimit.Should().Be(5);
     }
 
-    private static (Client Client, ClientDomain Domain, Branch Branch) NewClient(string name, int branchLimit = 1)
+    [Fact]
+    public async Task Overdue_clients_are_flagged_once_and_shown_as_overdue()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var store = data.Get<IClientAdministrationStore>();
+        var longAgo = new DateTimeOffset(2020, 1, 10, 3, 0, 0, TimeSpan.Zero);
+        var (late, lateDomain, lateBranch) = NewClient("Late", createdUtc: longAgo);
+        var (suspended, suspendedDomain, suspendedBranch) = NewClient("Suspended", createdUtc: longAgo);
+        await store.AddAsync(late, lateDomain, lateBranch, _cancellationToken);
+        await store.AddAsync(suspended, suspendedDomain, suspendedBranch, _cancellationToken);
+        await store.UpdateAsync(suspended.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
+        var checkTime = longAgo.AddDays(60);
+
+        var flagged = await store.FlagOverdueAsync(checkTime, _cancellationToken);
+
+        flagged.Should().ContainSingle(client => client.Id == late.Id).Which.PaidUntil.Should().Be(new DateOnly(2020, 1, 24));
+        flagged.Should().NotContain(client => client.Id == suspended.Id);
+        (await store.FlagOverdueAsync(checkTime, _cancellationToken)).Should().NotContain(client => client.Id == late.Id);
+
+        await using var system = await data.SystemAsync(_cancellationToken);
+        var saved = await system.Clients.SingleAsync(client => client.Id == late.Id, _cancellationToken);
+        saved.OverdueFlaggedOn.Should().Be(new DateOnly(2020, 3, 10));
+        saved.Status.Should().Be(ClientStatus.Active);
+        (await store.GetAsync(late.Id, _cancellationToken))!.Subscription.Should().Be(SubscriptionState.Overdue);
+    }
+
+    private static (Client Client, ClientDomain Domain, Branch Branch) NewClient(string name, int branchLimit = 1, DateTimeOffset? createdUtc = null)
     {
         var slug = $"c{Guid.NewGuid():N}"[..20];
-        var client = new Client(name, slug, DataAccess.Now, branchLimit: branchLimit);
+        var client = new Client(name, slug, createdUtc ?? DataAccess.Now, branchLimit: branchLimit);
         var domain = new ClientDomain($"{slug}.localhost", DataAccess.Now, isPrimary: true, isVerified: true);
         domain.AssignToClient(client.Id);
         var branch = new Branch("Main", "main", DataAccess.Now);

@@ -31,6 +31,7 @@
         <MudTh>Name</MudTh>
         <MudTh>Address</MudTh>
         <MudTh>Status</MudTh>
+        <MudTh>Payment</MudTh>
         <MudTh>Branches</MudTh>
         <MudTh>Added</MudTh>
     </HeaderContent>
@@ -38,6 +39,7 @@
         <MudTd DataLabel="Name"><MudLink Href="@($"/super/clients/{context.Id}")">@context.Name</MudLink></MudTd>
         <MudTd DataLabel="Address">@(context.PrimaryHostname ?? "-")</MudTd>
         <MudTd DataLabel="Status"><ClientStatusChip Status="context.Status" /></MudTd>
+        <MudTd DataLabel="Payment"><SubscriptionChip State="context.Subscription" /> until @context.PaidUntil.ToString("yyyy-MM-dd")</MudTd>
         <MudTd DataLabel="Branches">@context.ActiveBranches of @context.BranchLimit</MudTd>
         <MudTd DataLabel="Added">@SuperAdminDisplay.Date(context.CreatedUtc)</MudTd>
     </RowTemplate>

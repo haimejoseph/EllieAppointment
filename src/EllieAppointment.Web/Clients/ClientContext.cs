@@ -17,6 +17,9 @@ public sealed class ClientContext : IClientContext
 
     public Guid? ClientId { get; private set; }
 
+    /// <summary>False on the site of a suspended or cancelled client.</summary>
+    public bool IsClientActive { get; private set; } = true;
+
     /// <summary>
     /// A client's own hostname decides the client, whoever is signed in. On the admin address the client comes
     /// from the signed-in user. Elsewhere there is no client.
@@ -29,6 +32,7 @@ public sealed class ClientContext : IClientContext
         }
 
         HostKind = host.Kind;
+        IsClientActive = host.IsClientActive;
         ClientId = host.Kind switch
         {
             HostKind.Client => host.ClientId,

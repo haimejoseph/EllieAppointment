@@ -12,7 +12,7 @@ namespace EllieAppointment.Infrastructure.SuperAdmin;
 /// System access, because the super-admin works across all clients. A new context per call, since interactive
 /// screens live for a long time and must not keep one context (and its tracked rows) open.
 /// </summary>
-internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDbContextFactory) : IClientAdministrationStore
+internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDbContextFactory, TimeProvider timeProvider) : IClientAdministrationStore
 {
     public async Task<IReadOnlyList<ClientSummary>> ListAsync(string? search, ClientStatus? status, CancellationToken cancellationToken)
     {
@@ -33,18 +33,30 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             clients = clients.Where(client => client.Status == wanted);
         }
 
-        return await clients
+        var rows = await clients
             .OrderBy(client => client.Name)
-            .Select(client => new ClientSummary(
+            .Select(client => new
+            {
                 client.Id,
                 client.Name,
                 client.Slug,
                 client.Status,
-                context.ClientDomains.Where(domain => domain.ClientId == client.Id && domain.IsPrimary).Select(domain => domain.Hostname).FirstOrDefault(),
-                context.Branches.Count(branch => branch.ClientId == client.Id && branch.IsActive),
+                PrimaryHostname = context.ClientDomains.Where(domain => domain.ClientId == client.Id && domain.IsPrimary).Select(domain => domain.Hostname).FirstOrDefault(),
+                ActiveBranches = context.Branches.Count(branch => branch.ClientId == client.Id && branch.IsActive),
                 client.BranchLimit,
-                client.CreatedUtc))
+                client.CreatedUtc,
+                client.TimeZone,
+                client.PaidUntil,
+                client.GraceDays,
+            })
             .ToListAsync(cancellationToken);
+
+        var now = timeProvider.GetUtcNow();
+        return rows
+            .Select(row => new ClientSummary(
+                row.Id, row.Name, row.Slug, row.Status, row.PrimaryHostname, row.ActiveBranches, row.BranchLimit, row.CreatedUtc, row.PaidUntil,
+                Client.SubscriptionOn(row.PaidUntil, row.GraceDays, Client.LocalDate(row.TimeZone, now))))
+            .ToList();
     }
 
     public async Task<ClientDetails?> GetAsync(Guid clientId, CancellationToken cancellationToken)
@@ -69,7 +81,9 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             .ToListAsync(cancellationToken);
 
         return new ClientDetails(
-            client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc, domains, branches);
+            client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc,
+            client.BillingAnchor, client.PaidUntil, client.GraceDays, client.SubscriptionOn(client.LocalDate(timeProvider.GetUtcNow())),
+            domains, branches);
     }
 
     public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken)
@@ -152,6 +166,21 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
         }
 
         return saved;
+    }
+
+    public async Task<IReadOnlyList<OverdueClient>> FlagOverdueAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+
+        // Only clients past their paid-until date in every time zone can be overdue; the rule decides the rest.
+        var latestPossible = DateOnly.FromDateTime(now.UtcDateTime).AddDays(1);
+        var candidates = await context.Clients
+            .Where(client => client.Status == ClientStatus.Active && client.OverdueFlaggedOn == null && client.PaidUntil < latestPossible)
+            .ToListAsync(cancellationToken);
+
+        var flagged = candidates.Where(client => client.FlagIfOverdue(now)).ToList();
+        await context.SaveChangesAsync(cancellationToken);
+        return flagged.Select(client => new OverdueClient(client.Id, client.Name, client.PaidUntil)).ToList();
     }
 
     /// <summary>The checks before saving can race with another save; the unique indexes have the last word.</summary>

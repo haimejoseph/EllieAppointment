@@ -27,7 +27,7 @@ public sealed class ClientHostResolver(HostSettings settings, IClientHostLookup 
             return HostResolution.Platform;
         }
 
-        var clientId = await lookup.FindClientIdByVerifiedHostnameAsync(hostname, cancellationToken);
-        return clientId is { } id ? HostResolution.ForClient(id) : HostResolution.Unknown;
+        var match = await lookup.FindByVerifiedHostnameAsync(hostname, cancellationToken);
+        return match is null ? HostResolution.Unknown : HostResolution.ForClient(match.ClientId, match.IsActive);
     }
 }

@@ -31,7 +31,13 @@ public interface IClientAdministrationStore
     /// <summary>Loads the client's hostnames, applies <paramref name="change"/>, and saves only if it succeeded.</summary>
     /// <returns>A failure when a hostname was taken by another client in the meantime.</returns>
     Task<Result> UpdateDomainsAsync(Guid clientId, Func<ClientDomainSet, Result> change, CancellationToken cancellationToken);
+
+    /// <summary>Flags every active client whose grace period ended (see <see cref="Client.FlagIfOverdue"/>).</summary>
+    /// <returns>The clients flagged by this call; each client is flagged once until it is paid up.</returns>
+    Task<IReadOnlyList<OverdueClient>> FlagOverdueAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
+
+public sealed record OverdueClient(Guid Id, string Name, DateOnly PaidUntil);
 
 public sealed record ClientSummary(
     Guid Id,
@@ -41,7 +47,9 @@ public sealed record ClientSummary(
     string? PrimaryHostname,
     int ActiveBranches,
     int BranchLimit,
-    DateTimeOffset CreatedUtc);
+    DateTimeOffset CreatedUtc,
+    DateOnly PaidUntil,
+    SubscriptionState Subscription);
 
 public sealed record ClientDetails(
     Guid Id,
@@ -52,6 +60,10 @@ public sealed record ClientDetails(
     string Currency,
     int BranchLimit,
     DateTimeOffset CreatedUtc,
+    DateOnly BillingAnchor,
+    DateOnly PaidUntil,
+    int GraceDays,
+    SubscriptionState Subscription,
     IReadOnlyList<ClientDomainInfo> Domains,
     IReadOnlyList<BranchInfo> Branches);
 

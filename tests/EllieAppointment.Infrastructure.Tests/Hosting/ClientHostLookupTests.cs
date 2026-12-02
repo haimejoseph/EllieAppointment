@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Hosting;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Infrastructure.Hosting;
 using EllieAppointment.Infrastructure.Tests.Persistence;
@@ -16,9 +17,9 @@ public sealed class ClientHostLookupTests(PostgresFixture postgres)
         var client = await data.CreateClientAsync(_cancellationToken);
         var lookup = new ClientHostLookup(data.SystemFactory);
 
-        var clientId = await lookup.FindClientIdByVerifiedHostnameAsync($"{client.Slug}.localhost", _cancellationToken);
+        var match = await lookup.FindByVerifiedHostnameAsync($"{client.Slug}.localhost", _cancellationToken);
 
-        clientId.Should().Be(client.Id);
+        match.Should().Be(new ClientHostMatch(client.Id, IsActive: true));
     }
 
     [Fact]
@@ -37,7 +38,7 @@ public sealed class ClientHostLookupTests(PostgresFixture postgres)
 
         var lookup = new ClientHostLookup(data.SystemFactory);
 
-        (await lookup.FindClientIdByVerifiedHostnameAsync(hostname, _cancellationToken)).Should().BeNull();
+        (await lookup.FindByVerifiedHostnameAsync(hostname, _cancellationToken)).Should().BeNull();
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public sealed class ClientHostLookupTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var lookup = new ClientHostLookup(data.SystemFactory);
 
-        (await lookup.FindClientIdByVerifiedHostnameAsync("nobody.localhost", _cancellationToken)).Should().BeNull();
+        (await lookup.FindByVerifiedHostnameAsync("nobody.localhost", _cancellationToken)).Should().BeNull();
     }
 
     [Fact]
@@ -63,5 +64,22 @@ public sealed class ClientHostLookupTests(PostgresFixture postgres)
         var save = () => system.SaveChangesAsync(_cancellationToken);
 
         await save.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Fact]
+    public async Task A_suspended_clients_hostname_is_found_as_inactive()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var client = await data.CreateClientAsync(_cancellationToken);
+        await using (var system = await data.SystemAsync(_cancellationToken))
+        {
+            var loaded = await system.Clients.SingleAsync(candidate => candidate.Id == client.Id, _cancellationToken);
+            loaded.ChangeStatus(ClientStatus.Suspended);
+            await system.SaveChangesAsync(_cancellationToken);
+        }
+
+        var lookup = new ClientHostLookup(data.SystemFactory);
+
+        (await lookup.FindByVerifiedHostnameAsync($"{client.Slug}.localhost", _cancellationToken)).Should().Be(new ClientHostMatch(client.Id, IsActive: false));
     }
 }

@@ -19,7 +19,9 @@ internal sealed class FakeClientStore : IClientAdministrationStore
 
     public Task<ClientDetails?> GetAsync(Guid clientId, CancellationToken cancellationToken) =>
         Task.FromResult(Clients.SingleOrDefault(client => client.Id == clientId) is { } client
-            ? new ClientDetails(client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc, [], [])
+            ? new ClientDetails(
+                client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc,
+                client.BillingAnchor, client.PaidUntil, client.GraceDays, SubscriptionState.Paid, [], [])
             : null);
 
     public Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken) =>
@@ -54,9 +56,15 @@ internal sealed class FakeClientStore : IClientAdministrationStore
         return Task.FromResult(result);
     }
 
-    public Client AddClient(string slug, int activeBranches = 1, int branchLimit = 1)
+    public Task<IReadOnlyList<OverdueClient>> FlagOverdueAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OverdueClient>>(Clients
+            .Where(client => client.FlagIfOverdue(now))
+            .Select(client => new OverdueClient(client.Id, client.Name, client.PaidUntil))
+            .ToList());
+
+    public Client AddClient(string slug, int activeBranches = 1, int branchLimit = 1, DateTimeOffset? createdUtc = null)
     {
-        var now = DateTimeOffset.UtcNow;
+        var now = createdUtc ?? DateTimeOffset.UtcNow;
         var client = new Client($"Client {slug}", slug, now, branchLimit: branchLimit);
         Clients.Add(client);
         var domain = new ClientDomain($"{slug}.yourapp.com", now, isPrimary: true, isVerified: true);
@@ -86,7 +94,12 @@ internal sealed class FakeAccounts : IAdminAccounts
     public Task<IReadOnlyList<AdminAccountInfo>> ListForClientAsync(Guid clientId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AdminAccountInfo>>(Existing);
 
+    public List<string> SuperAdminEmails { get; } = [];
+
     public Task<bool> IsEmailTakenAsync(string email, CancellationToken cancellationToken) => Task.FromResult(TakenEmails.Contains(email));
+
+    public Task<IReadOnlyList<string>> ListSuperAdminEmailsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>>(SuperAdminEmails);
 
     public Task<Result<Guid>> InviteAsync(AccountInvitation invitation, CancellationToken cancellationToken)
     {
