@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Catalog;
+using EllieAppointment.Infrastructure.Appointments;
 using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -9,9 +10,10 @@ namespace EllieAppointment.Infrastructure.Catalog;
 
 /// <summary>
 /// One client's data access (query filters and row-level security for the current client). A new context per call,
-/// because interactive screens live long. The catalog is small (tens of services and staff), so it is loaded whole.
+/// because interactive screens live long. The catalog is small (tens of services and staff), so it is loaded whole,
+/// with each staff member's number of upcoming appointments.
 /// </summary>
-internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFactory) : ICatalogStore
+internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFactory, TimeProvider timeProvider) : ICatalogStore
 {
     public async Task<LoadedCatalog?> LoadAsync(CancellationToken cancellationToken)
     {
@@ -56,7 +58,7 @@ internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFact
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    private static async Task<LoadedCatalog?> LoadAsync(AppDbContext context, CancellationToken cancellationToken)
+    private async Task<LoadedCatalog?> LoadAsync(AppDbContext context, CancellationToken cancellationToken)
     {
         if (context.ClientId is not { } clientId
             || await context.Clients.Select(client => new { client.StaffLimit, client.Currency }).SingleOrDefaultAsync(cancellationToken) is not { } client)
@@ -71,7 +73,8 @@ internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFact
             await context.Services.ToListAsync(cancellationToken),
             await context.BranchServices.ToListAsync(cancellationToken),
             await context.Staff.ToListAsync(cancellationToken),
-            await context.StaffServices.ToListAsync(cancellationToken));
+            await context.StaffServices.ToListAsync(cancellationToken),
+            await AppointmentQueries.UpcomingByStaffAsync(context, timeProvider.GetUtcNow(), cancellationToken));
         return new LoadedCatalog(catalog, client.Currency);
     }
 }

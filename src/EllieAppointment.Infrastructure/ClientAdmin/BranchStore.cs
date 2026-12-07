@@ -1,6 +1,7 @@
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Infrastructure.Appointments;
 using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -37,7 +38,11 @@ internal sealed class BranchStore(IDbContextFactory<AppDbContext> dbContextFacto
             return Result.Failure("Your business could not be found. Sign in again.");
         }
 
-        var branches = new ClientBranches(clientId, client.BranchLimit, await context.Branches.ToListAsync(cancellationToken));
+        var branches = new ClientBranches(
+            clientId,
+            client.BranchLimit,
+            await context.Branches.ToListAsync(cancellationToken),
+            await AppointmentQueries.UpcomingByBranchAsync(context, timeProvider.GetUtcNow(), cancellationToken));
         var result = change(branches);
         if (!result.Succeeded)
         {

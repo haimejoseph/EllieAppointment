@@ -1,4 +1,5 @@
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Audit;
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
@@ -49,6 +50,14 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
 
     public DbSet<StaffTimeOff> StaffTimeOff => Set<StaffTimeOff>();
 
+    public DbSet<Appointment> Appointments => Set<Appointment>();
+
+    public DbSet<AppointmentService> AppointmentServices => Set<AppointmentService>();
+
+    public DbSet<Customer> Customers => Set<Customer>();
+
+    public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
@@ -74,6 +83,9 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Lets the appointments' exclusion constraint compare staff IDs (uuid) with = inside a GiST index.
+        modelBuilder.HasPostgresExtension("btree_gist");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContextBase).Assembly);
     }
 
