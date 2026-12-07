@@ -4,7 +4,7 @@
     <MudNumericField T="decimal" Value="Model.Amount" ValueChanged="value => Change(Model with { Amount = value })" Label="Amount" Min="0" Format="N2" Style="max-width:150px" />
     <MudTextField T="string" Value="Model.Currency" ValueChanged="value => Change(Model with { Currency = value })" Label="Currency" MaxLength="3" Style="max-width:90px" />
     <MudNumericField T="int" Value="Model.MonthsCovered" ValueChanged="value => Change(Model with { MonthsCovered = value })" Label="Months" Min="1" Max="Payment.MaxMonths" Style="max-width:100px" />
-    <MudDatePicker Date="Model.PaidOn.ToDateTime(TimeOnly.MinValue)" DateChanged="value => Change(Model with { PaidOn = DateOnly.FromDateTime(value ?? DateTime.Today) })" Label="Paid on" DateFormat="yyyy-MM-dd" Style="max-width:160px" />
+    <MudDatePicker Date="Model.PaidOn.ToDateTime(TimeOnly.MinValue)" DateChanged="value => Change(Model with { PaidOn = value is { } date ? DateOnly.FromDateTime(date) : Model.PaidOn })" Label="Paid on" DateFormat="yyyy-MM-dd" Style="max-width:160px" />
     <MudSelect T="PaymentMethod" Value="Model.Method" ValueChanged="value => Change(Model with { Method = value })" Label="Method" Style="max-width:170px">
         @foreach (var method in Enum.GetValues<PaymentMethod>())
         {
