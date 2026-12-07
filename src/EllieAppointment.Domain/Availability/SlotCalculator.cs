@@ -1,0 +1,84 @@
+namespace EllieAppointment.Domain.Availability;
+
+/// <summary>
+/// Finds the start times a customer can choose. Works in UTC instants; the client's time zone is used only to turn
+/// opening hours and dates into instants and back.
+/// <list type="bullet">
+/// <item>A staff member's free time is the branch's open time (weekly or special hours, minus closures and blocked
+/// time), cut down to their own hours when they have them, minus their time off and existing appointments.</item>
+/// <item>A slot is offered when the appointment with its buffers fits inside one stretch of a staff member's free time,
+/// so buffers are working time too: they never reach outside the hours or into another appointment or its buffers.</item>
+/// <item>Start times step by the slot interval from local midnight (09:00, 09:30, ...), start no sooner than the
+/// minimum notice, and fall on dates from today up to the days-ahead limit.</item>
+/// <item>On the night clocks fall back, the repeated hour is offered once.</item>
+/// </list>
+/// </summary>
+public static class SlotCalculator
+{
+    public static IReadOnlyList<AvailableSlot> Find(SlotSearch search)
+    {
+        var zone = search.Zone;
+        var today = LocalTimes.DateOf(zone, search.Now);
+        var from = search.From < today ? today : search.From;
+        var lastBookable = today.AddDays(search.Rules.MaxDaysAhead);
+        var to = search.To > lastBookable ? lastBookable : search.To;
+        if (to < from || search.Staff.Count == 0)
+        {
+            return [];
+        }
+
+        // One day either side, because buffers and shifts that end at midnight reach into the neighbouring days.
+        var days = Dates(from.AddDays(-1), to.AddDays(1));
+        var branchOpen = InstantRanges.Subtract(
+            days.SelectMany(date => search.Branch.HoursOn(date).Select(time => LocalTimes.ToUtc(zone, date, time))),
+            search.Branch.BlockedTimes);
+        var freeTime = search.Staff
+            .Select(staff => (staff.StaffId, Free: FreeTime(staff, branchOpen, days, zone)))
+            .ToList();
+
+        var earliestStart = search.Now.AddMinutes(search.Rules.MinimumNoticeMinutes);
+        var service = search.Service;
+        var slots = new List<AvailableSlot>();
+        var previousStart = DateTimeOffset.MinValue;
+        foreach (var date in Dates(from, to))
+        {
+            for (var minute = 0; minute < TimeOfDayRange.MinutesPerDay; minute += search.Rules.SlotIntervalMinutes)
+            {
+                var start = LocalTimes.ToUtc(zone, date, minute);
+
+                // Skipped clock times land on later ones (02:30 becomes 03:30 when clocks jump forward); offer each instant once.
+                if (start <= previousStart)
+                {
+                    continue;
+                }
+
+                previousStart = start;
+                if (start < earliestStart)
+                {
+                    continue;
+                }
+
+                var end = start.AddMinutes(service.DurationMinutes);
+                var needed = new InstantRange(start.AddMinutes(-service.BufferBeforeMinutes), end.AddMinutes(service.BufferAfterMinutes));
+                var free = freeTime.Where(staff => InstantRanges.Covers(staff.Free, needed)).Select(staff => staff.StaffId).ToList();
+                if (free.Count > 0)
+                {
+                    slots.Add(new AvailableSlot(start, end, LocalTimes.ToLocal(zone, start), free));
+                }
+            }
+        }
+
+        return slots;
+    }
+
+    private static IReadOnlyList<InstantRange> FreeTime(StaffCalendar staff, IReadOnlyList<InstantRange> branchOpen, IReadOnlyList<DateOnly> days, TimeZoneInfo zone)
+    {
+        var working = staff.OwnHours is { } own
+            ? InstantRanges.Intersect(branchOpen, days.SelectMany(date => own.On(date.DayOfWeek).Select(time => LocalTimes.ToUtc(zone, date, time))))
+            : branchOpen;
+        return InstantRanges.Subtract(working, staff.TimeOff.Concat(staff.Busy));
+    }
+
+    private static List<DateOnly> Dates(DateOnly first, DateOnly last) =>
+        Enumerable.Range(0, last.DayNumber - first.DayNumber + 1).Select(first.AddDays).ToList();
+}
