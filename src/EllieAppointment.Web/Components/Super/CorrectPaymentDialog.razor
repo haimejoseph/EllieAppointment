@@ -1,6 +1,3 @@
-@using EllieAppointment.Application.SuperAdmin.Payments
-@inject PaymentsHandler Payments
-
 <MudDialog>
     <DialogContent>
         @if (_error is not null)
@@ -15,36 +12,3 @@
         <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save correction</MudButton>
     </DialogActions>
 </MudDialog>
-
-@code {
-    private PaymentFormModel _model = default!;
-    private string? _error;
-    private bool _saving;
-
-    [CascadingParameter]
-    private IMudDialogInstance Dialog { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public PaymentInfo Payment { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public Guid ActingUserId { get; set; }
-
-    protected override void OnInitialized() => _model = PaymentFormModel.From(Payment);
-
-    private async Task SaveAsync()
-    {
-        _saving = true;
-        var result = await Payments.CorrectAsync(Payment.ClientId, Payment.Id, _model.ToInput(), ActingUserId, CancellationToken.None);
-        _saving = false;
-
-        if (result.Succeeded)
-        {
-            Dialog.Close(DialogResult.Ok(true));
-        }
-        else
-        {
-            _error = result.Error;
-        }
-    }
-}

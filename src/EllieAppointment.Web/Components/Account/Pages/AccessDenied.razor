@@ -1,9 +1,6 @@
 @page "/account/access-denied"
 @attribute [ExcludeFromInteractiveRouting]
 @layout AccountLayout
-@using System.Security.Claims
-@using EllieAppointment.Application.Accounts
-@inject NavigationManager Navigation
 
 <PageTitle>No access</PageTitle>
 
@@ -22,29 +19,4 @@
 else
 {
     <p class="account-links"><a href="@AdminAreas.AdminLogin">Sign in</a></p>
-}
-
-@code {
-    private string? _home;
-
-    [CascadingParameter]
-    private HttpContext HttpContext { get; set; } = default!;
-
-    protected override void OnInitialized()
-    {
-        var user = HttpContext.User;
-        if (user.Identity?.IsAuthenticated != true)
-        {
-            return;
-        }
-
-        // Signed in with a password but no authenticator yet: setting it up is the only way forward.
-        if (!user.HasClaim(claim => claim.Type == AdminClaims.TwoFactor))
-        {
-            Navigation.NavigateTo(AdminAreas.SetupAuthenticator);
-            return;
-        }
-
-        _home = Enum.TryParse<AccountKind>(user.FindFirstValue(ClaimTypes.Role), out var kind) ? AdminAreas.HomeFor(kind) : AdminAreas.AdminHome;
-    }
 }

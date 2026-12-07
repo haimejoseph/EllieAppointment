@@ -1,7 +1,3 @@
-@using EllieAppointment.Application.Hosting
-@using EllieAppointment.Web.Clients
-@inject ClientContext ClientContext
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -10,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <BasePath />
     <ResourcePreloader />
-    @if (_isAdminAddress)
+    @if (IsAdminAddress)
     {
         <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
     }
@@ -24,27 +20,10 @@
     <Routes @rendermode="PageRenderMode" />
     <ReconnectModal />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
-    @if (_isAdminAddress)
+    @if (IsAdminAddress)
     {
         <script src="@Assets["_content/MudBlazor/MudBlazor.min.js"]"></script>
     }
 </body>
 
 </html>
-
-@code {
-    [CascadingParameter]
-    private HttpContext HttpContext { get; set; } = default!;
-
-    private bool _isAdminAddress => ClientContext.HostKind == HostKind.Admin;
-
-    /// <summary>
-    /// The admin areas run as Interactive Server; their sign-in pages opt out with
-    /// <c>[ExcludeFromInteractiveRouting]</c>, because signing in sets a cookie, which needs a normal request.
-    /// Every other page, including the public site, is static.
-    /// </summary>
-    private IComponentRenderMode? PageRenderMode =>
-        _isAdminAddress && AdminAreas.IsInteractivePath(HttpContext.Request.Path) && HttpContext.AcceptsInteractiveRouting()
-            ? InteractiveServer
-            : null;
-}

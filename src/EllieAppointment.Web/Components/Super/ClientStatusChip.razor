@@ -1,15 +1,1 @@
-@using EllieAppointment.Domain.Clients
-
 <MudChip T="string" Size="Size.Small" Color="@ColorFor(Status)" Variant="Variant.Outlined">@Status</MudChip>
-
-@code {
-    [Parameter, EditorRequired]
-    public ClientStatus Status { get; set; }
-
-    private static Color ColorFor(ClientStatus status) => status switch
-    {
-        ClientStatus.Active => Color.Success,
-        ClientStatus.Suspended => Color.Warning,
-        _ => Color.Default,
-    };
-}

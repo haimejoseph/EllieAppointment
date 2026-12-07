@@ -1,5 +1,3 @@
-@using EllieAppointment.Application.Audit
-
 <MudTable Items="Entries" Dense="true" Hover="true" Elevation="1">
     <HeaderContent>
         <MudTh>When</MudTh>
@@ -28,11 +26,3 @@
         <MudText>Nothing recorded yet.</MudText>
     </NoRecordsContent>
 </MudTable>
-
-@code {
-    [Parameter, EditorRequired]
-    public IReadOnlyList<AuditEntryInfo> Entries { get; set; } = [];
-
-    [Parameter]
-    public bool ShowClient { get; set; }
-}

@@ -54,6 +54,7 @@ Each phase is a vertical slice: build it, test it, commit it, then move on.
 - **Handlers:** plain classes, no HttpContext or UI types, result objects for normal failures, validation in Application.
 - **Test libraries:** xUnit, AwesomeAssertions, NSubstitute, Testcontainers.
 - **Comments:** no obvious comments; XML docs only where they add information; comments explain why; no commented-out code.
+- **Razor components:** markup in the `.razor` file, all C# in a `.razor.cs` code-behind partial class (services through `[Inject]`). An architecture test enforces it.
 - **Git and CI/CD:** Azure Repos and Azure Pipelines (free tier: 5 users, 1,800 build minutes per month). Branches `develop` (dev environment) and `main` (production). No pull requests. Distinct commits per logical change, each building and passing tests, conventional messages. Push to `develop`, then `git merge --ff-only` into `main`.
 - **Pipeline stages:** build and test on every push; deploy-dev only on `develop`; deploy-prod only on `main`; both gated on tests; optional approval on prod; migrations run before the new version starts.
 - **Hosting:** decided in Phase 10 and independent of development. Run in Docker so providers are swappable. Notes so far: Hostinger shared and cloud plans cannot run it (its VPS with Ubuntu can); Contabo is cheapest but has poor reviews; DigitalOcean Singapore is the leading option (about $24 for a 4 GB droplet, managed PostgreSQL from about $15, backups 20-30% of the droplet price); AWS Lightsail is similar; Oracle free tier is unsuitable for production.

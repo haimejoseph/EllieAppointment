@@ -94,6 +94,7 @@ Local clients: use `*.localhost` (for example `demo1.localhost:5000`), and `admi
 - C# nullable reference types on. Warnings as errors in CI.
 - Small, focused classes, SOLID, prefer explicit over clever. Use current C# features where they make code clearer.
 - Naming: `PascalCase` types and methods, `_camelCase` private fields, `Async` suffix on async methods.
+- **Razor code-behind.** A component's `.razor` file holds markup and page directives only (`@page`, `@layout`, `@attribute`, `@rendermode`, `@inherits`, and the `@using` lines the markup needs). All C# goes in a `.razor.cs` partial class next to it: fields, parameters, services as `[Inject]` properties, lifecycle methods, and handlers. Short lambdas in markup that only pass arguments are fine. A component with no markup is a plain C# class. `RazorCodeBehindTests` fails on `@code`, `@functions`, or `@inject` in a `.razor` file.
 - Migrations: one per feature slice, reviewed before applying. Never edit an applied migration.
 
 ### Comments

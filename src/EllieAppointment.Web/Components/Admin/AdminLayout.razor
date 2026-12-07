@@ -1,9 +1,4 @@
 @inherits LayoutComponentBase
-@using EllieAppointment.Infrastructure.Persistence
-@using EllieAppointment.Web.Clients
-@using Microsoft.EntityFrameworkCore
-@inject ClientContext ClientContext
-@inject IDbContextFactory<AppDbContext> DbContextFactory
 
 <AdminShell Title="@_clientName" Home="@AdminAreas.AdminHome">
     <Navigation>
@@ -15,18 +10,3 @@
     </Navigation>
     <ChildContent>@Body</ChildContent>
 </AdminShell>
-
-@code {
-    private string _clientName = "";
-
-    protected override async Task OnInitializedAsync()
-    {
-        if (ClientContext.ClientId is null)
-        {
-            return;
-        }
-
-        await using var context = await DbContextFactory.CreateDbContextAsync();
-        _clientName = await context.Clients.Select(client => client.Name).SingleOrDefaultAsync() ?? "";
-    }
-}
