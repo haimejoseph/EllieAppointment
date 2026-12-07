@@ -63,4 +63,14 @@ public static class AuditActions
     public const string StaffDeactivated = "staff.deactivated";
     public const string StaffReactivated = "staff.reactivated";
     public const string StaffPhotoChanged = "staff.photo_changed";
+    public const string StaffHoursChanged = "staff.hours_changed";
+    public const string TimeOffAdded = "staff.time_off_added";
+    public const string TimeOffRemoved = "staff.time_off_removed";
+    public const string OpeningHoursChanged = "schedule.hours_changed";
+    public const string AppointmentRulesChanged = "schedule.rules_changed";
+    public const string SpecialHoursChanged = "schedule.special_hours_changed";
+    public const string ClosureAdded = "schedule.closure_added";
+    public const string ClosureRemoved = "schedule.closure_removed";
+    public const string TimeBlocked = "schedule.time_blocked";
+    public const string BlockedTimeRemoved = "schedule.blocked_time_removed";
 }
