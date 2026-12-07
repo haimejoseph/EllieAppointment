@@ -13,16 +13,20 @@ public static class FileTypes
     public static readonly DetectedFileType Pdf = new("application/pdf", ".pdf");
     public static readonly DetectedFileType Png = new("image/png", ".png");
     public static readonly DetectedFileType Jpeg = new("image/jpeg", ".jpg");
+    public static readonly DetectedFileType WebP = new("image/webp", ".webp");
 
     private static readonly byte[] _pdfSignature = "%PDF-"u8.ToArray();
     private static readonly byte[] _pngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     private static readonly byte[] _jpegSignature = [0xFF, 0xD8, 0xFF];
+    private static readonly byte[] _riffSignature = "RIFF"u8.ToArray();
+    private static readonly byte[] _webPMarker = "WEBP"u8.ToArray();
 
-    /// <returns>The file type, or null when it is none of PDF, PNG, or JPEG.</returns>
+    /// <returns>The file type, or null when it is none of PDF, PNG, JPEG, or WebP.</returns>
     public static DetectedFileType? Detect(ReadOnlySpan<byte> content) =>
         content.StartsWith(_pdfSignature) ? Pdf
         : content.StartsWith(_pngSignature) ? Png
         : content.StartsWith(_jpegSignature) ? Jpeg
+        : content.Length >= 12 && content.StartsWith(_riffSignature) && content[8..12].SequenceEqual(_webPMarker) ? WebP
         : null;
 
     /// <summary>

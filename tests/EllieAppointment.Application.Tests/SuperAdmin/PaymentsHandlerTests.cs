@@ -60,6 +60,15 @@ public sealed class PaymentsHandlerTests
     }
 
     [Fact]
+    public async Task A_webp_image_is_not_accepted_as_a_receipt()
+    {
+        var result = await Handler().RecordAsync(_client.Id, Input(), new UploadedFile("receipt.webp", FileTypesTests.WebPBytes), _superAdmin, _cancellationToken);
+
+        result.Error.Should().Contain("PDF, JPG, or PNG");
+        _files.Stored.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_receipt_over_5_MB_is_refused()
     {
         var big = FileTypesTests.PdfBytes.Concat(new byte[PaymentsHandler.MaxReceiptBytes]).ToArray();
@@ -193,31 +202,5 @@ public sealed class PaymentsHandlerTests
             Task.FromResult(Payments.SingleOrDefault(payment => payment.Id == paymentId && payment.ReceiptKey != null) is { } payment
                 ? new PaymentReceiptInfo(payment.Id, payment.ClientId, payment.ReceiptKey!, payment.ReceiptContentType!, payment.ReceiptFileName!)
                 : null);
-    }
-
-    private sealed class FakeFileStorage : IFileStorage
-    {
-        public Dictionary<string, byte[]> Stored { get; } = [];
-
-        public List<string> Deleted { get; } = [];
-
-        public async Task<string> SaveAsync(Guid clientId, string folder, string extension, Stream content, CancellationToken cancellationToken)
-        {
-            using var buffer = new MemoryStream();
-            await content.CopyToAsync(buffer, cancellationToken);
-            var key = $"{clientId}/{folder}/{Guid.NewGuid():N}{extension}";
-            Stored[key] = buffer.ToArray();
-            return key;
-        }
-
-        public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) =>
-            Task.FromResult<Stream?>(Stored.TryGetValue(key, out var bytes) ? new MemoryStream(bytes) : null);
-
-        public Task DeleteAsync(string key, CancellationToken cancellationToken)
-        {
-            Stored.Remove(key);
-            Deleted.Add(key);
-            return Task.CompletedTask;
-        }
     }
 }

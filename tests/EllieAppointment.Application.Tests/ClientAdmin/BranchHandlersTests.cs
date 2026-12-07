@@ -1,7 +1,6 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.ClientAdmin;
-using EllieAppointment.Application.Clients;
 using EllieAppointment.Application.Tests.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
@@ -145,18 +144,6 @@ public sealed class BranchHandlersTests
     private BranchesHandler Branches() => new(_store, new BranchAccess(_currentAdmin, _store), new FixedClient(_clientId), _audit, TimeProvider.System);
 
     private BranchManagersHandler Managers() => new(_store, _accounts, new BranchAccess(_currentAdmin, _store), new FixedClient(_clientId), _audit);
-
-    private sealed class FixedClient(Guid clientId) : IClientContext
-    {
-        public Guid? ClientId => clientId;
-    }
-
-    private sealed class SettableCurrentAdmin : ICurrentAdmin
-    {
-        public CurrentAdminInfo? Admin { get; set; }
-
-        public Task<CurrentAdminInfo?> GetAsync() => Task.FromResult(Admin);
-    }
 
     private sealed class FakeBranchStore(Guid clientId, int branchLimit) : IBranchStore
     {

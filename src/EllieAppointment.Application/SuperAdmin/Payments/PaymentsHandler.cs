@@ -178,8 +178,12 @@ public sealed class PaymentsHandler(IPaymentStore store, IFileStorage files, IAu
 
     private const string ReceiptRule = "A receipt must be a PDF, JPG, or PNG file of at most 5 MB.";
 
+    private static readonly DetectedFileType[] _receiptTypes = [FileTypes.Pdf, FileTypes.Jpeg, FileTypes.Png];
+
     private static DetectedFileType? CheckReceipt(UploadedFile receipt) =>
-        receipt.Content.Length is > 0 and <= MaxReceiptBytes ? FileTypes.Detect(receipt.Content) : null;
+        receipt.Content.Length is > 0 and <= MaxReceiptBytes && FileTypes.Detect(receipt.Content) is { } type && _receiptTypes.Contains(type)
+            ? type
+            : null;
 
     private async Task<string> SaveReceiptAsync(Guid clientId, UploadedFile receipt, DetectedFileType type, CancellationToken cancellationToken)
     {
