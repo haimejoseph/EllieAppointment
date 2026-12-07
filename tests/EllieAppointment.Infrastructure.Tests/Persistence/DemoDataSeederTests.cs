@@ -24,6 +24,35 @@ public sealed class DemoDataSeederTests(PostgresFixture postgres)
             .Should().Equal("demo1.localhost", "demo2.localhost");
         (await system.Branches.CountAsync(branch => branch.ClientId == clients[0].Id, cancellationToken)).Should().Be(1);
         (await system.Branches.CountAsync(branch => branch.ClientId == clients[1].Id, cancellationToken)).Should().Be(2);
+        clients.Select(client => client.BranchLimit).Should().Equal(1, 2);
+        (await system.Services.CountAsync(service => service.ClientId == clients[0].Id, cancellationToken)).Should().Be(4);
+        (await system.Services.CountAsync(service => service.ClientId == clients[1].Id, cancellationToken)).Should().Be(4);
+        (await system.Staff.CountAsync(member => member.ClientId == clients[0].Id, cancellationToken)).Should().Be(3);
+        (await system.Staff.CountAsync(member => member.ClientId == clients[1].Id, cancellationToken)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task A_demo_client_from_before_services_existed_gets_the_demo_services_and_staff()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = await TestDatabase.CreateAsync(postgres.ConnectionString, cancellationToken);
+        await using var data = new DataAccess(database);
+        var seeder = new DemoDataSeeder(data.SystemFactory, new FixedTimeProvider(DataAccess.Now));
+        await seeder.SeedAsync("localhost", cancellationToken);
+        await using (var cleanup = await data.SystemAsync(cancellationToken))
+        {
+            await cleanup.StaffServices.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.BranchServices.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.Staff.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.Services.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await seeder.SeedAsync("localhost", cancellationToken);
+
+        await using var system = await data.SystemAsync(cancellationToken);
+        (await system.Services.CountAsync(cancellationToken)).Should().Be(8);
+        (await system.Staff.CountAsync(cancellationToken)).Should().Be(6);
+        (await system.BranchServices.CountAsync(cancellationToken)).Should().Be(4 + 3 * 2 + 1, "demo2 offers three services at both branches and one at Quezon City only");
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
