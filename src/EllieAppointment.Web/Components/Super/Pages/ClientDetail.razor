@@ -24,6 +24,7 @@
 }
 else if (_client is { } client)
 {
+    <MudButton Href="/super/clients" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-2">Back to clients</MudButton>
     <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-4">
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
             <MudText Typo="Typo.h4">@client.Name</MudText>
@@ -57,7 +58,10 @@ else if (_client is { } client)
                     <MudNumericField @bind-Value="_graceDays" Label="Grace days" Min="0" Max="Client.MaxGraceDays" />
                 </MudStack>
                 <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
+                    <MudButton Href="/super/clients" Variant="Variant.Text">Cancel</MudButton>
+                </MudStack>
             </MudPaper>
         </MudItem>
 

@@ -8,4 +8,9 @@
 <AuthorizeView>
     <MudText Typo="Typo.h4" GutterBottom="true">Welcome, @context.User.FindFirstValue(AdminClaims.FullName)</MudText>
 </AuthorizeView>
-<MudText>Clients and payments will be managed here.</MudText>
+<MudText Class="mb-4">Manage your clients, record their payments, and review admin actions.</MudText>
+<MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap">
+    <MudButton Href="/super/clients" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Business">Clients</MudButton>
+    <MudButton Href="/super/payments" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Payments">Payments</MudButton>
+    <MudButton Href="/super/audit" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.History">Audit log</MudButton>
+</MudStack>
