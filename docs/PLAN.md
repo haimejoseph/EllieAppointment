@@ -306,7 +306,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [ ] 0 Setup
 - [x] 1 Client foundation
 - [x] 2 Auth, admin, billing
-- [ ] 3 Services and staff
+- [x] 3 Services and staff
 - [ ] 4 Availability engine
 - [ ] 5 Public guest appointments
 - [ ] 6 Appointment management and follow-up

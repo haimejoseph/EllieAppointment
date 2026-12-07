@@ -3,8 +3,8 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 2 are built.** Their tests have exact steps and expected results.
-- **Phases 3 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
+- **Phases 0 to 3 are built.** Their tests have exact steps and expected results.
+- **Phases 4 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
   when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
@@ -361,19 +361,94 @@ delivery is tested in Phase 7 with Resend.
 
 ---
 
-## Phase 3: Services and staff (not built yet)
+## Phase 3: Services and staff
 
-| ID | Must be true | Result |
-|---|---|---|
-| P3-01 | The owner adds, edits, and deactivates services (name, description, duration, price, buffers). Empty names and zero durations are refused. | |
-| P3-02 | The owner switches a service on or off per branch; price and duration are the same everywhere. | |
-| P3-03 | Staff are added, edited, and deactivated, each in exactly one branch, with an optional bio. | |
-| P3-04 | A staff photo is accepted, resized, and shown; wrong types and fake extensions are refused. | |
-| P3-05 | Ticking services for a staff member is saved. | |
-| P3-06 | A manager handles staff of their own branches only, and cannot change services or prices. | |
-| P3-07 | Another business's services and staff are never visible. | |
-| P3-08 | A service that is off at a branch, or has no active qualified staff there, cannot be reserved. | |
-| P3-09 | If the optional staff limit is built, adding staff beyond it is refused. | |
+Restart the app first, so the demo businesses get their services and staff. Use Bella Salon from Phase 2 (two active
+branches: Main and Makati, or Main and Cebu, whichever you left active) with its owner in browser 2 and its manager
+(re-invited in P2-MGR-10, for Makati) in browser 3. Have ready: a phone photo taken sideways, a PNG with a transparent
+background, a text file renamed to `fake.jpg`, and an image larger than 8 MB.
+
+### Demo data
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-DEM-01 | Sign in as demo1's owner and open Services. | Haircut, Hair color, Manicure, Foot spa; every one green at Makati. | |
+| P3-DEM-02 | Open Staff. | Ana Santos, Bea Cruz, Carlo Reyes at Makati, each with their services. | |
+
+### Services (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-SRV-01 | The menu. | Home, Staff, Services, Branches, Branch managers. | |
+| P3-SRV-02 | Open Services. | "No services yet. Add the first one." | |
+| P3-SRV-03 | Add service with an empty name; then with duration 0. | "Enter the service name..."; "The duration is 1 to 720 minutes." Nothing is added. | |
+| P3-SRV-04 | Add "Haircut", 45 minutes, price 350, buffer after 10. | "Offered at" starts with every active branch ticked. Saved: "45 min (+10 buffer)", 350.00 PHP, orange "no staff" chips for each branch. | |
+| P3-SRV-05 | Add "Hair color", 120 minutes, no price, ticked at one branch only. | Price "Not shown"; one branch chip. | |
+| P3-SRV-06 | Hover over an orange chip. | "Not bookable here yet: no active staff member of this branch performs it." | |
+| P3-SRV-07 | Edit Haircut: untick every branch and save. | "Not offered at any branch". Tick them again and save. | |
+| P3-SRV-08 | Open Edit, change the name, and click Cancel. | Nothing changes. | |
+| P3-SRV-09 | Deactivate Hair color, first clicking Cancel in the question, then confirming. | Still Active after Cancel; Inactive after confirming. Then Reactivate it. | |
+
+### Staff (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-STF-01 | Open Staff. | "No staff yet...", a branch filter (two branches), and no limit text. | |
+| P3-STF-02 | Add staff with an empty name. | "Enter the name..." Nothing is added. | |
+| P3-STF-03 | Add "Ana" at Main, ticking Haircut, with the sideways phone photo. | Listed with an upright, square photo and "Haircut". | |
+| P3-STF-04 | Open Services. | Haircut's Main chip is green, "1 staff"; the other branch is still orange. | |
+| P3-STF-05 | Add "Ben" at the other branch with Haircut and Hair color, without a photo. | His initials show in place of a photo. Haircut is green at both branches. | |
+| P3-STF-06 | Edit Ben and choose `fake.jpg` as the photo; save. | "The details were saved, but not the photo. A photo must be a JPG, PNG, or WebP image of at most 8 MB." | |
+| P3-STF-07 | Try the image larger than 8 MB, then the transparent PNG. | The large one is refused as soon as it is chosen, with the photo rule; the PNG is saved with a white background. | |
+| P3-STF-08 | Edit Ana, click Remove photo, save. | Initials again. | |
+| P3-STF-09 | Edit Ana: move her to the other branch and save. | Her branch changes. Haircut at Main turns orange. Move her back. | |
+| P3-STF-10 | Deactivate Hair color (Services), then edit Ben. | Hair color is labelled "(inactive)"; reactivate it afterwards. | |
+| P3-STF-11 | Deactivate Ben. | Inactive; the chips of his branch turn orange where nobody else performs the service. Reactivate him. | |
+| P3-STF-12 | Pick one branch in the filter. | Only that branch's staff. | |
+
+### Staff limit
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-LIM-01 | As super-admin, open Bella's page. | "Staff limit", empty, with "Active staff now: 2." under it. | |
+| P3-LIM-02 | Set the limit to 1 and save. | Refused: "This client has 2 active staff. Keep the limit at 2 or more...". | |
+| P3-LIM-03 | Set it to 2 and save. As the owner, refresh Staff. | "Your plan allows 2 active staff; 2 are active." | |
+| P3-LIM-04 | Add a third staff member. | "Your plan allows 2 active staff. Contact us to add more." | |
+| P3-LIM-05 | Deactivate Ben, add "Cara", then reactivate Ben. | Cara is added; reactivating Ben is refused by the limit. | |
+| P3-LIM-06 | As super-admin, empty the limit and save. Reactivate Ben. | Works. | |
+
+### Branch manager (browser 3)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-MGR-01 | Sign in as Bella's manager. | The menu has Home and Staff only. | |
+| P3-MGR-02 | Open Staff. | Only staff of the manager's branch, no branch filter, and only that branch in the Branch list when adding. | |
+| P3-MGR-03 | Add "Dina" with Haircut and a photo. | Saved at the manager's branch. | |
+| P3-MGR-04 | Open `/admin/services`. | "No access". | |
+| P3-MGR-05 | As the owner, look at Staff and the Audit log. | Dina is there; the log has "Added the staff member Dina." and "Changed the photo of Dina." by the manager. | |
+
+### Two businesses kept apart
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-ISO-01 | As demo1's owner, open Services and Staff. | Only demo1's; nothing of Bella. | |
+| P3-ISO-02 | As Bella's owner, right-click Ana's photo, open it in a new tab, and copy the address. Paste it in demo1's owner browser. | Not found. | |
+| P3-ISO-03 | Paste the same address on `http://demo1.localhost:5000` and on Bella's own site address. | Not found on demo1; the photo on Bella's site. | |
+| P3-ISO-04 | Look in `src/EllieAppointment.Web/App_Data/files/`. | Photos in `{Bella's client ID}/staff/` with random names; removed and replaced photos are gone. | |
+
+### Screens
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P3-SCR-01 | Make the window phone-sized and open Services, Staff, and both dialogs. | Readable; every field and button can be reached. | |
+| P3-SCR-02 | Name a service and a staff member `<b>bold</b>`. | Shown as plain text. Rename them afterwards. | |
+
+### Not practical by hand
+A picture with more than 40 million pixels, and two people saving the same staff member at the same moment ("Someone
+else changed this at the same time..."), are covered by automated tests. **3.6** (future appointments) is tested in
+Phase 5, when appointments exist.
+
+---
 
 ## Phase 4: Availability and the slot engine (not built yet)
 

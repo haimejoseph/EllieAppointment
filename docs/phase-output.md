@@ -364,3 +364,110 @@ and what happened in one sentence. The database lets nobody change or delete an 
 `eeadf8c` decisions recorded · `36fe0ab` email · `e40e898` user accounts with row-level security · `a4eb2ba` sign-in
 with required authenticator · `1476af8` super-admin client management · `78a962b` subscriptions and unavailable
 sites · `40628e2` payments, receipts, and CSV · `b146685` audit log · `43935d1` branches and branch managers
+
+## Phase 3: Services and staff
+
+**Finished:** 2026-12-07, on `develop`.
+
+### In short
+A business can now set up **what customers can book and who does the work**. The owner adds services (duration,
+price, buffers) and switches each one on at the branches that offer it. The owner and branch managers add the staff of
+their branches, tick the services each person performs, and upload a photo. The services list shows, branch by
+branch, whether a service could actually be booked there. Customers do not see any of this yet; the public booking
+pages come in Phases 4 and 5. Separately, every Blazor component now keeps its C# in a `.razor.cs` file next to it.
+
+### What you can do now
+**1. Restart the app.** The demo businesses get services and staff on start-up, even in a database from Phase 2:
+- **demo1 (salon, Makati):** Haircut, Hair color, Manicure, Foot spa; Ana Santos, Bea Cruz, Carlo Reyes.
+- **demo2 (dental, Quezon City and Cebu):** Consultation, Teeth cleaning, Tooth extraction, and Braces consultation
+  (Quezon City only, no price shown); Dr. Maria Lopez and Dr. Jose Garcia in Quezon City, Dr. Ana Villanueva in Cebu.
+
+**2. As an owner** (`/admin`), the menu now has **Staff** and **Services**:
+
+| Page | What it does |
+|---|---|
+| Services | Add, edit, deactivate, and reactivate services. Each row shows its branches as chips: green "2 staff" when customers could book it there, orange "no staff" when nobody at that branch performs it |
+| Staff | Add, edit, deactivate, and reactivate staff: branch, name, short bio, the services they perform, and a photo. Filter by branch when there are several |
+
+**3. As a branch manager**, the menu has **Staff** only. A manager sees and changes only their own branches' staff, and
+cannot open Services.
+
+**4. As the super-admin**, a client's page has a new **Staff limit** setting (empty means no limit), with the number
+of active staff shown under it.
+
+### What exists in the app
+**Services.** Name, optional description, duration (1 to 720 minutes), optional price (shown to customers; empty
+hides it), and a buffer before and after (0 to 240 minutes: time kept free for preparation or cleaning, which
+customers do not see). Price and duration are the same at every branch. Only the owner manages services.
+
+**Switched on per branch.** A service is offered at the branches ticked for it. A new service starts ticked at every
+active branch.
+
+**Staff.** Each person belongs to exactly one branch, has a name, an optional bio (up to 1,000 characters), an optional
+photo, and the services they perform. Someone working at two branches is entered twice. Staff are not user accounts.
+A staff member can be moved to another branch by the owner, or by a manager who manages both branches.
+
+**When can a service be booked at a branch?** Only when all four are true: the service is active, the branch is
+active, the service is switched on there, and at least one active staff member of that branch performs it. The
+Services page shows the result; Phase 4's slot engine will use the same rule.
+
+**Staff limit.** Optional, per client, set by the super-admin. It counts **active** staff: adding or reactivating
+staff beyond it is refused with "Your plan allows N active staff. Contact us to add more." The super-admin cannot set
+it below the number already active.
+
+**Photos.** JPG, PNG, or WebP up to 8 MB, recognized by their content. The app turns phone photos upright, cuts the
+middle square, resizes it to 512 × 512, and saves it as a new JPEG, so nothing of the original file (such as the
+location the phone recorded) is kept. Pictures with more than 40 million pixels are refused before they are opened. Photos are
+stored under `App_Data/files/{client ID}/staff/` with random names. They are served at `/media/staff/{id}` only to
+the same business: its admin users, and (for Phase 5) its own public site. The old file is deleted when a photo is
+replaced or removed.
+
+**One package added:** SkiaSharp (MIT) for the photos, with its Linux files for the Docker image.
+
+**Database.** Four new tables, each locked to its business by row-level security like the earlier ones: `services`,
+`branch_services`, `staff`, and `staff_services`, plus `clients.staff_limit`. The links also carry the business ID in
+their foreign keys. Think of a staff member's badge that names both the person and the company: the database checks
+both, so a link between one business's staff and another business's service or branch is refused even by the
+all-clients login.
+
+**Code-behind.** Every `.razor` file now holds only markup and page settings; the C# sits in a `.razor.cs` file next
+to it. A test fails if `@code`, `@functions`, or `@inject` appears in a `.razor` file.
+
+### How it is checked
+556 tests in total (up from 481 at the end of Phase 2).
+- **Rules (domain):** every field limit, the staff limit for new and reactivated staff, bookability in each of its four
+  conditions, moving staff, and links added and removed in the same change.
+- **Who may do what:** only the owner manages services; managers add, change, move, and photograph staff only at their
+  own branches, and see only those staff; nothing works without a signed-in admin.
+- **Business isolation (real PostgreSQL):** each new table hides other businesses' rows through the filters, through
+  raw SQL, and without a business; inserting for another business is refused; a link to another business's branch,
+  service, or staff is refused even by the all-clients login.
+- **Photos:** real images in, a square JPEG of the right size out; the middle is kept; a sideways phone photo is turned
+  upright; a transparent background becomes white; non-images and too-large pictures are refused; a refused photo
+  leaves no file; replacing or removing one deletes the old file.
+- **Pages over HTTP:** the owner's Services and Staff pages; a manager's Staff page shows only their branch and
+  Services is refused; another business's services and staff never appear; a photo is served to its own business and
+  is "not found" for another business, its site, or a signed-out visitor; the super-admin sees the staff limit.
+- **Demo data:** counts after seeding, and a Phase 2 database gets the demo services and staff.
+- **Manual check:** the migration was applied to the local database and the app started; the demo sites answer and
+  demo1 and demo2 have their services and staff.
+
+### Not there yet
+- **The dialogs have no automated click-through tests.** Saving, deactivating, and uploading call tested handlers, but
+  please click through them once (see `docs/test-cases.md`, Phase 3).
+- **3.6 waits for appointments.** Deactivating or moving a staff member does not check future appointments yet,
+  because there are none until Phase 5.
+- **Customers see nothing yet.** Services, staff, and photos appear on the public site in Phase 5.
+
+### Notes for later phases
+- Read and change services and staff through `ICatalogStore` and the `ServiceCatalog` aggregate, not by hand.
+- Phase 4's slot engine should take bookability from `ServiceCatalog.IsBookable` / `QualifiedStaff`.
+- Phase 5 adds the future-appointments check to `ServiceCatalog.DeactivateStaff` and `MoveStaff` (3.6), next to the
+  branch check in `ClientBranches`.
+- Staff photo URLs come from `StaffPhotos.Url(id, version)`; the version changes with each photo so browsers do not
+  show an old one.
+
+### Commits
+`1af578f` code-behind files for every component · `47be005` WebP detection and receipt types · `79b0a75` services,
+staff, and the catalog in the domain · `5f073ff` tables with client isolation · `685bc64` services and staff pages,
+with photos · `0e66292` super-admin staff limit · `9ceb77d` demo services and staff
