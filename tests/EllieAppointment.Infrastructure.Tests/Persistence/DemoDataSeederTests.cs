@@ -29,6 +29,36 @@ public sealed class DemoDataSeederTests(PostgresFixture postgres)
         (await system.Services.CountAsync(service => service.ClientId == clients[1].Id, cancellationToken)).Should().Be(4);
         (await system.Staff.CountAsync(member => member.ClientId == clients[0].Id, cancellationToken)).Should().Be(3);
         (await system.Staff.CountAsync(member => member.ClientId == clients[1].Id, cancellationToken)).Should().Be(3);
+        (await system.BranchHours.CountAsync(hours => hours.ClientId == clients[0].Id, cancellationToken)).Should().Be(6, "the salon opens Monday to Saturday");
+        (await system.BranchHours.CountAsync(hours => hours.ClientId == clients[1].Id, cancellationToken))
+            .Should().Be((5 * 2) + 1 + (6 * 2), "Quezon City has a lunch break on weekdays and a half Saturday; Cebu a lunch break Monday to Saturday");
+        (await system.Staff.Where(member => member.HasOwnHours).OrderBy(member => member.Name).Select(member => member.Name).ToListAsync(cancellationToken))
+            .Should().Equal("Carlo Reyes", "Dr. Jose Garcia");
+        (await system.StaffHours.CountAsync(cancellationToken)).Should().Be(5 + (3 * 2));
+    }
+
+    [Fact]
+    public async Task A_demo_client_from_before_hours_existed_gets_the_demo_hours()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = await TestDatabase.CreateAsync(postgres.ConnectionString, cancellationToken);
+        await using var data = new DataAccess(database);
+        var seeder = new DemoDataSeeder(data.SystemFactory, new FixedTimeProvider(DataAccess.Now));
+        await seeder.SeedAsync("localhost", cancellationToken);
+        await using (var cleanup = await data.SystemAsync(cancellationToken))
+        {
+            await cleanup.StaffHours.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.BranchHours.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.Staff.ExecuteUpdateAsync(setters => setters.SetProperty(member => member.HasOwnHours, false), cancellationToken);
+        }
+
+        await seeder.SeedAsync("localhost", cancellationToken);
+
+        await using var system = await data.SystemAsync(cancellationToken);
+        (await system.BranchHours.CountAsync(cancellationToken)).Should().Be(6 + 11 + 12);
+        (await system.StaffHours.CountAsync(cancellationToken)).Should().Be(11);
+        (await system.Staff.CountAsync(member => member.HasOwnHours, cancellationToken)).Should().Be(2);
+        (await system.Services.CountAsync(cancellationToken)).Should().Be(8, "the services were already there");
     }
 
     [Fact]

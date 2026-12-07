@@ -1,24 +1,28 @@
+using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
 using Microsoft.EntityFrameworkCore;
+using static System.DayOfWeek;
 
 namespace EllieAppointment.Infrastructure.Persistence;
 
 /// <summary>
 /// Demo clients for local development: <c>demo1</c> with one branch and <c>demo2</c> with two, each on
-/// <c>{slug}.{root domain}</c>, with a few services and staff. Development only; never part of a migration, so demo
-/// data cannot reach production. A client that already exists (by slug) is left as it is, except that a demo client
-/// without any services gets the demo services and staff, so older local databases catch up.
+/// <c>{slug}.{root domain}</c>, with a few services, staff, and opening hours. Development only; never part of a
+/// migration, so demo data cannot reach production. A client that already exists (by slug) is left as it is, except
+/// that a demo client without any services gets the demo services and staff, and one without any opening hours gets
+/// the demo hours, so older local databases catch up.
 /// </summary>
 public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactory, TimeProvider timeProvider)
 {
-    private sealed record DemoBranch(string Name, string Slug, string AddressLine, string City, string Province, string Phone);
+    private sealed record DemoBranch(string Name, string Slug, string AddressLine, string City, string Province, string Phone, WeeklyHours Hours);
 
     /// <summary>A demo service, offered at the branches in <c>BranchSlugs</c>, or at every branch when that is null.</summary>
     private sealed record DemoService(string Name, int Minutes, decimal? Price, int BufferAfterMinutes, string Description, string[]? BranchSlugs = null);
 
-    private sealed record DemoStaff(string Name, string BranchSlug, string Bio, string[] Services);
+    /// <summary>A demo staff member; <c>OwnHours</c> null means they work whenever the branch is open.</summary>
+    private sealed record DemoStaff(string Name, string BranchSlug, string Bio, string[] Services, WeeklyHours? OwnHours = null);
 
     private sealed record DemoClient(string Slug, string Name, DemoBranch[] Branches, DemoService[] Services, DemoStaff[] Staff);
 
@@ -26,7 +30,8 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
     [
         new("demo1", "Demo Beauty Salon",
         [
-            new("Makati", "makati", "100 Ayala Avenue", "Makati", "Metro Manila", "+63 2 8123 4567"),
+            new("Makati", "makati", "100 Ayala Avenue", "Makati", "Metro Manila", "+63 2 8123 4567",
+                Week(On(Through(Monday, Saturday), "09:00-18:00"))),
         ],
         [
             new("Haircut", 45, 350m, 0, "Wash, cut, and blow-dry."),
@@ -37,12 +42,14 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         [
             new("Ana Santos", "makati", "Senior stylist with ten years of experience.", ["Haircut", "Hair color"]),
             new("Bea Cruz", "makati", "Nail and spa specialist.", ["Haircut", "Manicure", "Foot spa"]),
-            new("Carlo Reyes", "makati", "Color specialist.", ["Hair color"]),
+            new("Carlo Reyes", "makati", "Color specialist.", ["Hair color"], Week(On(Through(Tuesday, Saturday), "12:00-18:00"))),
         ]),
         new("demo2", "Demo Dental Clinic",
         [
-            new("Quezon City", "quezon-city", "25 Tomas Morato Avenue", "Quezon City", "Metro Manila", "+63 2 8765 4321"),
-            new("Cebu", "cebu", "8 Osmeña Boulevard", "Cebu City", "Cebu", "+63 32 234 5678"),
+            new("Quezon City", "quezon-city", "25 Tomas Morato Avenue", "Quezon City", "Metro Manila", "+63 2 8765 4321",
+                Week(On(Through(Monday, Friday), "09:00-12:00", "13:00-17:00"), On([Saturday], "09:00-12:00"))),
+            new("Cebu", "cebu", "8 Osmeña Boulevard", "Cebu City", "Cebu", "+63 32 234 5678",
+                Week(On(Through(Monday, Saturday), "08:00-12:00", "13:00-17:00"))),
         ],
         [
             new("Consultation", 30, 500m, 0, "Check-up and treatment plan."),
@@ -52,7 +59,8 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         ],
         [
             new("Dr. Maria Lopez", "quezon-city", "General dentist and orthodontist.", ["Consultation", "Teeth cleaning", "Tooth extraction", "Braces consultation"]),
-            new("Dr. Jose Garcia", "quezon-city", "General dentist.", ["Consultation", "Teeth cleaning"]),
+            new("Dr. Jose Garcia", "quezon-city", "General dentist.", ["Consultation", "Teeth cleaning"],
+                Week(On([Monday, Wednesday, Friday], "09:00-12:00", "13:00-17:00"))),
             new("Dr. Ana Villanueva", "cebu", "General dentist.", ["Consultation", "Teeth cleaning", "Tooth extraction"]),
         ]),
     ];
@@ -65,15 +73,22 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         var slugs = _demoClients.Select(demo => demo.Slug).ToList();
         var existing = await context.Clients.Where(client => slugs.Contains(client.Slug)).ToDictionaryAsync(client => client.Slug, cancellationToken);
         var withServices = await context.Services.Select(service => service.ClientId).Distinct().ToListAsync(cancellationToken);
+        var withHours = await context.BranchHours.Select(hours => hours.ClientId).Distinct().ToListAsync(cancellationToken);
 
         foreach (var demo in _demoClients)
         {
             if (existing.TryGetValue(demo.Slug, out var client))
             {
+                var branches = await context.Branches.Where(branch => branch.ClientId == client.Id).ToListAsync(cancellationToken);
+                var staff = await context.Staff.Where(member => member.ClientId == client.Id).ToListAsync(cancellationToken);
                 if (!withServices.Contains(client.Id))
                 {
-                    var branches = await context.Branches.Where(branch => branch.ClientId == client.Id).ToListAsync(cancellationToken);
-                    AddCatalog(context, client, demo, branches, now);
+                    staff.AddRange(AddCatalog(context, client, demo, branches, now));
+                }
+
+                if (!withHours.Contains(client.Id))
+                {
+                    AddHours(context, client, demo, branches, staff, now);
                 }
 
                 continue;
@@ -95,13 +110,15 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
                 return branch;
             }).ToList();
             context.Branches.AddRange(newBranches);
-            AddCatalog(context, client, demo, newBranches, now);
+            var newStaff = AddCatalog(context, client, demo, newBranches, now);
+            AddHours(context, client, demo, newBranches, newStaff, now);
         }
 
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    private static void AddCatalog(SystemDbContext context, Client client, DemoClient demo, List<Branch> branches, DateTimeOffset now)
+    /// <returns>The staff added.</returns>
+    private static List<Staff> AddCatalog(SystemDbContext context, Client client, DemoClient demo, List<Branch> branches, DateTimeOffset now)
     {
         var catalog = new ServiceCatalog(client.Id, client.StaffLimit, branches, [], [], [], []);
         var branchIds = branches.ToDictionary(branch => branch.Slug, branch => branch.Id);
@@ -118,13 +135,57 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
             serviceIds[demoService.Name] = service.Id;
         }
 
+        var staff = new List<Staff>();
         foreach (var demoStaff in demo.Staff.Where(demoStaff => branchIds.ContainsKey(demoStaff.BranchSlug)))
         {
             var member = catalog.AddStaff(branchIds[demoStaff.BranchSlug], demoStaff.Name, now).Value!;
             member.SetBio(demoStaff.Bio);
             catalog.SetStaffServices(member.Id, demoStaff.Services.Select(name => serviceIds[name]).ToList(), now);
+            staff.Add(member);
         }
 
         context.AddRange(catalog.Added);
+        return staff;
     }
+
+    /// <summary>The demo opening hours of each branch, and own hours for the staff who have them, matched by name.</summary>
+    private static void AddHours(SystemDbContext context, Client client, DemoClient demo, List<Branch> branches, List<Staff> staff, DateTimeOffset now)
+    {
+        var schedule = new ClientSchedule(client.Id, client.TimeZone, branches, staff, [], [], [], [], [], []);
+        foreach (var branch in branches)
+        {
+            if (demo.Branches.FirstOrDefault(demoBranch => demoBranch.Slug == branch.Slug) is { } demoBranch)
+            {
+                Require(schedule.SetOpeningHours(branch.Id, demoBranch.Hours, now));
+            }
+        }
+
+        foreach (var member in staff)
+        {
+            var branchSlug = branches.Single(branch => branch.Id == member.BranchId).Slug;
+            if (demo.Staff.FirstOrDefault(demoStaff => demoStaff.Name == member.Name && demoStaff.BranchSlug == branchSlug)?.OwnHours is { } ownHours)
+            {
+                Require(schedule.SetStaffHours(member.Id, ownHours, now));
+            }
+        }
+
+        context.AddRange(schedule.Added);
+
+        static void Require(Domain.Result result)
+        {
+            if (!result.Succeeded)
+            {
+                throw new InvalidOperationException($"The demo hours are invalid: {result.Error}");
+            }
+        }
+    }
+
+    private static DayOfWeek[] Through(DayOfWeek first, DayOfWeek last) =>
+        Enumerable.Range((int)first, last - first + 1).Select(day => (DayOfWeek)day).ToArray();
+
+    /// <summary>Each of the clock ranges, such as <c>"09:00-12:00"</c>, on each of the days.</summary>
+    private static IEnumerable<WeeklyRange> On(DayOfWeek[] days, params string[] ranges) =>
+        days.SelectMany(day => ranges.Select(range => range.Split('-')).Select(parts => new WeeklyRange(day, TimeOfDayRange.Parse(parts[0], parts[1]))));
+
+    private static WeeklyHours Week(params IEnumerable<WeeklyRange>[] parts) => WeeklyHours.From(parts.SelectMany(part => part));
 }
