@@ -471,3 +471,140 @@ to it. A test fails if `@code`, `@functions`, or `@inject` appears in a `.razor`
 `1af578f` code-behind files for every component · `47be005` WebP detection and receipt types · `79b0a75` services,
 staff, and the catalog in the domain · `5f073ff` tables with client isolation · `685bc64` services and staff pages,
 with photos · `0e66292` super-admin staff limit · `9ceb77d` demo services and staff
+
+---
+
+## Phase 4: Availability and the slot engine
+
+**Finished:** 2026-12-07, on `develop`.
+
+### In short
+The app now knows **when each business can take appointments**. Owners and branch managers set each branch's weekly
+opening hours, closed days, special hours for a date, and blocked time, plus the branch's appointment rules (notice,
+cancellation cutoff, days ahead, slot interval). Each staff member can have their own hours and time off. From all of
+that, the new slot engine works out the start times a customer could choose for a service, with one staff member or
+"Any available". Customers do not see these times yet: the public appointment pages come in Phase 5. For now, the Hours
+page has a **Check free times** box that shows exactly what a customer would be offered.
+
+### What you can do now
+**1. Apply the new migration, then restart the app** (see "Your to-do" below). The demo businesses get opening hours on
+start-up, even in a database from Phase 3:
+- **demo1 (salon, Makati):** Monday to Saturday 09:00-18:00. Carlo Reyes works his own hours, Tuesday to Saturday
+  12:00-18:00.
+- **demo2 (dental):** Quezon City Monday to Friday 09:00-12:00 and 13:00-17:00 (a lunch break), Saturday 09:00-12:00;
+  Cebu Monday to Saturday 08:00-12:00 and 13:00-17:00. Dr. Jose Garcia works Monday, Wednesday, and Friday only.
+
+**2. As an owner or branch manager**, the menu has a new **Hours** page. Pick a branch at the top (owners see every
+branch, managers only theirs). The page has six parts:
+
+| Part | What it does |
+|---|---|
+| Opening hours | The usual week. Several ranges a day for a split shift (09:00-12:00 and 13:00-18:00), "Copy Monday to Tuesday-Friday", and 24:00 for midnight. A branch without hours shows a warning: nobody can book there |
+| Appointment rules | Minimum notice (minutes), cancellation cutoff (hours), days ahead, and the slot interval (start times every 5 to 120 minutes) |
+| Closed days | One day or a range of days, with an optional reason. The owner can close several or all branches at once (Select all) |
+| Special hours | Different hours on one date, such as a short day before a holiday |
+| Blocked time | Part of a day (or whole days) when the whole branch takes no appointments, such as a staff meeting |
+| Check free times | Choose a service, a staff member or "Any available", and a date: the start times a customer would see. Point at a time to see who is free |
+
+**3. On the Staff page**, each person has an **Hours** button: "Works whenever the branch is open" (the default) or
+their own weekly hours, plus their time off (whole days or part of a day).
+
+### What exists in the app
+**How a free time is found.** Think of laying transparent sheets on top of each other. The first sheet is the branch's
+opening hours; closed days and blocked time are painted over it. Each staff member's own hours cut it down further, and
+their time off is painted over that (in Phase 5, so are their appointments). Whatever stays clear is that person's free
+time. A start time is offered when the whole appointment, **including the service's buffers**, fits in one clear
+stretch, so a 10-minute cleanup buffer never runs past closing time or into the lunch break.
+
+**Rules the engine follows** (decided in this phase; all can be changed later if clients ask):
+- **Start times step from midnight** by the slot interval: with 30 minutes, 09:00, 09:30, 10:00, and so on. A branch
+  that opens at 09:15 with a 30-minute interval first offers 09:30.
+- **Minimum notice** counts from now: with 2 hours, at 10:05 the first time offered today is 12:30. **Days ahead**
+  counts from today: with 60, the last bookable date is 60 days after today.
+- **Staff without their own hours work whenever the branch is open.** Own hours never go beyond the branch's: someone
+  set to 08:00-20:00 at a branch open 09:00-18:00 is offered 09:00-18:00.
+- **A closed day wins over special hours** on the same date. Special hours replace the usual hours for that date only.
+- **A new branch has no hours** (and the page says so), rather than made-up ones, so nobody books a branch by accident.
+- **"Any available"** shows a time when at least one person who performs the service is free. When the appointment is
+  made (Phase 5), the person with the fewest appointments that day gets it, and a random one of them on a tie.
+- **A staff member who does not perform the service** never appears, and a service that is not bookable at the branch
+  (Phase 3's rule) has no times at all.
+
+**Time zones and daylight saving.** Times are stored in UTC and read in the business's time zone (set by the
+super-admin; Manila by default). The Philippines has no daylight saving, but the engine handles zones that do: on the
+night clocks jump forward, a time that does not exist (02:30) is skipped; on the night they fall back, the repeated hour
+is offered once. Opening hours, closed days, and special hours are clock times and dates, so "09:00" stays 09:00 all
+year. Blocked time and time off are exact moments, entered on the business's clock.
+
+**Limits.** Up to 6 time ranges a day; one closed-day, blocked-time, or time-off entry covers at most 366 days; reasons
+are up to 200 characters; nothing new can start in the past. Days ahead is 1 to 365, minimum notice up to 30 days, and
+the cancellation cutoff up to 30 days.
+
+**Who may do what.** The owner sets everything for every branch. A branch manager sets hours, rules, closed days,
+special hours, and blocked time for their own branches, and hours and time off for their own branches' staff; closing
+another branch is refused with "You can only close your own branches." Every change is in the audit log.
+
+**Database.** Six new tables, each locked to its business by row-level security: `branch_hours`, `staff_hours`,
+`special_hours`, `branch_closures`, `branch_blocked_times`, and `staff_time_off`. `branches` has four new `rules_*`
+columns (existing branches get the default rules), and `staff` has `has_own_hours`. Like Phase 3's links, each row
+carries the business ID in its foreign key, so one business's hours can never point at another's branch or staff.
+Old entries are kept as history: the app only reads closed days and special hours from yesterday on, and blocked time
+and time off that have not ended.
+
+**No packages added.**
+
+### How it is checked
+693 tests in total (up from 556 at the end of Phase 3).
+- **The slot engine (domain), 96 tests:** a normal day, split shifts, closed days, special hours, part-day blocked
+  time, staff time off, staff hours outside the branch's, two branches with different hours, a service longer than a
+  gap, buffers before and after, minimum notice, days ahead, slot intervals, shifts through midnight, several days at
+  once, "Any available" with one, several, and no free staff, and the assignment rule (fewest appointments, then a
+  fixed random pick in tests). The slot finder (Application) leaves out anyone who does not perform the service.
+- **Time zones:** Manila, plus New York's daylight-saving nights (8 March and 1 November 2026): skipped and repeated
+  times, days that are 23 or 25 hours long, and opening hours that stay on the local clock across the change.
+- **A random check:** 300 random weeks of hours, time off, and existing appointments; more than 10,000 offered times
+  are checked to never overlap an appointment (with buffers), fall outside the hours, or break the rules.
+- **Who may do what:** the owner on every branch; managers only on their own branches and staff, including closing
+  several branches at once; nothing works for another business.
+- **Business isolation (real PostgreSQL):** each new table hides other businesses' rows through the filters, raw SQL,
+  and without a business; inserting for another business is refused; a link to another business's branch or staff is
+  refused even by the all-clients login; the database refuses impossible values (a range that ends before it starts,
+  a day number out of range, invalid rules).
+- **Saving and loading:** hours, rules, closed days, special hours, blocked time, and time off survive a save; past
+  entries are left alone.
+- **Pages over HTTP:** the owner opens any branch's hours; a manager sees only theirs, even when the address names
+  another branch; another business's hours never appear.
+- **Demo data:** hour counts after seeding, and a Phase 3 database gets the demo hours.
+
+### Not there yet
+- **No appointments yet**, so the engine's "busy" list is always empty and "Check free times" says so. Phase 5 feeds
+  appointments and code holds into it.
+- **The cancellation cutoff is stored but not used** until customers can cancel (6.5).
+- **Blocked time and time off do not check existing appointments** yet; Phase 6 refuses them over appointments, as the
+  plan says.
+- **The dialogs have no automated click-through tests.** They call tested handlers, but please click through them once
+  (see `docs/test-cases.md`, Phase 4).
+- **Not tried in the running app by Claude:** the migration was not applied to your local database (migrations are
+  reviewed first), so the pages were checked through the automated HTTP tests only.
+
+### Your to-do
+1. Read the migration `src/EllieAppointment.Migrations/Migrations/20261207093716_AddSchedules.cs`.
+2. Apply it: `pwsh scripts/dev-setup.ps1` (safe to repeat), or
+   `dotnet ef database update --project src/EllieAppointment.Migrations --startup-project src/EllieAppointment.Web`.
+3. Restart the app; the demo businesses get their hours.
+
+### Notes for later phases
+- Read and change hours through `IScheduleStore` and the `ClientSchedule` aggregate, not by hand. Find times through
+  `SlotFinder`, which checks bookability and qualified staff first.
+- **Phase 5:** pass each staff member's appointments and unexpired code holds, **with their buffers**, as
+  `StaffCalendar.Busy` (built in `SlotFinder`); pick the person for "Any available" with `IStaffAssigner`, using
+  appointment counts on the slot's date in the client's time zone. The database exclusion constraint must use the same
+  "appointment plus buffers" range. Also block deactivating a branch or staff member with future appointments (3.6).
+- **Phase 6:** refuse blocked time and time off over existing appointments (in the schedule handlers, before
+  `ClientSchedule.BlockTime` / `AddTimeOff`), and use `CancellationCutoffHours` for 6.5.
+- `SlotFinder.MaxDays` (62) limits one search; the public calendar should ask for a month at a time.
+
+### Commits
+`1c34add` slot engine with time zone handling and staff assignment · `4fb192e` schedule tables with client isolation ·
+`ac44ca2` schedule handlers with branch access, and the slot finder · `b2b113d` admin pages for hours, closed days,
+blocked time, rules, and staff time off · `4288548` demo hours

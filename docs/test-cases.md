@@ -3,8 +3,8 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 3 are built.** Their tests have exact steps and expected results.
-- **Phases 4 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
+- **Phases 0 to 4 are built.** Their tests have exact steps and expected results.
+- **Phases 5 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
   when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
@@ -450,19 +450,124 @@ Phase 5, when appointments exist.
 
 ---
 
-## Phase 4: Availability and the slot engine (not built yet)
+## Phase 4: Availability and the slot engine
 
-| ID | Must be true | Result |
-|---|---|---|
-| P4-01 | Branch hours can be set per day with several ranges (for example 9-12 and 1-6). | |
-| P4-02 | Staff hours and time off, including part of a day, can be set. Staff are available only when the branch is open too. | |
-| P4-03 | Days off, special hours for a date, and part-day blocks work per branch. | |
-| P4-04 | The owner applies a closed day to all branches at once; a manager cannot. | |
-| P4-05 | Appointment rules start at 2 hours' notice, 24 hours' cancellation cutoff, 60 days ahead, and 30-minute slots, and can be changed per branch. | |
-| P4-06 | Managers change hours and rules for their own branches only. | |
-| P4-07 | Slots never overlap an existing appointment or its buffers, fall outside hours, or ignore the notice and days-ahead rules. | |
-| P4-08 | "Any available" shows a slot when at least one qualified person is free, and picks the one with the fewest appointments that day. | |
-| P4-09 | Times are right in the client's time zone, including a zone with daylight saving. | |
+First apply the new migration and restart the app (see "Your to-do" in `docs/phase-output.md`, Phase 4), so the tables
+exist and the demo businesses get their hours. Use Bella Salon from Phase 3: its owner in browser 2, its manager in
+browser 3, and the super-admin in browser 1. "The second branch" below is Bella's other active branch (the manager's).
+The expected times assume Bella's **Haircut** is still 45 minutes with a 10-minute buffer after (P3-SRV-04), and that
+**Ana** is at Main and performs it (P3-STF-03). "Next Monday" means the Monday after today, and so on.
+
+### Demo data
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-DEM-01 | Sign in as demo1's owner and open Hours. | Makati: Monday to Saturday 09:00 to 18:00, Sunday "Closed", and no warning. | |
+| P4-DEM-02 | Open Staff and click Hours on Carlo Reyes. | "Own hours" is chosen: Tuesday to Saturday 12:00 to 18:00; Monday and Sunday "Off". | |
+
+### Opening hours (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-HRS-01 | The menu. | Home, Staff, Hours, Services, Branches, Branch managers. | |
+| P4-HRS-02 | Open Hours. | "Hours and availability", "Times are in Asia/Manila", a Branch list with both branches, every day "Closed", and the warning "No opening hours yet: customers cannot make appointments at ...". Choose **Main** in the Branch list. | |
+| P4-HRS-03 | Monday: click + and enter 09:00 to 12:00; click + again and enter 13:00 to 18:00. Click "Copy Monday to Tuesday-Friday". | Tuesday to Friday get the same two ranges. | |
+| P4-HRS-04 | Saturday: click + and enter `9am` to 12:00. Click Save opening hours. | "Saturday: write times like 09:00 or 17:30." Nothing is saved. | |
+| P4-HRS-05 | Change Saturday to 12:00 to 09:00 and save. | "Saturday: 12:00 to 09:00 must end after it starts. Use 24:00 for midnight." | |
+| P4-HRS-06 | Change it to 09:00 to 12:00, add a second Saturday range 11:00 to 13:00, and save. | "On Saturday, 09:00-12:00 and 11:00-13:00 overlap." | |
+| P4-HRS-07 | Remove the second Saturday range (its x) and save. | "The opening hours were saved." The warning is gone. Refresh: the hours are still there. | |
+| P4-HRS-08 | Choose the second branch. | Still "Closed" every day, with the warning: each branch has its own hours. Give it Monday to Saturday 10:00 to 19:00 and save. | |
+
+### Appointment rules (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-RUL-01 | Look at Appointment rules for Main. | Minimum notice 120, cancellation cutoff 24, days ahead 60, start times every 30 minutes. | |
+| P4-RUL-02 | Set start times every 15 minutes and save. | "The appointment rules were saved." Refresh: 15 is kept; the second branch still has 30. | |
+| P4-RUL-03 | Set Main back to 30 minutes and save. | Saved. | |
+
+### Check free times (as Bella's owner, Main)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-SLT-01 | Under Check free times: Haircut, "Any available", next Monday. Click Show free times. | 09:00, 09:30, 10:00, 10:30, 11:00, then 13:00 to 17:00 every 30 minutes (14 times). No 11:30 or 17:30: with its 10-minute buffer, the Haircut would run into the lunch break or past closing. | |
+| P4-SLT-02 | Point at 09:00. | "Free: Ana" (and anyone else at Main who performs Haircut). | |
+| P4-SLT-03 | Choose a service, then open the Staff list. | "Any available" and only Main's staff who perform that service. | |
+| P4-SLT-04 | Choose next Sunday. | "No free times on this date." | |
+| P4-SLT-05 | Choose today (on a weekday). | Nothing sooner than 2 hours from now. After 15:00, nothing today. | |
+| P4-SLT-06 | Choose a date more than 60 days ahead. | "No free times on this date." | |
+
+### Closed days, special hours, and blocked time (as Bella's owner, Main)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-CLO-01 | Add closed days: first day next Monday (the last day follows), reason "Holiday". Save. | "The closed days were saved." Listed with "Holiday". Check free times on next Monday: "No free times on this date." | |
+| P4-CLO-02 | Add closed days again with the last day before the first day. | "The last day cannot be before the first." | |
+| P4-CLO-03 | Add closed days for a date next month, click Select all, reason "Company outing". Save. | Listed at Main; choose the second branch: listed there too. | |
+| P4-CLO-04 | At the second branch, remove "Company outing". | "The closed days were removed." Still listed at Main. | |
+| P4-SPC-01 | Add special hours: next Tuesday, 09:00 to 12:00. Save. | Listed as that date with "09:00-12:00". Free times that Tuesday: 09:00 to 11:00 only. | |
+| P4-SPC-02 | Edit it. | The date cannot be changed. Change the hours to 10:00 to 14:00 and save: listed with "10:00-14:00". | |
+| P4-SPC-03 | Edit it, remove the range (its x), and save. | "Add at least one time range. To close the whole day, add a closed day instead." | |
+| P4-SPC-04 | Add a closed day on the same Tuesday. | Free times that Tuesday: none (a closed day wins over special hours). Remove the closed day. | |
+| P4-SPC-05 | Remove the special hours. | "The special hours were removed." | |
+| P4-BLK-01 | Block time ("Whole days" stays unticked): from next Wednesday 10:00 to next Wednesday 11:30, reason "Staff meeting". | Listed as "Wed ..., 10:00 to 11:30". Free times that Wednesday: only 09:00 in the morning, then the afternoon as usual. | |
+| P4-BLK-02 | Block time with "Whole days" ticked, next Thursday to next Thursday. | Listed as "Thu ... (whole day)". No free times that Thursday. | |
+| P4-BLK-03 | Block time today from 00:00 to 01:00. | "That time is already over." | |
+| P4-BLK-04 | Block time next Friday from 11:00 to 10:00. | "The end must be after the start." | |
+| P4-BLK-05 | Remove both blocked times. | "The blocked time was removed."; the free times are back. | |
+
+### Staff hours and time off (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-STF-01 | Staff: click Hours on Ana. | "Hours of Ana". "Main is open Mon 09:00-12:00, 13:00-18:00; ... Times are in Asia/Manila." "Works whenever the branch is open" is chosen. "No time off planned." | |
+| P4-STF-02 | Choose "Own hours". Change Monday to 07:00 to 10:00 only and click Save hours. | The editor starts with Main's hours. "The hours of Ana were saved." | |
+| P4-STF-03 | Close the dialog. On Hours, check free times for next Monday with Ana. | 09:00 only: Main opens at 09:00, and a later start would run past 10:00. | |
+| P4-STF-04 | Hours on Ana: remove every range of every day and save. | "Give Ana at least one time range, or let them work whenever the branch is open. Use time off for days away." | |
+| P4-STF-05 | Close without saving, open Hours on Ana again, and click Add time off: "Whole days" is ticked; first day and last day next Tuesday, reason "Training". | Listed as "Tue ... (whole day)" with "Training". On Hours: next Tuesday has no times with Ana; "Any available" still shows others who do Haircut at Main, if any. | |
+| P4-STF-06 | Add time off with "Whole days" unticked: next Friday 13:00 to 15:00. | Listed as "Fri ..., 13:00 to 15:00". Ana's free times that Friday skip 13:00 to 14:30. | |
+| P4-STF-07 | Remove both time off entries, choose "Works whenever the branch is open", and save. | "The hours of Ana were saved."; next Monday with Ana shows the full day again. | |
+
+### Branch manager (browser 3)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-MGR-01 | Sign in as Bella's manager. | The menu has Home, Staff, and Hours. | |
+| P4-MGR-02 | Open Hours. | Only the manager's branch, with no Branch list. Its hours from P4-HRS-08. | |
+| P4-MGR-03 | Change Monday to 10:00 to 17:00, save; change days ahead to 30, save. | Both saved. | |
+| P4-MGR-04 | Add closed days next month, reason "Inventory". | There is no list of branches; saved for the manager's branch. | |
+| P4-MGR-05 | Staff: click Hours on one of the branch's staff, give them own hours and an afternoon of time off. | Both saved. | |
+| P4-MGR-06 | As the owner, open the second branch on Hours, and the Audit log. | The changes are there; the log has "Changed the opening hours of ...", "Changed the appointment rules of ...", and "Closed ... on ..." by the manager. | |
+
+### Two businesses kept apart
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-ISO-01 | As demo1's owner, open Hours. | Only Makati, with the demo hours; none of Bella's closed days or blocked time. | |
+
+### Time zone with daylight saving
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-TZ-01 | As super-admin, set Bella's time zone to `America/New_York` and save. As the owner, refresh Hours. | "Times are in America/New_York". | |
+| P4-TZ-02 | For Main: set days ahead to 365 and save; add Sunday 00:00 to 06:00 and save. Check free times: Haircut, Ana, **Sunday 14 March 2027** (the night New York's clocks jump from 02:00 to 03:00). | 00:00, 00:30, 01:00, 01:30, then 03:00, 03:30, 04:00, 04:30, 05:00. No 02:00 or 02:30: those times do not exist that night. | |
+| P4-TZ-03 | Set Bella back to `Asia/Manila`; remove Main's Sunday hours and set days ahead back to 60. | Saved; "Times are in Asia/Manila". | |
+
+### Screens
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P4-SCR-01 | Make the window phone-sized and open Hours and every dialog. | Readable; every field and button can be reached. | |
+| P4-SCR-02 | Use `<b>bold</b>` as a closed-day reason. | Shown as plain text. Remove it afterwards. | |
+
+### Not practical by hand
+Covered by automated tests: a manager opening another branch's hours by address (`/admin/hours?branch=...` shows
+their own branch); another business's branch or staff in a request; the night clocks fall back (next in November
+2027); more than 6 ranges a day or an entry longer than 366 days; and the random check that no offered time overlaps
+an appointment. Appointments themselves arrive in Phase 5, so whether free times skip existing appointments is tested
+there by hand.
+
+---
 
 ## Phase 5: Public appointments (not built yet)
 
