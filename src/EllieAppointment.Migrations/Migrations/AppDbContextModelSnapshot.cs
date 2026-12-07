@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202021625_AddBranchManagers";
+    public override string LastMigrationId => "20261207085329_AddServicesAndStaff";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -142,6 +142,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id")
                     .HasName("pk_branches");
 
+                b.HasAlternateKey("ClientId", "Id")
+                    .HasName("ak_branches_client_id_id");
+
                 b.HasIndex("ClientId", "Slug")
                     .IsUnique()
                     .HasDatabaseName("ix_branches_client_id_slug");
@@ -185,6 +188,191 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_branch_managers_user_id_branch_id");
 
                 b.ToTable("branch_managers");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.BranchService", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("branch_id");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<Guid>("ServiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("service_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_branch_services");
+
+                b.HasIndex("BranchId", "ServiceId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_branch_services_branch_id_service_id");
+
+                b.HasIndex("ClientId", "BranchId")
+                    .HasDatabaseName("ix_branch_services_client_id_branch_id");
+
+                b.HasIndex("ClientId", "ServiceId")
+                    .HasDatabaseName("ix_branch_services_client_id_service_id");
+
+                b.ToTable("branch_services");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.Service", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("BufferAfterMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("buffer_after_minutes");
+
+                b.Property<int>("BufferBeforeMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("buffer_before_minutes");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("description");
+
+                b.Property<int>("DurationMinutes")
+                    .HasColumnType("integer")
+                    .HasColumnName("duration_minutes");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<decimal?>("Price")
+                    .HasPrecision(12, 2)
+                    .HasColumnType("numeric(12,2)")
+                    .HasColumnName("price");
+
+                b.HasKey("Id")
+                    .HasName("pk_services");
+
+                b.HasAlternateKey("ClientId", "Id")
+                    .HasName("ak_services_client_id_id");
+
+                b.ToTable("services");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.Staff", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Bio")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("bio");
+
+                b.Property<Guid>("BranchId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("branch_id");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<bool>("IsActive")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_active");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("name");
+
+                b.Property<string>("PhotoKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("photo_key");
+
+                b.Property<DateTimeOffset?>("PhotoUpdatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("photo_updated_utc");
+
+                b.HasKey("Id")
+                    .HasName("pk_staff");
+
+                b.HasAlternateKey("ClientId", "Id")
+                    .HasName("ak_staff_client_id_id");
+
+                b.HasIndex("ClientId", "BranchId")
+                    .HasDatabaseName("ix_staff_client_id_branch_id");
+
+                b.ToTable("staff");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.StaffService", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<Guid>("ServiceId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("service_id");
+
+                b.Property<Guid>("StaffId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("staff_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_staff_services");
+
+                b.HasIndex("ClientId", "ServiceId")
+                    .HasDatabaseName("ix_staff_services_client_id_service_id");
+
+                b.HasIndex("ClientId", "StaffId")
+                    .HasDatabaseName("ix_staff_services_client_id_staff_id");
+
+                b.HasIndex("StaffId", "ServiceId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_staff_services_staff_id_service_id");
+
+                b.ToTable("staff_services");
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Clients.Client", b =>
@@ -237,6 +425,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(63)
                     .HasColumnType("character varying(63)")
                     .HasColumnName("slug");
+
+                b.Property<int?>("StaffLimit")
+                    .HasColumnType("integer")
+                    .HasColumnName("staff_limit");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -624,6 +816,65 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_branch_managers_users_user_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.BranchService", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Branches.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId", "BranchId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_branch_services_branches_client_id_branch_id");
+
+                b.HasOne("EllieAppointment.Domain.Catalog.Service", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId", "ServiceId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_branch_services_services_client_id_service_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.Service", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Clients.Client", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_services_clients_client_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.Staff", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Branches.Branch", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId", "BranchId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_branches_client_id_branch_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Catalog.StaffService", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Catalog.Service", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId", "ServiceId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_services_services_client_id_service_id");
+
+                b.HasOne("EllieAppointment.Domain.Catalog.Staff", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId", "StaffId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_services_staff_client_id_staff_id");
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Clients.ClientDomain", b =>

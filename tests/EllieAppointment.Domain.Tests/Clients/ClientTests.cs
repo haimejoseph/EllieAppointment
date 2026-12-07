@@ -84,4 +84,20 @@ public sealed class ClientTests
 
         domain.Hostname.Should().Be("bella-salon.localhost");
     }
+
+    [Fact]
+    public void A_client_has_no_staff_limit_until_the_super_admin_sets_one()
+    {
+        var client = new Client("Bella Salon", "bella-salon", _now);
+        client.StaffLimit.Should().BeNull();
+
+        client.SetStaffLimit(5);
+        client.StaffLimit.Should().Be(5);
+        client.SetStaffLimit(null);
+        client.StaffLimit.Should().BeNull();
+
+        var tooLow = () => client.SetStaffLimit(0);
+        tooLow.Should().Throw<ArgumentException>();
+        Client.IsValidStaffLimit(Client.MaxStaffLimit + 1).Should().BeFalse();
+    }
 }

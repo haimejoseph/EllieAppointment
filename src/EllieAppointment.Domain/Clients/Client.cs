@@ -10,6 +10,7 @@ public sealed class Client
     public const string DefaultCurrency = "PHP";
     public const int MaxNameLength = 200;
     public const int MaxBranchLimit = 1000;
+    public const int MaxStaffLimit = 10_000;
     public const int TrialDays = 14;
     public const int DefaultGraceDays = 7;
     public const int MaxGraceDays = 90;
@@ -54,6 +55,9 @@ public sealed class Client
 
     /// <summary>How many active branches the client's plan allows; set by the super-admin.</summary>
     public int BranchLimit { get; private set; }
+
+    /// <summary>How many active staff the client may have, or null for no limit; set by the super-admin as a pricing lever.</summary>
+    public int? StaffLimit { get; private set; }
 
     public DateTimeOffset CreatedUtc { get; private set; }
 
@@ -115,6 +119,18 @@ public sealed class Client
         }
 
         BranchLimit = branchLimit;
+    }
+
+    public static bool IsValidStaffLimit(int? staffLimit) => staffLimit is null or (>= 1 and <= MaxStaffLimit);
+
+    public void SetStaffLimit(int? staffLimit)
+    {
+        if (!IsValidStaffLimit(staffLimit))
+        {
+            throw new ArgumentException($"The staff limit is empty (no limit) or between 1 and {MaxStaffLimit}.", nameof(staffLimit));
+        }
+
+        StaffLimit = staffLimit;
     }
 
     public static bool IsValidGraceDays(int graceDays) => graceDays is >= 0 and <= MaxGraceDays;

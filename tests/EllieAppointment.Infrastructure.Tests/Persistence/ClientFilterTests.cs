@@ -93,12 +93,27 @@ public sealed class ClientFilterTests(PostgresFixture postgres)
         var clientA = await data.CreateClientAsync(_cancellationToken);
         var clientB = await data.CreateClientAsync(_cancellationToken);
         await using var context = await data.ForClientAsync(clientA.Id, _cancellationToken);
-        var branch = await context.Branches.SingleAsync(_cancellationToken);
-        context.Entry(branch).Property(saved => saved.ClientId).CurrentValue = clientB.Id;
+        var domain = await context.ClientDomains.SingleAsync(_cancellationToken);
+        context.Entry(domain).Property(saved => saved.ClientId).CurrentValue = clientB.Id;
 
         var save = () => context.SaveChangesAsync(_cancellationToken);
 
         await save.Should().ThrowAsync<InvalidOperationException>().WithMessage("*cannot move*");
+    }
+
+    [Fact]
+    public async Task A_row_that_others_link_to_cannot_even_be_marked_as_moved()
+    {
+        await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
+        var clientA = await data.CreateClientAsync(_cancellationToken);
+        var clientB = await data.CreateClientAsync(_cancellationToken);
+        await using var context = await data.ForClientAsync(clientA.Id, _cancellationToken);
+        var branch = await context.Branches.SingleAsync(_cancellationToken);
+
+        // The client id is part of the key that links point at, so EF Core refuses the change itself.
+        var move = () => context.Entry(branch).Property(saved => saved.ClientId).CurrentValue = clientB.Id;
+
+        move.Should().Throw<InvalidOperationException>().WithMessage("*part of a key*");
     }
 
     [Fact]
