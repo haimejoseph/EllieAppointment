@@ -43,6 +43,7 @@ public sealed record BranchScheduleView(
 /// <param name="Name">Their name.</param>
 /// <param name="BranchName">Their branch.</param>
 /// <param name="TimeZone">The client's time zone.</param>
+/// <param name="Today">Today in that zone.</param>
 /// <param name="OwnHours">Their own weekly hours, or null when they work whenever the branch is open.</param>
 /// <param name="BranchHours">The branch's weekly hours, which also limit their own.</param>
 /// <param name="TimeOff">Time off that has not ended, soonest first.</param>
@@ -51,6 +52,7 @@ public sealed record StaffScheduleView(
     string Name,
     string BranchName,
     string TimeZone,
+    DateOnly Today,
     IReadOnlyList<WeeklyRange>? OwnHours,
     IReadOnlyList<WeeklyRange> BranchHours,
     IReadOnlyList<TimeBlockView> TimeOff);

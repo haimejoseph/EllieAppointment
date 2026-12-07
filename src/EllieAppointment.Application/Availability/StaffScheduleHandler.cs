@@ -30,6 +30,7 @@ public sealed class StaffScheduleHandler(IScheduleStore store, BranchAccess acce
             member.Name,
             branchName,
             schedule.Zone.Id,
+            schedule.Today(timeProvider.GetUtcNow()),
             schedule.OwnHoursOf(staffId)?.Ranges,
             schedule.OpeningHours(member.BranchId).Ranges,
             schedule.TimeOffOf(staffId).Select(timeOff => ScheduleWords.View(schedule.Zone, timeOff.Id, timeOff.Time, timeOff.Reason)).ToList());

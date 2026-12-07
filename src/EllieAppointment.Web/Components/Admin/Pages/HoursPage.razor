@@ -1,0 +1,151 @@
+@page "/admin/hours"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using EllieAppointment.Domain.Availability
+@using EllieAppointment.Web.Components.Admin.Hours
+
+<PageTitle>Hours</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Hours and availability</MudText>
+@if (_view is null)
+{
+    <MudText>No branches are assigned to you yet. Ask the owner.</MudText>
+}
+else
+{
+    <MudText Typo="Typo.body2" Class="mb-4">
+        When customers can make appointments at each branch. Times are in @_view.TimeZone.
+        Each staff member's own hours and time off are on the <MudLink Href="/admin/staff">Staff</MudLink> page.
+    </MudText>
+
+    @if (_branches.Count > 1)
+    {
+        <MudSelect T="Guid" Value="_view.Branch.Id" ValueChanged="BranchChangedAsync" Label="Branch" Style="max-width:280px" Class="mb-4">
+            @foreach (var branch in _branches)
+            {
+                <MudSelectItem T="Guid" Value="@branch.Id">@(branch.IsActive ? branch.Name : $"{branch.Name} (inactive)")</MudSelectItem>
+            }
+        </MudSelect>
+    }
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-2">Opening hours of @_view.Branch.Name</MudText>
+        @if (_view.OpeningHours.Count == 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">No opening hours yet: customers cannot make appointments at @_view.Branch.Name.</MudAlert>
+        }
+        <WeeklyHoursEditor Form="_hours" />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" Disabled="_saving" OnClick="SaveHoursAsync">Save opening hours</MudButton>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-2">Appointment rules</MudText>
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="6" md="3">
+                <MudNumericField @bind-Value="_noticeMinutes" Label="Minimum notice (minutes)" Min="0" Max="AppointmentRules.MaxNoticeMinutes"
+                                 HelperText="How soon before it starts an appointment can still be made. 120 is 2 hours." />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudNumericField @bind-Value="_cutoffHours" Label="Cancellation cutoff (hours)" Min="0" Max="AppointmentRules.MaxCancellationCutoffHours"
+                                 HelperText="Customers can cancel or reschedule online until this many hours before." />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudNumericField @bind-Value="_daysAhead" Label="Days ahead" Min="1" Max="AppointmentRules.MaxBookingDays"
+                                 HelperText="How far ahead customers can make an appointment." />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudSelect T="int" @bind-Value="_slotInterval" Label="Start times every" HelperText="09:00, 09:30, ... for 30 minutes.">
+                    @foreach (var minutes in AppointmentRules.SlotIntervals)
+                    {
+                        <MudSelectItem T="int" Value="@minutes">@minutes minutes</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" Disabled="_saving" OnClick="SaveRulesAsync">Save rules</MudButton>
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+            <MudText Typo="Typo.h6">Closed days</MudText>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddClosureAsync">Add closed days</MudButton>
+        </MudStack>
+        @if (_view.Closures.Count == 0)
+        {
+            <MudText Typo="Typo.body2">No closed days coming up.</MudText>
+        }
+        else
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    @foreach (var closure in _view.Closures)
+                    {
+                        <tr>
+                            <td>@ScheduleDisplay.Dates(closure.FirstDate, closure.LastDate)</td>
+                            <td>@closure.Reason</td>
+                            <td style="text-align:right">
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveClosureAsync(closure)">Remove</MudButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+            <MudText Typo="Typo.h6">Special hours</MudText>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditSpecialHoursAsync(null)">Add special hours</MudButton>
+        </MudStack>
+        <MudText Typo="Typo.body2" Class="mb-2">Different hours on one date, such as a short day before a holiday.</MudText>
+        @if (_view.SpecialHours.Count > 0)
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    @foreach (var special in _view.SpecialHours)
+                    {
+                        <tr>
+                            <td>@ScheduleDisplay.Date(special.Date)</td>
+                            <td>@ScheduleDisplay.Hours(special.Hours)</td>
+                            <td style="text-align:right;white-space:nowrap">
+                                <MudButton Size="Size.Small" OnClick="() => EditSpecialHoursAsync(special)">Edit</MudButton>
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveSpecialHoursAsync(special)">Remove</MudButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+            <MudText Typo="Typo.h6">Blocked time</MudText>
+            <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="BlockTimeAsync">Block time</MudButton>
+        </MudStack>
+        <MudText Typo="Typo.body2" Class="mb-2">Time the whole branch takes no appointments while open, such as a staff meeting.</MudText>
+        @if (_view.BlockedTimes.Count > 0)
+        {
+            <MudSimpleTable Dense="true" Elevation="0">
+                <tbody>
+                    @foreach (var blocked in _view.BlockedTimes)
+                    {
+                        <tr>
+                            <td>@ScheduleDisplay.Block(blocked)</td>
+                            <td>@blocked.Reason</td>
+                            <td style="text-align:right">
+                                <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveBlockedTimeAsync(blocked)">Remove</MudButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+        }
+    </MudPaper>
+
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-2">Check free times</MudText>
+        <SlotPreview BranchId="_view.Branch.Id" Today="_view.Today" />
+    </MudPaper>
+}

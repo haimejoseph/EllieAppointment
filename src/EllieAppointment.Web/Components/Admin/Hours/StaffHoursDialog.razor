@@ -1,0 +1,59 @@
+<MudDialog>
+    <DialogContent>
+        @if (_view is null)
+        {
+            <MudText>That staff member no longer exists or is not at one of your branches.</MudText>
+        }
+        else
+        {
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+            }
+            <MudText Typo="Typo.body2" Class="mb-2">
+                @_view.BranchName is open @ScheduleDisplay.Summary(_view.BranchHours). Times are in @_view.TimeZone.
+            </MudText>
+            <MudRadioGroup T="bool" @bind-Value="_hasOwnHours">
+                <MudRadio T="bool" Value="false" Label="Works whenever the branch is open" Dense="true" />
+                <MudRadio T="bool" Value="true" Label="Own hours (only while the branch is open too)" Dense="true" />
+            </MudRadioGroup>
+            @if (_hasOwnHours)
+            {
+                <div class="mt-2">
+                    <WeeklyHoursEditor Form="_hours" EmptyText="Off" />
+                </div>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-3" Disabled="_saving" OnClick="SaveHoursAsync">Save hours</MudButton>
+
+            <MudDivider Class="my-4" />
+            <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-1">
+                <MudText Typo="Typo.h6">Time off</MudText>
+                <MudButton StartIcon="@Icons.Material.Filled.Add" OnClick="AddTimeOffAsync">Add time off</MudButton>
+            </MudStack>
+            @if (_view.TimeOff.Count == 0)
+            {
+                <MudText Typo="Typo.body2">No time off planned.</MudText>
+            }
+            else
+            {
+                <MudSimpleTable Dense="true" Elevation="0">
+                    <tbody>
+                        @foreach (var timeOff in _view.TimeOff)
+                        {
+                            <tr>
+                                <td>@ScheduleDisplay.Block(timeOff)</td>
+                                <td>@timeOff.Reason</td>
+                                <td style="text-align:right">
+                                    <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => RemoveTimeOffAsync(timeOff)">Remove</MudButton>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close(DialogResult.Ok(true))">Close</MudButton>
+    </DialogActions>
+</MudDialog>

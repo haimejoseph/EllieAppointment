@@ -1,0 +1,50 @@
+@if (_choices.Count == 0)
+{
+    <MudText Typo="Typo.body2">
+        Nothing can be booked here yet: a service must be switched on at this branch and performed by an active staff member of it.
+    </MudText>
+}
+else
+{
+    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3" AlignItems="AlignItems.End" Class="mb-3">
+        <MudSelect T="Guid" @bind-Value="_serviceId" @bind-Value:after="ServiceChanged" Label="Service" Style="min-width:220px">
+            @foreach (var service in _choices)
+            {
+                <MudSelectItem T="Guid" Value="@service.Id">@service.Name (@service.DurationMinutes min)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="Guid?" @bind-Value="_staffId" Label="Staff" Style="min-width:200px">
+            <MudSelectItem T="Guid?" Value="@null">Any available</MudSelectItem>
+            @foreach (var member in SelectedService?.Staff ?? [])
+            {
+                <MudSelectItem T="Guid?" Value="@member.Id">@member.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudDatePicker @bind-Date="_date" Label="Date" MinDate="_minDate" DateFormat="ddd d MMM yyyy" Style="max-width:200px" />
+        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ShowAsync">Show free times</MudButton>
+    </MudStack>
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true">@_error</MudAlert>
+    }
+    else if (_slots is not null)
+    {
+        @if (_slots.Count == 0)
+        {
+            <MudText Typo="Typo.body2">No free times on this date.</MudText>
+        }
+        else
+        {
+            <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
+                @foreach (var slot in _slots)
+                {
+                    <MudTooltip Text="@StaffNames(slot)">
+                        <MudChip T="string" Variant="Variant.Outlined" Size="Size.Small">@slot.LocalStart.ToString("HH:mm")</MudChip>
+                    </MudTooltip>
+                }
+            </MudStack>
+            <MudText Typo="Typo.caption" Class="d-block mt-1">Point at a time to see who is free. Appointments are not counted yet.</MudText>
+        }
+    }
+}

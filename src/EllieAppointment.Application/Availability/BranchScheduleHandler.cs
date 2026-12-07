@@ -148,6 +148,10 @@ public sealed class BranchScheduleHandler(
         return await AuditedAsync(result, AuditActions.BlockedTimeRemoved, summary, branchId, cancellationToken);
     }
 
+    /// <summary>The services and staff to choose from in the preview.</summary>
+    public async Task<IReadOnlyList<OfferedService>> PreviewChoicesAsync(Guid branchId, CancellationToken cancellationToken) =>
+        (await AllowedBranchesAsync(cancellationToken)).Contains(branchId) ? await slots.OfferedAtAsync(branchId, cancellationToken) : [];
+
     /// <summary>The free start times as customers will see them, so the admin can check the settings.</summary>
     public async Task<Result<IReadOnlyList<AvailableSlot>>> PreviewSlotsAsync(SlotQuery query, CancellationToken cancellationToken) =>
         (await AllowedBranchesAsync(cancellationToken)).Contains(query.BranchId)

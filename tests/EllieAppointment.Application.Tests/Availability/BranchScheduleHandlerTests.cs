@@ -164,6 +164,8 @@ public sealed class BranchScheduleHandlerTests
 
         (await Handler().PreviewSlotsAsync(new SlotQuery(_setup.Makati.Id, _setup.Haircut.Id, null, tomorrow, tomorrow), _cancellationToken)).Value.Should().NotBeEmpty();
         (await Handler().PreviewSlotsAsync(new SlotQuery(_setup.Cebu.Id, _setup.Haircut.Id, null, tomorrow, tomorrow), _cancellationToken)).Error.Should().Contain("not one of yours");
+        (await Handler().PreviewChoicesAsync(_setup.Makati.Id, _cancellationToken)).Should().NotBeEmpty();
+        (await Handler().PreviewChoicesAsync(_setup.Cebu.Id, _cancellationToken)).Should().BeEmpty();
     }
 
     [Fact]

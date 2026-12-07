@@ -1,5 +1,6 @@
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Domain;
+using EllieAppointment.Web.Components.Admin.Hours;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 
@@ -49,6 +50,13 @@ public partial class StaffPage
         }
 
         await LoadAsync();
+    }
+
+    private async Task HoursAsync(StaffDetails member)
+    {
+        var parameters = new DialogParameters { [nameof(StaffHoursDialog.StaffId)] = member.Id };
+        var dialog = await Dialogs.ShowAsync<StaffHoursDialog>($"Hours of {member.Name}", parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        await dialog.Result;
     }
 
     private async Task DeactivateAsync(StaffDetails member)

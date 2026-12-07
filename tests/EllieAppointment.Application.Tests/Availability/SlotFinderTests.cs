@@ -79,6 +79,18 @@ public sealed class SlotFinderTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_branch_offers_its_bookable_services_with_the_staff_who_perform_them()
+    {
+        var makati = await _setup.Slots().OfferedAtAsync(_setup.Makati.Id, _cancellationToken);
+        var cebu = await _setup.Slots().OfferedAtAsync(_setup.Cebu.Id, _cancellationToken);
+
+        makati.Select(service => service.Name).Should().Equal("Hair color", "Haircut");
+        makati.Single(service => service.Name == "Haircut").Staff.Should().Equal(new StaffChoice(_setup.Ana.Id, "Ana"));
+        makati.Single(service => service.Name == "Hair color").Staff.Should().Equal(new StaffChoice(_setup.Cara.Id, "Cara"));
+        cebu.Should().ContainSingle().Which.Should().Match<OfferedService>(service => service.Name == "Haircut" && service.DurationMinutes == 60 && service.Staff.Single().Name == "Ben");
+    }
+
+    [Fact]
     public async Task A_search_covers_a_limited_range_of_dates()
     {
         (await _setup.Slots().FindAsync(new SlotQuery(_setup.Makati.Id, _setup.Haircut.Id, null, _tuesday, _tuesday.AddDays(-1)), _cancellationToken))

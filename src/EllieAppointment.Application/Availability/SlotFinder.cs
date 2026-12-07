@@ -11,6 +11,16 @@ namespace EllieAppointment.Application.Availability;
 /// <param name="To">The last date wanted.</param>
 public sealed record SlotQuery(Guid BranchId, Guid ServiceId, Guid? StaffId, DateOnly From, DateOnly To);
 
+/// <param name="Id">The staff member.</param>
+/// <param name="Name">Their name.</param>
+public sealed record StaffChoice(Guid Id, string Name);
+
+/// <param name="Id">The service.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="DurationMinutes">How long it takes.</param>
+/// <param name="Staff">Who performs it at the branch.</param>
+public sealed record OfferedService(Guid Id, string Name, int DurationMinutes, IReadOnlyList<StaffChoice> Staff);
+
 /// <summary>
 /// The free start times of the current client for a service at a branch, never trusting what was asked: the service
 /// must be bookable there, a chosen staff member must perform it there, and "Any available" considers only the
@@ -21,6 +31,25 @@ public sealed class SlotFinder(ICatalogStore catalogStore, IScheduleStore schedu
 {
     /// <summary>The most dates one search covers, so a request cannot make the server work through a whole year.</summary>
     public const int MaxDays = 62;
+
+    /// <summary>The services customers can choose at the branch, each with the staff who perform it there.</summary>
+    public async Task<IReadOnlyList<OfferedService>> OfferedAtAsync(Guid branchId, CancellationToken cancellationToken)
+    {
+        if (await catalogStore.LoadAsync(cancellationToken) is not { } loaded)
+        {
+            return [];
+        }
+
+        var catalog = loaded.Catalog;
+        return catalog.BookableServices(branchId)
+            .OrderBy(service => service.Name)
+            .Select(service => new OfferedService(
+                service.Id,
+                service.Name,
+                service.DurationMinutes,
+                catalog.QualifiedStaff(branchId, service.Id).OrderBy(member => member.Name).Select(member => new StaffChoice(member.Id, member.Name)).ToList()))
+            .ToList();
+    }
 
     public async Task<Result<IReadOnlyList<AvailableSlot>>> FindAsync(SlotQuery query, CancellationToken cancellationToken)
     {

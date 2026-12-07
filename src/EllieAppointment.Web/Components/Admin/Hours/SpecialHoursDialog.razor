@@ -1,0 +1,27 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudDatePicker @bind-Date="_date" Label="Date" MinDate="_minDate" DateFormat="ddd d MMM yyyy" Disabled="Existing is not null" Class="mb-3" />
+        <MudText Typo="Typo.subtitle2" Class="mb-1">Open</MudText>
+        @foreach (var row in _rows)
+        {
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-1">
+                <MudTextField @bind-Value="row.Start" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:88px" Placeholder="09:00" aria-label="From" />
+                <MudText Typo="Typo.body2">to</MudText>
+                <MudTextField @bind-Value="row.End" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:88px" Placeholder="17:00" aria-label="To" />
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => _rows.Remove(row)" aria-label="Remove these hours" />
+            </MudStack>
+        }
+        <MudButton Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="AddRow">Add hours</MudButton>
+        <MudText Typo="Typo.caption" Class="d-block mt-2">
+            These hours replace the usual hours on this date. To close the whole day, add a closed day instead.
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>

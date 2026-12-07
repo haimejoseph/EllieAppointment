@@ -1,0 +1,28 @@
+@using EllieAppointment.Domain.Availability
+
+<MudStack Spacing="1">
+    @foreach (var day in WeeklyHours.Week)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="2">
+            <MudText Style="width:100px">@day</MudText>
+            @if (Form.Days[day].Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Secondary">@EmptyText</MudText>
+            }
+            @foreach (var row in Form.Days[day])
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                    <MudTextField @bind-Value="row.Start" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:88px" Placeholder="09:00" aria-label="@($"{day} from")" />
+                    <MudText Typo="Typo.body2">to</MudText>
+                    <MudTextField @bind-Value="row.End" Variant="Variant.Outlined" Margin="Margin.Dense" Style="width:88px" Placeholder="17:00" aria-label="@($"{day} to")" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" OnClick="() => Remove(day, row)" aria-label="@($"Remove these {day} hours")" />
+                </MudStack>
+            }
+            <MudIconButton Icon="@Icons.Material.Filled.Add" Size="Size.Small" OnClick="() => Form.Add(day)" aria-label="@($"Add hours on {day}")" />
+        </MudStack>
+    }
+    <div>
+        <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ContentCopy" OnClick="Form.CopyMondayToWeekdays">Copy Monday to Tuesday-Friday</MudButton>
+    </div>
+    <MudText Typo="Typo.caption">Write times like 09:00 or 17:30, and 24:00 for midnight. A split shift is two ranges on one day.</MudText>
+</MudStack>
