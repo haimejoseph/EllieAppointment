@@ -5,6 +5,8 @@
 @using Microsoft.EntityFrameworkCore
 @inject ClientContext ClientContext
 @inject IDbContextFactory<AppDbContext> DbContextFactory
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
 
 @switch (ClientContext.HostKind)
 {
@@ -23,8 +25,20 @@
 @code {
     private string? _clientName;
 
+    /// <summary>
+    /// Set in Development only: opening the app on a developer's machine leads to sign-in. Elsewhere the product
+    /// domain shows its own page.
+    /// </summary>
+    public const string ProductPageRedirectKey = "Hosting:ProductPageRedirect";
+
     protected override async Task OnInitializedAsync()
     {
+        if (ClientContext.HostKind == HostKind.Platform && Configuration[ProductPageRedirectKey] is { Length: > 0 } redirect)
+        {
+            Navigation.NavigateTo(redirect);
+            return;
+        }
+
         if (ClientContext is { HostKind: HostKind.Client, ClientId: { } clientId })
         {
             await using var context = await DbContextFactory.CreateDbContextAsync();
