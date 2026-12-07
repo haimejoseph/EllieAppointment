@@ -1,3 +1,5 @@
+using EllieAppointment.Domain.Availability;
+
 namespace EllieAppointment.Domain.Branches;
 
 /// <summary>
@@ -48,6 +50,8 @@ public sealed class Branch : ClientOwnedEntity
 
     public bool IsActive { get; private set; }
 
+    public AppointmentRules Rules { get; private set; } = AppointmentRules.Default;
+
     public DateTimeOffset CreatedUtc { get; private set; }
 
     public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
@@ -74,6 +78,16 @@ public sealed class Branch : ClientOwnedEntity
         City = Clean(city);
         Province = Clean(province);
         PostalCode = Clean(postalCode);
+    }
+
+    public void SetRules(AppointmentRules rules)
+    {
+        if (rules.Problem() is { } problem)
+        {
+            throw new ArgumentException(problem, nameof(rules));
+        }
+
+        Rules = rules;
     }
 
     public void SetContact(string? phone, string? email)

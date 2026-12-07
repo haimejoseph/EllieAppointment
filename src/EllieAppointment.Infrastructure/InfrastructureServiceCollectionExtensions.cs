@@ -1,6 +1,7 @@
 using System.Reflection;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.Audit;
+using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Files;
@@ -8,6 +9,7 @@ using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
 using EllieAppointment.Infrastructure.Files;
 using EllieAppointment.Infrastructure.Audit;
+using EllieAppointment.Infrastructure.Availability;
 using EllieAppointment.Infrastructure.Catalog;
 using EllieAppointment.Infrastructure.Images;
 using EllieAppointment.Infrastructure.ClientAdmin;
@@ -71,6 +73,7 @@ public static class InfrastructureServiceCollectionExtensions
         // Scoped: one client's data, through the scope's AppDbContext factory.
         services.AddScoped<IBranchStore, BranchStore>();
         services.AddScoped<ICatalogStore, CatalogStore>();
+        services.AddScoped<IScheduleStore, ScheduleStore>();
 
         // Scoped: it asks the request's or circuit's ICurrentAdmin (registered by the web app) who is acting.
         services.AddScoped<IAuditLog, AuditLog>();

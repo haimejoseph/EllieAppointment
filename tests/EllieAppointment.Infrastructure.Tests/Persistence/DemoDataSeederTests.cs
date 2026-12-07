@@ -54,9 +54,4 @@ public sealed class DemoDataSeederTests(PostgresFixture postgres)
         (await system.Staff.CountAsync(cancellationToken)).Should().Be(6);
         (await system.BranchServices.CountAsync(cancellationToken)).Should().Be(4 + 3 * 2 + 1, "demo2 offers three services at both branches and one at Quezon City only");
     }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
 }

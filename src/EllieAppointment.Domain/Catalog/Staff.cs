@@ -39,6 +39,12 @@ public sealed class Staff : ClientOwnedEntity
 
     public bool IsActive { get; private set; }
 
+    /// <summary>
+    /// False: available whenever the branch is open. True: only during their own weekly hours, and then only while
+    /// the branch is open too.
+    /// </summary>
+    public bool HasOwnHours { get; private set; }
+
     public DateTimeOffset CreatedUtc { get; private set; }
 
     public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
@@ -76,6 +82,9 @@ public sealed class Staff : ClientOwnedEntity
 
     /// <summary>Only <see cref="ServiceCatalog"/> changes it, so the branch exists in the same client.</summary>
     internal void MoveTo(Guid branchId) => BranchId = branchId;
+
+    /// <summary>Only <see cref="Availability.ClientSchedule"/> changes it, together with the hours themselves.</summary>
+    internal void UseOwnHours(bool hasOwnHours) => HasOwnHours = hasOwnHours;
 
     /// <summary>Only <see cref="ServiceCatalog"/> changes it, so the staff limit holds.</summary>
     internal void SetActive(bool isActive) => IsActive = isActive;

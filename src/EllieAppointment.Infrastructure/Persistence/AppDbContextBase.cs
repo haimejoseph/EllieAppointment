@@ -1,5 +1,6 @@
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Audit;
+using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
@@ -35,6 +36,18 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<Staff> Staff => Set<Staff>();
 
     public DbSet<StaffService> StaffServices => Set<StaffService>();
+
+    public DbSet<BranchHours> BranchHours => Set<BranchHours>();
+
+    public DbSet<StaffHours> StaffHours => Set<StaffHours>();
+
+    public DbSet<SpecialHours> SpecialHours => Set<SpecialHours>();
+
+    public DbSet<BranchClosure> BranchClosures => Set<BranchClosure>();
+
+    public DbSet<BranchBlockedTime> BranchBlockedTimes => Set<BranchBlockedTime>();
+
+    public DbSet<StaffTimeOff> StaffTimeOff => Set<StaffTimeOff>();
 
     public DbSet<Payment> Payments => Set<Payment>();
 
