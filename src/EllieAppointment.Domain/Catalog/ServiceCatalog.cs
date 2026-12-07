@@ -6,8 +6,8 @@ namespace EllieAppointment.Domain.Catalog;
 /// One client's branches, services, and staff, changed together so the rules hold: links point only at the
 /// client's own branches, services, and staff; active staff never exceed the client's staff limit; and a service is
 /// bookable at a branch only when the service and the branch are active, the service is switched on there, and at
-/// least one active staff member of that branch performs it.
-/// Deactivating or moving a staff member with future appointments is checked by the caller (from Phase 5 on).
+/// least one active staff member of that branch performs it. A staff member with upcoming appointments cannot be
+/// deactivated or moved to another branch until those appointments are reassigned or cancelled.
 /// </summary>
 public sealed class ServiceCatalog
 {
@@ -17,6 +17,9 @@ public sealed class ServiceCatalog
     private readonly List<Staff> _staff;
     private readonly List<StaffService> _staffServices;
     private readonly List<ClientOwnedEntity> _added = [];
+
+    /// <summary>Each staff member's appointments that have not ended; a missing staff member has none.</summary>
+    private readonly IReadOnlyDictionary<Guid, int> _upcomingAppointments;
     private readonly List<ClientOwnedEntity> _removed = [];
 
     public ServiceCatalog(
@@ -26,7 +29,8 @@ public sealed class ServiceCatalog
         IEnumerable<Service> services,
         IEnumerable<BranchService> branchServices,
         IEnumerable<Staff> staff,
-        IEnumerable<StaffService> staffServices)
+        IEnumerable<StaffService> staffServices,
+        IReadOnlyDictionary<Guid, int>? upcomingAppointments = null)
     {
         ClientId = clientId;
         StaffLimit = staffLimit;
@@ -35,6 +39,7 @@ public sealed class ServiceCatalog
         _branchServices = branchServices.ToList();
         _staff = staff.ToList();
         _staffServices = staffServices.ToList();
+        _upcomingAppointments = upcomingAppointments ?? new Dictionary<Guid, int>();
 
         IEnumerable<ClientOwnedEntity> all = [.. _branches, .. _services, .. _branchServices, .. _staff, .. _staffServices];
         if (all.Any(entity => entity.ClientId != clientId))
@@ -137,6 +142,11 @@ public sealed class ServiceCatalog
             return Result.Failure(BranchNotFound);
         }
 
+        if (member.BranchId != branchId && UpcomingAppointmentsError(member, "moving them to another branch") is { } error)
+        {
+            return Result.Failure(error);
+        }
+
         member.MoveTo(branchId);
         return Result.Success;
     }
@@ -181,6 +191,11 @@ public sealed class ServiceCatalog
         if (!member.IsActive)
         {
             return Result.Failure($"{member.Name} is already inactive.");
+        }
+
+        if (UpcomingAppointmentsError(member, "deactivating them") is { } error)
+        {
+            return Result.Failure(error);
         }
 
         member.SetActive(false);
@@ -234,6 +249,11 @@ public sealed class ServiceCatalog
     private const string BranchNotFound = "That branch no longer exists. Refresh the page.";
     private const string ServiceNotFound = "That service no longer exists. Refresh the page.";
     private const string StaffNotFound = "That staff member no longer exists. Refresh the page.";
+
+    private string? UpcomingAppointmentsError(Staff member, string action) =>
+        _upcomingAppointments.GetValueOrDefault(member.Id) is var count and > 0
+            ? $"{member.Name} has {Wording.Count(count, "upcoming appointment")}. Reassign or cancel {Wording.ItOrThem(count)} before {action}."
+            : null;
 
     private bool HasRoomForActiveStaff => StaffLimit is not { } limit || ActiveStaffCount < limit;
 

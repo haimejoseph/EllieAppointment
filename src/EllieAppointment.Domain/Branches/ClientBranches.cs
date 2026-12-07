@@ -2,19 +2,25 @@ namespace EllieAppointment.Domain.Branches;
 
 /// <summary>
 /// All branches of one client, changed together so the rules hold: active branches never exceed the client's
-/// branch limit, there is always at least one active branch, and slugs are unique within the client.
-/// Deactivating a branch with future appointments is checked by the caller (from Phase 5 on).
+/// branch limit, there is always at least one active branch, slugs are unique within the client, and a branch with
+/// upcoming appointments stays active until those appointments are moved or cancelled.
 /// </summary>
 public sealed class ClientBranches
 {
     private readonly List<Branch> _branches;
     private readonly List<Branch> _added = [];
+    private readonly IReadOnlyDictionary<Guid, int> _upcomingAppointments;
 
-    public ClientBranches(Guid clientId, int branchLimit, IEnumerable<Branch> branches)
+    /// <param name="clientId">The client.</param>
+    /// <param name="branchLimit">How many active branches the client's plan allows.</param>
+    /// <param name="branches">All of the client's branches.</param>
+    /// <param name="upcomingAppointments">Each branch's appointments that have not ended; a missing branch has none.</param>
+    public ClientBranches(Guid clientId, int branchLimit, IEnumerable<Branch> branches, IReadOnlyDictionary<Guid, int>? upcomingAppointments = null)
     {
         ClientId = clientId;
         BranchLimit = branchLimit;
         _branches = branches.ToList();
+        _upcomingAppointments = upcomingAppointments ?? new Dictionary<Guid, int>();
 
         if (_branches.Any(branch => branch.ClientId != clientId))
         {
@@ -83,6 +89,11 @@ public sealed class ClientBranches
         if (ActiveCount == 1)
         {
             return Result.Failure("A business needs at least one active branch.");
+        }
+
+        if (_upcomingAppointments.GetValueOrDefault(branchId) is var count and > 0)
+        {
+            return Result.Failure($"{branch.Name} has {Wording.Count(count, "upcoming appointment")}. Move or cancel {Wording.ItOrThem(count)} before deactivating the branch.");
         }
 
         branch.SetActive(false);

@@ -183,6 +183,22 @@ public sealed class ServiceCatalogTests
         create.Should().Throw<ArgumentException>();
     }
 
+    [Fact]
+    public void Staff_with_upcoming_appointments_can_be_neither_deactivated_nor_moved()
+    {
+        var setup = Catalog();
+        var ana = setup.AddStaff(_makati.Id, "Ana", _now).Value!;
+        var bea = setup.AddStaff(_makati.Id, "Bea", _now).Value!;
+        var catalog = new ServiceCatalog(_clientId, null, [_makati, _cebu], [], [], [ana, bea], [], new Dictionary<Guid, int> { [ana.Id] = 2 });
+
+        catalog.DeactivateStaff(ana.Id).Error.Should().Be("Ana has 2 upcoming appointments. Reassign or cancel them before deactivating them.");
+        catalog.MoveStaff(ana.Id, _cebu.Id).Error.Should().Contain("Ana has 2 upcoming appointments").And.Contain("moving them to another branch");
+        catalog.MoveStaff(ana.Id, _makati.Id).Succeeded.Should().BeTrue("staying at the same branch is not a move");
+        catalog.DeactivateStaff(bea.Id).Succeeded.Should().BeTrue();
+        ana.IsActive.Should().BeTrue();
+        ana.BranchId.Should().Be(_makati.Id);
+    }
+
     private ServiceCatalog Catalog(int? staffLimit = null, Branch[]? branches = null) =>
         new(_clientId, staffLimit, branches ?? [_makati, _cebu], [], [], [], []);
 

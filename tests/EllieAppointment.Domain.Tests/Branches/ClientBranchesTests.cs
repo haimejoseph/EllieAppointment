@@ -71,6 +71,19 @@ public sealed class ClientBranchesTests
         branches.Deactivate(Guid.NewGuid()).Succeeded.Should().BeFalse();
     }
 
+    [Fact]
+    public void A_branch_with_upcoming_appointments_stays_active()
+    {
+        var setup = Branches(limit: 3, "main", "cebu", "davao");
+        var cebu = setup.Branches.Single(branch => branch.Slug == "cebu");
+        var davao = setup.Branches.Single(branch => branch.Slug == "davao");
+        var branches = new ClientBranches(_clientId, 3, setup.Branches, new Dictionary<Guid, int> { [cebu.Id] = 1 });
+
+        branches.Deactivate(cebu.Id).Error.Should().Be("cebu has 1 upcoming appointment. Move or cancel it before deactivating the branch.");
+        branches.Deactivate(davao.Id).Succeeded.Should().BeTrue();
+        cebu.IsActive.Should().BeTrue();
+    }
+
     private static ClientBranches Branches(int limit, params string[] slugs) =>
         new(_clientId, limit, slugs.Select(slug =>
         {
