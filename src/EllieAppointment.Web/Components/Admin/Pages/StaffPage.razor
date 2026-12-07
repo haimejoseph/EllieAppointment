@@ -1,0 +1,68 @@
+@page "/admin/staff"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+
+<PageTitle>Staff</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Staff</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="_list.Branches.Count == 0" OnClick="() => EditAsync(null)">Add staff</MudButton>
+</MudStack>
+<MudText Typo="Typo.body2" Class="mb-4">
+    Each person works at one branch and performs the services ticked for them. Someone who works at two branches is
+    added once per branch. @LimitText
+</MudText>
+
+@if (_list.Branches.Count > 1)
+{
+    <MudSelect T="Guid?" @bind-Value="_branchFilter" Label="Branch" Style="max-width:280px" Class="mb-4">
+        <MudSelectItem T="Guid?" Value="@null">All branches</MudSelectItem>
+        @foreach (var branch in _list.Branches)
+        {
+            <MudSelectItem T="Guid?" Value="@branch.Id">@branch.Name</MudSelectItem>
+        }
+    </MudSelect>
+}
+
+<MudTable Items="VisibleStaff" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh></MudTh>
+        <MudTh>Name</MudTh>
+        <MudTh>Branch</MudTh>
+        <MudTh>Services</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd Style="width:56px"><StaffAvatar Staff="context" /></MudTd>
+        <MudTd DataLabel="Name">@context.Name</MudTd>
+        <MudTd DataLabel="Branch">@context.BranchName</MudTd>
+        <MudTd DataLabel="Services">
+            @if (context.ServiceIds.Count == 0)
+            {
+                <MudText Typo="Typo.body2" Color="Color.Warning">No services yet</MudText>
+            }
+            else
+            {
+                @ServiceNames(context)
+            }
+        </MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(context.IsActive ? Color.Success : Color.Default)">@(context.IsActive ? "Active" : "Inactive")</MudChip>
+        </MudTd>
+        <MudTd Style="text-align:right;white-space:nowrap">
+            <MudButton Size="Size.Small" OnClick="() => EditAsync(context)">Edit</MudButton>
+            @if (context.IsActive)
+            {
+                <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => DeactivateAsync(context)">Deactivate</MudButton>
+            }
+            else
+            {
+                <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => ReactivateAsync(context)">Reactivate</MudButton>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No staff yet. Add the people who take appointments.</MudText>
+    </NoRecordsContent>
+</MudTable>

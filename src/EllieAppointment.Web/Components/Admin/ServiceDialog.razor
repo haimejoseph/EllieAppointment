@@ -1,0 +1,28 @@
+@using EllieAppointment.Domain.Catalog
+
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudTextField @bind-Value="_name" Label="Service name" MaxLength="Service.MaxNameLength" Class="mb-2" />
+        <MudTextField @bind-Value="_description" Label="Description (optional)" MaxLength="Service.MaxDescriptionLength" Lines="3" Class="mb-2" />
+        <MudStack Row="true" Spacing="3" Class="mb-2">
+            <MudNumericField @bind-Value="_durationMinutes" Label="Duration (minutes)" Min="1" Max="Service.MaxDurationMinutes" />
+            <MudNumericField T="decimal?" @bind-Value="_price" Label="Price (optional)" Min="0" Max="Service.MaxPrice" Format="N2" Clearable="true"
+                             HelperText="Shown to customers. Leave empty to hide it." />
+        </MudStack>
+        <MudStack Row="true" Spacing="3" Class="mb-3">
+            <MudNumericField @bind-Value="_bufferBeforeMinutes" Label="Buffer before (minutes)" Min="0" Max="Service.MaxBufferMinutes" />
+            <MudNumericField @bind-Value="_bufferAfterMinutes" Label="Buffer after (minutes)" Min="0" Max="Service.MaxBufferMinutes"
+                             HelperText="Time kept free for preparation or cleaning. Customers do not see it." />
+        </MudStack>
+        <MudText Typo="Typo.subtitle2">Offered at</MudText>
+        <BranchPicker Branches="Branches" @bind-Selected="_branchIds" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>

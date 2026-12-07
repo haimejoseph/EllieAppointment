@@ -5,6 +5,7 @@ using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Migrations;
 using EllieAppointment.Web;
 using EllieAppointment.Web.Accounts;
+using EllieAppointment.Web.Catalog;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
 using MudBlazor.Services;
@@ -66,6 +67,7 @@ app.MapStaticAssets();
 app.MapEllieApi();
 app.MapAccountEndpoints();
 app.MapSuperAdminEndpoints();
+app.MapStaffPhotos();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

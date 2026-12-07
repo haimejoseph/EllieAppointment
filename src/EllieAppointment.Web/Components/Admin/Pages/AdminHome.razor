@@ -8,7 +8,7 @@
 <AuthorizeView>
     <MudText Typo="Typo.h4" GutterBottom="true">Welcome, @context.User.FindFirstValue(AdminClaims.FullName)</MudText>
 </AuthorizeView>
-<MudText Class="mb-4">Services, staff, and appointments will be managed here.</MudText>
+<MudText Class="mb-4">Set up your services and staff from the menu. Appointments will be managed here once online appointments open.</MudText>
 
 <MudText Typo="Typo.h6" Class="mb-2">Your branches</MudText>
 @if (_branches.Count == 0)

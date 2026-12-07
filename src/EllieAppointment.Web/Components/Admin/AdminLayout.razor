@@ -3,7 +3,9 @@
 <AdminShell Title="@_clientName" Home="@AdminAreas.AdminHome">
     <Navigation>
         <MudNavLink Href="@AdminAreas.AdminHome" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+        <MudNavLink Href="/admin/staff" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Badge">Staff</MudNavLink>
         <AuthorizeView Policy="@AdminPolicies.Owner">
+            <MudNavLink Href="/admin/services" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ListAlt">Services</MudNavLink>
             <MudNavLink Href="/admin/branches" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Store">Branches</MudNavLink>
             <MudNavLink Href="/admin/managers" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.People">Branch managers</MudNavLink>
         </AuthorizeView>

@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
@@ -23,6 +24,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<BranchAccess>();
         services.AddScoped<BranchesHandler>();
         services.AddScoped<BranchManagersHandler>();
+        services.AddScoped<ServicesHandler>();
+        services.AddScoped<StaffHandler>();
         services.AddHostedService<OverdueClientsJob>();
         return services;
     }

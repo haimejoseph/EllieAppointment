@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace EllieAppointment.Web.Tests;
 
-internal sealed record TestClient(Client Client, string Hostname);
+internal sealed record TestClient(Client Client, string Hostname, Guid MainBranchId);
 
 internal static class TestClients
 {
@@ -26,7 +26,7 @@ internal static class TestClients
         context.AddRange(client, domain, branch);
         await context.SaveChangesAsync(cancellationToken);
 
-        return new TestClient(client, domain.Hostname);
+        return new TestClient(client, domain.Hostname, branch.Id);
     }
 
     public static HttpClient CreateClientFor(this WebApplicationFactory<Program> app, string host) =>

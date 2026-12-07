@@ -1,0 +1,61 @@
+@page "/admin/services"
+@attribute [Authorize(Policy = AdminPolicies.Owner)]
+@layout AdminLayout
+
+<PageTitle>Services</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Services</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="() => EditAsync(null)">Add service</MudButton>
+</MudStack>
+<MudText Typo="Typo.body2" Class="mb-4">
+    A service has one price and duration at every branch. Customers can choose it at a branch once it is switched on
+    there and at least one active staff member of that branch performs it.
+</MudText>
+
+<MudTable Items="_list.Services" Hover="true" Elevation="1">
+    <HeaderContent>
+        <MudTh>Service</MudTh>
+        <MudTh>Duration</MudTh>
+        <MudTh>Price</MudTh>
+        <MudTh>Branches</MudTh>
+        <MudTh>Status</MudTh>
+        <MudTh></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Service">@context.Name</MudTd>
+        <MudTd DataLabel="Duration" Style="white-space:nowrap">@DurationText(context)</MudTd>
+        <MudTd DataLabel="Price" Style="white-space:nowrap">@PriceText(context.Price)</MudTd>
+        <MudTd DataLabel="Branches">
+            @foreach (var branch in context.Branches.Where(branch => branch.IsOffered))
+            {
+                <MudTooltip Text="@BranchHint(branch)">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(branch.IsBookable ? Color.Success : Color.Warning)">
+                        @branch.BranchName · @StaffText(branch.QualifiedStaff)
+                    </MudChip>
+                </MudTooltip>
+            }
+            @if (!context.Branches.Any(branch => branch.IsOffered))
+            {
+                <MudText Typo="Typo.body2" Color="Color.Warning">Not offered at any branch</MudText>
+            }
+        </MudTd>
+        <MudTd DataLabel="Status">
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(context.IsActive ? Color.Success : Color.Default)">@(context.IsActive ? "Active" : "Inactive")</MudChip>
+        </MudTd>
+        <MudTd Style="text-align:right;white-space:nowrap">
+            <MudButton Size="Size.Small" OnClick="() => EditAsync(context)">Edit</MudButton>
+            @if (context.IsActive)
+            {
+                <MudButton Size="Size.Small" Color="Color.Warning" OnClick="() => DeactivateAsync(context)">Deactivate</MudButton>
+            }
+            else
+            {
+                <MudButton Size="Size.Small" Color="Color.Success" OnClick="() => ReactivateAsync(context)">Reactivate</MudButton>
+            }
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>No services yet. Add the first one.</MudText>
+    </NoRecordsContent>
+</MudTable>

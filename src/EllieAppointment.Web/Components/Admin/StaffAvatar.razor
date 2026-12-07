@@ -1,0 +1,10 @@
+@using EllieAppointment.Web.Catalog
+
+@if (Staff.PhotoVersion is not null)
+{
+    <MudAvatar Size="Size"><MudImage Src="@StaffPhotos.Url(Staff.Id, Staff.PhotoVersion)" Alt="@($"Photo of {Staff.Name}")" /></MudAvatar>
+}
+else
+{
+    <MudAvatar Size="Size" Color="Color.Primary" Variant="Variant.Outlined">@Initials</MudAvatar>
+}

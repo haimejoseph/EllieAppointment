@@ -54,4 +54,13 @@ public static class AuditActions
     public const string BranchUpdated = "branch.updated";
     public const string BranchDeactivated = "branch.deactivated";
     public const string BranchReactivated = "branch.reactivated";
+    public const string ServiceAdded = "service.added";
+    public const string ServiceUpdated = "service.updated";
+    public const string ServiceDeactivated = "service.deactivated";
+    public const string ServiceReactivated = "service.reactivated";
+    public const string StaffAdded = "staff.added";
+    public const string StaffUpdated = "staff.updated";
+    public const string StaffDeactivated = "staff.deactivated";
+    public const string StaffReactivated = "staff.reactivated";
+    public const string StaffPhotoChanged = "staff.photo_changed";
 }
