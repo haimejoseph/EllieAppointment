@@ -19,10 +19,28 @@ public sealed class ClientManagementHandlerTests
         var client = _store.AddClient("bella");
 
         var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
-            new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4, 10), _cancellationToken);
+            new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4, 10, 12), _cancellationToken);
 
         result.Succeeded.Should().BeTrue();
-        (client.Name, client.TimeZone, client.Currency, client.BranchLimit, client.GraceDays).Should().Be(("Bella Spa", "Asia/Singapore", "SGD", 4, 10));
+        (client.Name, client.TimeZone, client.Currency, client.BranchLimit, client.GraceDays, client.StaffLimit).Should().Be(("Bella Spa", "Asia/Singapore", "SGD", 4, 10, 12));
+    }
+
+    [Fact]
+    public async Task The_staff_limit_cannot_go_below_the_active_staff()
+    {
+        var client = _store.AddClient("bella");
+        _store.ActiveStaff = 5;
+        var handler = new ClientSettingsHandler(_store, _audit);
+
+        var refused = await handler.UpdateAsync(new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 1, 7, 4), _cancellationToken);
+        var zero = await handler.UpdateAsync(new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 1, 7, 0), _cancellationToken);
+        var exact = await handler.UpdateAsync(new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 1, 7, 5), _cancellationToken);
+
+        refused.Error.Should().Contain("5 active staff");
+        zero.Error.Should().Contain("staff limit");
+        exact.Succeeded.Should().BeTrue();
+        client.StaffLimit.Should().Be(5);
+        _audit.Entries.Single().Summary.Should().Contain("staff limit 5");
     }
 
     [Fact]
@@ -31,7 +49,7 @@ public sealed class ClientManagementHandlerTests
         var client = _store.AddClient("bella", activeBranches: 3, branchLimit: 3);
 
         var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
-            new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2, 7), _cancellationToken);
+            new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2, 7, null), _cancellationToken);
 
         result.Error.Should().Contain("3 active branches");
         client.BranchLimit.Should().Be(3);

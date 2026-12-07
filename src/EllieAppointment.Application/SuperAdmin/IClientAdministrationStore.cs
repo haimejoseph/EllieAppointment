@@ -24,9 +24,9 @@ public interface IClientAdministrationStore
 
     /// <summary>Loads the client, applies <paramref name="change"/>, and saves only if it succeeded.</summary>
     /// <param name="clientId">The client to change.</param>
-    /// <param name="change">Receives the client and its number of active branches.</param>
+    /// <param name="change">Receives the client and how many branches and staff it has active.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
-    Task<Result> UpdateAsync(Guid clientId, Func<Client, int, Result> change, CancellationToken cancellationToken);
+    Task<Result> UpdateAsync(Guid clientId, Func<Client, ClientUsage, Result> change, CancellationToken cancellationToken);
 
     /// <summary>Loads the client's hostnames, applies <paramref name="change"/>, and saves only if it succeeded.</summary>
     /// <returns>A failure when a hostname was taken by another client in the meantime.</returns>
@@ -36,6 +36,8 @@ public interface IClientAdministrationStore
     /// <returns>The clients flagged by this call; each client is flagged once until it is paid up.</returns>
     Task<IReadOnlyList<OverdueClient>> FlagOverdueAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
+
+public sealed record ClientUsage(int ActiveBranches, int ActiveStaff);
 
 public sealed record OverdueClient(Guid Id, string Name, DateOnly PaidUntil);
 
@@ -59,6 +61,8 @@ public sealed record ClientDetails(
     string TimeZone,
     string Currency,
     int BranchLimit,
+    int? StaffLimit,
+    int ActiveStaff,
     DateTimeOffset CreatedUtc,
     DateOnly BillingAnchor,
     DateOnly PaidUntil,

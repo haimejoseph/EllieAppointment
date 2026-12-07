@@ -45,6 +45,8 @@ else if (_client is { } client)
                     <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" />
                     <MudNumericField @bind-Value="_graceDays" Label="Grace days" Min="0" Max="Client.MaxGraceDays" />
                 </MudStack>
+                <MudNumericField T="int?" @bind-Value="_staffLimit" Label="Staff limit" Min="1" Max="Client.MaxStaffLimit" Class="mb-2"
+                                 HelperText="@($"Active staff now: {client.ActiveStaff}. Leave empty for no limit.")" Clearable="true" />
                 <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
                 <MudStack Row="true" Spacing="2">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>

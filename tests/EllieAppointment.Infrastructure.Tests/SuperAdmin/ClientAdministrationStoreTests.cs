@@ -89,9 +89,9 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var (client, domain, branch) = NewClient("Bella");
         await store.AddAsync(client, domain, branch, _cancellationToken);
 
-        var refused = await store.UpdateAsync(client.Id, (loaded, activeBranches) =>
+        var refused = await store.UpdateAsync(client.Id, (loaded, usage) =>
         {
-            activeBranches.Should().Be(1);
+            usage.Should().Be(new ClientUsage(ActiveBranches: 1, ActiveStaff: 0));
             loaded.Rename("Not saved");
             return Result.Failure("No.");
         }, _cancellationToken);

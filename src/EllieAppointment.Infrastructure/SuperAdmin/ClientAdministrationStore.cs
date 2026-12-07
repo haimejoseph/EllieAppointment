@@ -80,8 +80,10 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             .Select(branch => new BranchInfo(branch.Id, branch.Name, branch.Slug, branch.IsActive))
             .ToListAsync(cancellationToken);
 
+        var activeStaff = await context.Staff.CountAsync(member => member.ClientId == clientId && member.IsActive, cancellationToken);
+
         return new ClientDetails(
-            client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc,
+            client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.StaffLimit, activeStaff, client.CreatedUtc,
             client.BillingAnchor, client.PaidUntil, client.GraceDays, client.SubscriptionOn(client.LocalDate(timeProvider.GetUtcNow())),
             domains, branches);
     }
@@ -108,7 +110,7 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
         return await SaveAsync(context, cancellationToken);
     }
 
-    public async Task<Result> UpdateAsync(Guid clientId, Func<Client, int, Result> change, CancellationToken cancellationToken)
+    public async Task<Result> UpdateAsync(Guid clientId, Func<Client, ClientUsage, Result> change, CancellationToken cancellationToken)
     {
         await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
         var client = await context.Clients.SingleOrDefaultAsync(candidate => candidate.Id == clientId, cancellationToken);
@@ -117,8 +119,10 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             return Result.Failure("That client no longer exists.");
         }
 
-        var activeBranches = await context.Branches.CountAsync(branch => branch.ClientId == clientId && branch.IsActive, cancellationToken);
-        var changed = change(client, activeBranches);
+        var usage = new ClientUsage(
+            await context.Branches.CountAsync(branch => branch.ClientId == clientId && branch.IsActive, cancellationToken),
+            await context.Staff.CountAsync(member => member.ClientId == clientId && member.IsActive, cancellationToken));
+        var changed = change(client, usage);
         return changed.Succeeded ? await SaveAsync(context, cancellationToken) : changed;
     }
 

@@ -49,6 +49,7 @@ public partial class ClientDetail
     private string _currency = "";
     private int _branchLimit;
     private int _graceDays;
+    private int? _staffLimit;
     private string? _newHostname;
     private string? _ownerName;
     private string? _ownerEmail;
@@ -75,6 +76,7 @@ public partial class ClientDetail
         _currency = _client.Currency;
         _branchLimit = _client.BranchLimit;
         _graceDays = _client.GraceDays;
+        _staffLimit = _client.StaffLimit;
     }
 
     private static string AccountState(AdminAccountInfo account) => account switch
@@ -86,7 +88,7 @@ public partial class ClientDetail
     };
 
     private Task SaveSettingsAsync() =>
-        RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit, _graceDays), CancellationToken.None), "Settings saved.");
+        RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit, _graceDays, _staffLimit), CancellationToken.None), "Settings saved.");
 
     private async Task ChangeStatusAsync(ClientStatus status)
     {

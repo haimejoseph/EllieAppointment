@@ -28,6 +28,7 @@ public sealed class SuperAdminClientPagesTests(WebAppFactory app)
         var details = await browser.GetPageAsync($"/super/clients/{client.Client.Id}");
         details.Should().Contain("Bella Salon").And.Contain(client.Hostname).And.Contain("Main").And.Contain("Invite the owner");
         details.Should().Contain("Back to clients").And.Contain("Cancel</span>");
+        details.Should().Contain("Staff limit").And.Contain("Active staff now: 0.");
 
         (await browser.GetPageAsync("/super/clients/new")).Should().Contain("Add client");
     }

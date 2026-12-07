@@ -4,9 +4,16 @@ using EllieAppointment.Domain.Clients;
 
 namespace EllieAppointment.Application.SuperAdmin;
 
-public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit, int GraceDays);
+/// <param name="ClientId">The client.</param>
+/// <param name="Name">The business name.</param>
+/// <param name="TimeZone">An IANA time zone.</param>
+/// <param name="Currency">A three-letter currency code.</param>
+/// <param name="BranchLimit">How many active branches the plan allows.</param>
+/// <param name="GraceDays">Days after the paid-until date before the client counts as overdue.</param>
+/// <param name="StaffLimit">How many active staff the plan allows, or null for no limit.</param>
+public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit, int GraceDays, int? StaffLimit);
 
-/// <summary>The super-admin's changes to a client: name, region, branch limit, grace days, and status.</summary>
+/// <summary>The super-admin's changes to a client: name, region, branch and staff limits, grace days, and status.</summary>
 public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAuditLog audit)
 {
     public async Task<Result> UpdateAsync(UpdateClientRequest request, CancellationToken cancellationToken)
@@ -37,18 +44,30 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAud
             return Result.Failure($"Grace days must be between 0 and {Client.MaxGraceDays}.");
         }
 
-        var result = await store.UpdateAsync(request.ClientId, (client, activeBranches) =>
+        if (!Client.IsValidStaffLimit(request.StaffLimit))
         {
-            if (request.BranchLimit < activeBranches)
+            return Result.Failure($"The staff limit is empty (no limit) or between 1 and {Client.MaxStaffLimit}.");
+        }
+
+        var result = await store.UpdateAsync(request.ClientId, (client, usage) =>
+        {
+            if (request.BranchLimit < usage.ActiveBranches)
             {
                 return Result.Failure(
-                    $"This client has {activeBranches} active branches. Deactivate branches first, or keep the limit at {activeBranches} or more.");
+                    $"This client has {usage.ActiveBranches} active branches. Deactivate branches first, or keep the limit at {usage.ActiveBranches} or more.");
+            }
+
+            if (request.StaffLimit < usage.ActiveStaff)
+            {
+                return Result.Failure(
+                    $"This client has {usage.ActiveStaff} active staff. Keep the limit at {usage.ActiveStaff} or more, or ask the client to deactivate staff first.");
             }
 
             client.Rename(request.Name);
             client.ChangeRegion(request.TimeZone, currency);
             client.SetBranchLimit(request.BranchLimit);
             client.SetGraceDays(request.GraceDays);
+            client.SetStaffLimit(request.StaffLimit);
             return Result.Success;
         }, cancellationToken);
 
@@ -57,7 +76,7 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAud
             await audit.RecordAsync(
                 request.ClientId,
                 AuditActions.ClientUpdated,
-                $"Saved settings: name {request.Name.Trim()}, {request.TimeZone}, {currency}, branch limit {request.BranchLimit}, {request.GraceDays} grace days.",
+                $"Saved settings: name {request.Name.Trim()}, {request.TimeZone}, {currency}, branch limit {request.BranchLimit}, staff limit {request.StaffLimit?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}, {request.GraceDays} grace days.",
                 request.ClientId,
                 cancellationToken);
         }

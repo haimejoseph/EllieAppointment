@@ -21,7 +21,7 @@ internal sealed class FakeClientStore : IClientAdministrationStore
     public Task<ClientDetails?> GetAsync(Guid clientId, CancellationToken cancellationToken) =>
         Task.FromResult(Clients.SingleOrDefault(client => client.Id == clientId) is { } client
             ? new ClientDetails(
-                client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.CreatedUtc,
+                client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.StaffLimit, ActiveStaff, client.CreatedUtc,
                 client.BillingAnchor, client.PaidUntil, client.GraceDays, SubscriptionState.Paid, [], [])
             : null);
 
@@ -39,9 +39,12 @@ internal sealed class FakeClientStore : IClientAdministrationStore
         return Task.FromResult(Result.Success);
     }
 
-    public Task<Result> UpdateAsync(Guid clientId, Func<Client, int, Result> change, CancellationToken cancellationToken) =>
+    /// <summary>The active staff every client has, for limit checks.</summary>
+    public int ActiveStaff { get; set; }
+
+    public Task<Result> UpdateAsync(Guid clientId, Func<Client, ClientUsage, Result> change, CancellationToken cancellationToken) =>
         Task.FromResult(Clients.SingleOrDefault(client => client.Id == clientId) is { } client
-            ? change(client, Branches.Count(branch => branch.ClientId == clientId && branch.IsActive))
+            ? change(client, new ClientUsage(Branches.Count(branch => branch.ClientId == clientId && branch.IsActive), ActiveStaff))
             : Result.Failure("That client no longer exists."));
 
     public Task<Result> UpdateDomainsAsync(Guid clientId, Func<ClientDomainSet, Result> change, CancellationToken cancellationToken)
