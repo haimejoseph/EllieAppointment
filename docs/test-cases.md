@@ -1,0 +1,483 @@
+# Test cases
+
+Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
+delivered is in [phase-output.md](phase-output.md).
+
+- **Phases 0 to 2 are built.** Their tests have exact steps and expected results.
+- **Phases 3 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
+  when each phase is finished.
+
+**How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
+you like). Run the tests of a phase in order: later ones use data from earlier ones.
+
+---
+
+## Before you start
+
+### Automated tests first
+Run this with Docker Desktop open and the app stopped. Do the manual tests only when everything passes.
+
+```
+dotnet build
+dotnet test
+```
+
+### Start the app
+
+```
+docker compose up -d db
+dotnet run --project src/EllieAppointment.Web
+```
+
+On a fresh clone, run `pwsh scripts/dev-setup.ps1` first.
+
+### Addresses
+
+| Address | Who uses it |
+|---|---|
+| `http://localhost:5000` | Opens the super-admin sign-in (development only) |
+| `http://admin.localhost:5000/super/login` | Super-admin sign-in |
+| `http://admin.localhost:5000/admin/login` | Owner and branch manager sign-in |
+| `http://demo1.localhost:5000` | Demo Beauty Salon (one branch: Makati) |
+| `http://demo2.localhost:5000` | Demo Dental Clinic (two branches: Quezon City, Cebu) |
+
+### Things to know
+- **Emails are not really sent locally.** Each one is saved in `src/EllieAppointment.Web/App_Data/emails/`. File names
+  are in UTC (8 hours behind Manila). "Open the email" below means opening the newest file there in a browser.
+- **Use three browsers** (for example Chrome for the super-admin, Edge for the owner, Firefox for the manager). They
+  share one sign-in cookie per browser, so one browser can hold only one person.
+- **An authenticator app** (Google or Microsoft Authenticator) on a phone with the correct time.
+- **Files for the receipt tests:** a small PDF, a small JPG or PNG, a text file renamed to `fake.pdf`, and a PDF or
+  image larger than 5 MB.
+
+### Test accounts
+
+| Person | Email | Business |
+|---|---|---|
+| Super-admin | your own | none |
+| Bella owner | `bella.owner@example.com` | Bella Salon |
+| Bella manager | `bella.manager@example.com` | Bella Salon |
+| Demo1 owner | `demo1.owner@example.com` | Demo Beauty Salon |
+
+If Bella Salon already exists from an earlier run, use a new name and new emails (Bella Salon 2, and so on).
+
+### Start over with an empty database (optional)
+This **deletes all local data**, including your super-admin account. Stop the app first.
+
+```
+docker compose down -v
+pwsh scripts/dev-setup.ps1
+```
+
+---
+
+## Known issues
+Found while preparing these tests and not fixed yet. The tests listed here are expected to fail.
+
+| Issue | Test |
+|---|---|
+| Too many sign-in tries correctly answers error 429, but the page says "Not found" instead of "too many tries". | P2-SEC-02 |
+| A damaged invite or password link (its `userId` is not a valid ID) shows a server error instead of "This link is not valid". | P2-PWD-07 |
+| The lockout message says you can also reset your password, but a reset does not end the lockout. (Found by reading the code.) | P2-SEC-03 |
+| On a client's page, any other action (recording a payment, verifying a domain) drops unsaved Settings edits. (Found by reading the code.) | P2-CLI-14 |
+
+---
+
+## Phase 0: Setup and skeleton
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P0-01 | On a fresh clone: run `pwsh scripts/dev-setup.ps1`. | Ends with "Ready. Start the app with: ..." and no errors. | |
+| P0-02 | Run `dev-setup.ps1` again. | Succeeds again; existing data is still there. | |
+| P0-03 | Run `dotnet build`. | 0 warnings, 0 errors. | |
+| P0-04 | Run `dotnet test` with Docker open. | Every test passes, none skipped. | |
+| P0-05 | Start the app and open `http://localhost:5000/health`. | `Healthy`. | |
+| P0-06 | Run `docker compose stop db`, refresh `/health`, then run `docker compose start db`. | `Unhealthy` with no database details, then `Healthy` again without restarting the app. | |
+| P0-07 | In VS Code, start "EllieAppointment.Web" from Run and Debug. | The database starts, the app builds, and the browser opens. | |
+| P0-08 | Run `git ls-files .env "*App_Data*"`. | Prints nothing: passwords, emails, and receipts are not in the repo. | |
+| P0-09 | Run `dotnet list package --vulnerable --include-transitive`. | Every project: "no vulnerable packages". | |
+| P0-10 | Push `develop` to Azure Repos. | The pipeline runs by itself: secret scan, vulnerable-package check, build, and tests are green, and test results show in the run. | |
+
+---
+
+## Phase 1: Client foundation
+
+### Addresses
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P1-ADR-01 | Open `http://demo1.localhost:5000`. | "Demo Beauty Salon". | |
+| P1-ADR-02 | Open `http://demo2.localhost:5000`. | "Demo Dental Clinic". | |
+| P1-ADR-03 | Open `http://DEMO1.localhost:5000` and `http://demo1.localhost.:5000`. | Both show "Demo Beauty Salon". | |
+| P1-ADR-04 | Open `http://nobody.localhost:5000`. | "Not found". | |
+| P1-ADR-05 | Open `http://demo1.localhost:5000/no-such-page`. | "Not found". | |
+| P1-ADR-06 | In a private window, open `http://localhost:5000`. | Goes to the super-admin sign-in. | |
+| P1-ADR-07 | In a private window, open `http://admin.localhost:5000`. | Goes to the owner sign-in. | |
+| P1-ADR-08 | Open `http://127.0.0.1:5000/health`, then `http://127.0.0.1:5000/`. | `Healthy`; then "Not found". | |
+| P1-ADR-09 | Open `/admin`, `/admin/login`, and `/super/login` on `demo1.localhost:5000`. | "Not found" for all three: a client's site never shows sign-in. | |
+
+### One client's data never reaches another
+These run as the app's own database logins. Run each as one line.
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P1-ISO-01 | Run command A below (no client set). | `0`: with no client, nothing is visible. | |
+| P1-ISO-02 | Run command B (client set to demo1). | Only `Makati`. No Quezon City or Cebu. | |
+| P1-ISO-03 | Run command C (demo1 tries to rename every branch). | `UPDATE 1`: only its own branch, then `ROLLBACK`. | |
+| P1-ISO-04 | Run command D (the app login reads payments). | "permission denied for table payments". | |
+
+```
+# A
+docker compose exec db psql -U postgres -d ellieappointment_local -c "SET ROLE ellieappointment_local_app" -c "SELECT count(*) FROM branches"
+# B
+docker compose exec db psql -U postgres -d ellieappointment_local -c "SELECT set_config('app.client_id', (SELECT id::text FROM clients WHERE slug = 'demo1'), false)" -c "SET ROLE ellieappointment_local_app" -c "SELECT name FROM branches"
+# C
+docker compose exec db psql -U postgres -d ellieappointment_local -c "SELECT set_config('app.client_id', (SELECT id::text FROM clients WHERE slug = 'demo1'), false)" -c "SET ROLE ellieappointment_local_app" -c "BEGIN" -c "UPDATE branches SET name = 'changed'" -c "ROLLBACK"
+# D
+docker compose exec db psql -U postgres -d ellieappointment_local -c "SET ROLE ellieappointment_local_app" -c "SELECT count(*) FROM payments"
+```
+
+### Demo data
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P1-DEM-01 | Restart the app twice, then open Clients in the super-admin area. | demo1 and demo2 appear once each. | |
+
+---
+
+## Phase 2: Authentication, admin shell, and client billing
+
+### First super-admin
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-SUP-01 | With the app stopped: `dotnet run --project src/EllieAppointment.Web -- create-super-admin you@example.com "Your Name"`. | Prints a link that works for 3 hours. | |
+| P2-SUP-02 | Run it again with the same email. | Refused with an "already taken" message. | |
+| P2-SUP-03 | Run it without an email. | Prints how to use it. | |
+| P2-SUP-04 | Start the app, open the link, and set an 11-character password. | "Use at least 12 characters." | |
+| P2-SUP-05 | Enter two different passwords. | "The two passwords are not the same." | |
+| P2-SUP-06 | Set a valid password. | Goes to the super-admin sign-in with "Your password is set." | |
+| P2-SUP-07 | Sign in. Before setting up the authenticator, open `/super/clients`. | Not shown; you are sent to the authenticator setup. | |
+| P2-SUP-08 | Enter a wrong code on the setup page. | "That code is not correct." | |
+| P2-SUP-09 | Scan the QR code and enter the right code. | 10 recovery codes are shown, then "I have saved them. Continue" opens the home page. Save the codes. | |
+
+### Sign-in and sign-out
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-SIG-01 | Sign out, then sign in again. | Asks for the authenticator code, then shows "Welcome, (your name)". | |
+| P2-SIG-02 | Enter a wrong authenticator code. | "That code is not correct." | |
+| P2-SIG-03 | Use "Lost your phone? Use a recovery code" with a saved code. | Signs in. | |
+| P2-SIG-04 | Sign out and use the same recovery code again. | Refused: "not correct or was already used". | |
+| P2-SIG-05 | Try a wrong password, then an unknown email. | The same message for both: "The email or password is not correct." | |
+| P2-SIG-06 | Enter the super-admin's email and password at `/admin/login`. | "The email or password is not correct." | |
+| P2-SIG-07 | Signed out, open `/super/payments`. After sign-in, look where you land. | Sign-in first, then Payments. | |
+| P2-SIG-08 | Sign out, then press the browser's Back button and click a menu item. | Asks you to sign in. | |
+| P2-SIG-09 | Signed in as super-admin, open `/admin`. | "No access". | |
+| P2-SIG-10 | Open the super-admin home and use its Clients, Payments, and Audit log buttons. | Each opens its page. | |
+
+### Forgotten password
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-PWD-01 | From `/super/login`, "Forgot your password?", enter your email, send. | "If an account exists for that email...", and one new email. | |
+| P2-PWD-02 | Click "Back to sign-in" on that page. | The super-admin sign-in. From `/admin/login` it returns to the owner sign-in. | |
+| P2-PWD-03 | Ask for an unknown email. | The same message, and no new email. | |
+| P2-PWD-04 | Ask twice. Use the second email's link to set a password. | Works; you can sign in with the new password and an authenticator code. | |
+| P2-PWD-05 | Open the first email's link and try to set a password. | "This link is not valid or has expired." | |
+| P2-PWD-06 | While signed in on browser 1, reset the password from browser 2. Wait a minute and click something in browser 1. | Browser 1 is signed out. | |
+| P2-PWD-07 | Open `http://admin.localhost:5000/account/set-password?userId=x&code=y`. | "This link is not valid or has expired." (**Known issue**) | |
+
+### Clients
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-CLI-01 | Clients > Add client. Type the name "Bella Salon". | The subdomain fills in as `bella-salon`. | |
+| P2-CLI-02 | Click Cancel. | Back to the list; nothing was added. | |
+| P2-CLI-03 | Add "Bella Salon" with branch limit 2, first branch "Main", and the Bella owner's name and email. | "Bella Salon was added." and its page opens. One invite email. `http://bella-salon.localhost:5000` shows "Bella Salon". | |
+| P2-CLI-04 | Look at Subscription on its page. | "Paid until" is 14 days after today, and the billing day is the same day of the month. | |
+| P2-CLI-05 | Add a client with subdomain `bella-salon`. | "...already used by another client." | |
+| P2-CLI-06 | Add a client with subdomain `admin`. | "...is reserved. Choose another." | |
+| P2-CLI-07 | Add a client with subdomain `bella_salon!`. | Refused: lowercase letters, digits, and hyphens only. | |
+| P2-CLI-08 | Add a client with an empty name; then with currency `PESOS` or `P1`. | Refused with a clear message (the currency box may stop you at 3 letters). | |
+| P2-CLI-09 | Add a client with only the owner's name, no email. | Refused: enter the owner's email, or leave both empty. | |
+| P2-CLI-10 | Search by name, by subdomain, and filter by status. Clear the search. | The list matches each time, and clearing shows all. | |
+| P2-CLI-11 | On Bella's page, use "Back to clients". | The client list. | |
+| P2-CLI-12 | Change the name, click Cancel in Settings, and open Bella again. | The old name is still there. | |
+| P2-CLI-13 | Change the name, time zone, and grace days, click Save, and refresh. | The changes are kept, and the public site shows the new name. Change the name back. | |
+| P2-CLI-14 | Change the name without saving, then add a domain further down the page. | The unsaved name is still in the box. (**Known issue**) | |
+| P2-CLI-15 | When Bella has 2 active branches (after P2-BRA-02), set the branch limit to 1 and Save. | Refused with an explanation. | |
+| P2-CLI-16 | Open `/super/clients/11111111-1111-1111-1111-111111111111`. | "This client does not exist." | |
+
+### Client addresses (domains)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-DOM-01 | On Bella's page add `bella-test.com`. | Listed as "Not verified". | |
+| P2-DOM-02 | Run `curl.exe -H "Host: bella-test.com" http://localhost:5000/`. | "Not found": unverified addresses are not served. | |
+| P2-DOM-03 | Mark verified, then run the same command. | The page contains "Bella Salon". | |
+| P2-DOM-04 | Make main. | `bella-test.com` is Main; the subdomain is no longer Main and gets a Remove button. | |
+| P2-DOM-05 | Make the subdomain main again, then Remove `bella-test.com` and confirm. | Removed from the list. | |
+| P2-DOM-06 | Add `http://bella.com/page`. | Refused: without http:// or a path. | |
+| P2-DOM-07 | Add `other.localhost`. | Refused: product addresses cannot be added here. | |
+| P2-DOM-08 | Add `shared-test.com` to Bella, then to demo1. Remove it from Bella afterwards. | Refused for demo1: already used by another client. | |
+
+### Payments and receipts
+On Bella's page. "T" is the trial's end date from P2-CLI-04.
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-PAY-01 | Click Record payment with amount 0. | "Enter the amount received, more than 0..." | |
+| P2-PAY-02 | Set the paid date a week in the future. | "The payment date cannot be in the future." | |
+| P2-PAY-03 | Record 1 month with a reference, notes, and the PDF receipt. | "The payment was recorded." Paid until is T plus 1 month. | |
+| P2-PAY-04 | Click the receipt icon. | Downloads the same file. | |
+| P2-PAY-05 | Correct it to 2 months. | Paid until is T plus 2 months, and it is marked "(corrected)". | |
+| P2-PAY-06 | Record a second payment of 1 month dated yesterday. | Paid until is T plus 3 months; the two periods follow each other with no gap or overlap. | |
+| P2-PAY-07 | Void the second payment without a reason. | "Say why the payment is voided..." | |
+| P2-PAY-08 | Void it with a reason. | Greyed out with the reason, still listed; paid until is T plus 2 months again. | |
+| P2-PAY-09 | Open Correct or Void on the first payment and click Cancel. | Nothing changes. | |
+| P2-PAY-10 | Replace the receipt with the JPG or PNG, then download it. | "The receipt was saved."; the new file downloads. | |
+| P2-PAY-11 | Attach `fake.pdf` (a renamed text file). | "A receipt must be a PDF, JPG, or PNG file of at most 5 MB." | |
+| P2-PAY-12 | Attach the file over 5 MB. | The same message. | |
+| P2-PAY-13 | Copy a receipt's link. Open it signed out, then signed in as the Bella owner. | Signed out: sign-in page. Owner: "No access". Never the file. | |
+| P2-PAY-14 | Record a payment with notes `=1+1` and a reference with `ñ`. Click CSV on Bella's page and open it in Excel. | Only Bella's payments, voided ones marked. Notes show as text, not 2, and `ñ` is correct. Void this payment afterwards. | |
+| P2-PAY-15 | Payments page > Export all payments (CSV). | Every client's payments. | |
+| P2-PAY-16 | Payments page: click each filter. | Counts match the lists; suspended and cancelled clients are only in their own lists and in All. | |
+
+### Subscription states and overdue
+Use demo2 **without any payments**. No screen moves dates, so run this command with a different `N` each time, then
+refresh the Payments page:
+
+```
+docker compose exec db psql -U postgres -d ellieappointment_local -c "UPDATE clients SET billing_anchor = current_date + (N), paid_until = current_date + (N), overdue_flagged_on = NULL WHERE slug = 'demo2'"
+```
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-SUB-01 | `N` = 14 | Paid | |
+| P2-SUB-02 | `N` = 5 | Due soon | |
+| P2-SUB-03 | `N` = -3 | In grace days | |
+| P2-SUB-04 | `N` = -30, restart the app, and wait 2 minutes. | Overdue, one email "1 client is overdue" to the super-admin, and an audit entry by System. | |
+| P2-SUB-05 | Open `http://demo2.localhost:5000`. | Still works: overdue never suspends by itself. | |
+| P2-SUB-06 | Restart the app and wait 2 minutes. | No second email. | |
+| P2-SUB-07 | Record 2 months for demo2. | Paid. The new date is 2 months after the billing day, not after today. | |
+| P2-SUB-08 | Void that payment. | Overdue again. Restarting the app and waiting 2 minutes flags and emails it again. | |
+| P2-SUB-09 | Clean up: `N` = 14. | Paid. | |
+
+### Owner account
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-OWN-01 | In browser 2, open the Bella invite email, set a password, sign in, and set up the authenticator. | The owner area opens with "Bella Salon" in the top bar and only Bella's branches. | |
+| P2-OWN-02 | Open the same invite link and set a password again. | "This link is not valid or has expired." | |
+| P2-OWN-03 | On Bella's page as super-admin, look at Admin accounts. | Owner, "Active". "Invite the owner" is gone: one owner per client. | |
+| P2-OWN-04 | On demo2's page, invite an owner with the **Bella** owner's email. | "...already has an account. An email can belong to one business only." | |
+| P2-OWN-05 | On demo1's page, invite the demo1 owner. Click Resend invite. | Two invite emails; the state is "Invite not accepted yet". | |
+| P2-OWN-06 | As Bella's owner, open `/super` and `/super/payments`. | "No access". | |
+| P2-OWN-07 | Enter the owner's email and password at `/super/login`. | "The email or password is not correct." | |
+| P2-OWN-08 | As super-admin, Reset authenticator for the Bella owner. Within a minute click something in browser 2. | The owner is signed out and gets an email "Your authenticator was reset". The next sign-in asks for setup again. | |
+
+### Two businesses kept apart
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-ISO-01 | Accept the demo1 invite in a private window and sign in. | "Demo Beauty Salon", the Makati branch, no Bella branches, and no Bella managers. | |
+| P2-ISO-02 | With Bella's owner in one browser and demo1's in another, refresh Branches and Branch managers in both a few times. | Each always sees only their own. | |
+| P2-ISO-03 | Signed in as Bella's owner, open `http://demo1.localhost:5000`. | Demo Beauty Salon's public page; nothing of Bella. | |
+
+### Branches (as Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-BRA-01 | Add branch with an empty name; then with the email `abc`. | "Enter the branch name..."; "Check the email address." | |
+| P2-BRA-02 | Add "Makati" with address, phone, and email. | Listed as Active. | |
+| P2-BRA-03 | Add a third branch. | Refused: the branch limit is reached. | |
+| P2-BRA-04 | Edit Makati's name and address; refresh. | Changes are kept. | |
+| P2-BRA-05 | Edit Makati and give it Main's web address part (`main`). | Refused. | |
+| P2-BRA-06 | Open Edit, change something, and click Cancel. | Nothing changes. | |
+| P2-BRA-07 | Deactivate Makati and confirm. | Inactive. | |
+| P2-BRA-08 | Deactivate Main. | "A business needs at least one active branch." | |
+| P2-BRA-09 | With Makati inactive, add "Cebu", then reactivate Makati. | Cebu is added; reactivating is refused by the limit. | |
+| P2-BRA-10 | Deactivate Cebu, then reactivate Makati. | Makati is active. | |
+
+### Branch managers
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-MGR-01 | As the owner, invite a manager with no branch ticked. | Refused. | |
+| P2-MGR-02 | Invite with the Bella owner's email. | "...already has an account..." | |
+| P2-MGR-03 | Invite the Bella manager for Makati only. | "An invite was sent..."; state "Invite not accepted yet". | |
+| P2-MGR-04 | Click Resend invite. | One more email. | |
+| P2-MGR-05 | In browser 3, accept the invite, set up the authenticator, and sign in at `/admin/login`. | Sees **only Makati**. The menu has only Home. | |
+| P2-MGR-06 | As the manager, open `/admin/branches`, `/admin/managers`, and `/super`. | "No access" for all three. | |
+| P2-MGR-07 | The owner changes the manager's branches to Main and Makati. The manager refreshes. | Sees both. | |
+| P2-MGR-08 | The owner unticks every branch and saves. | Refused. | |
+| P2-MGR-09 | The owner clicks Remove and confirms while the manager is signed in. Wait a minute, then click something as the manager. | The manager is signed out, cannot sign in, and is gone from the list. | |
+| P2-MGR-10 | Invite the same email again. | Works: a new invite email. | |
+
+### Suspend, cancel, and reactivate
+Keep Bella's owner signed in on an open page in browser 2.
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-STA-01 | As super-admin, click Suspend on Bella, then Cancel in the question. | Still Active. | |
+| P2-STA-02 | Suspend and confirm. Open Bella's public site. | "This site is temporarily unavailable". | |
+| P2-STA-03 | Wait a minute and click something as the owner. | Signed out. | |
+| P2-STA-04 | The owner signs in with the right password. | "Your business's account is not active right now..." | |
+| P2-STA-05 | The owner tries a wrong password. | Only "The email or password is not correct." | |
+| P2-STA-06 | Open demo1's public site. | Works as usual. | |
+| P2-STA-07 | Reactivate. | The site is back and the owner can sign in. Branches, managers, and payments are all still there. | |
+| P2-STA-08 | Mark cancelled, check the site and sign-in, then Reactivate. | Blocked the same way, then everything is back. | |
+
+### Audit log
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-AUD-01 | Open Audit log. | Entries for the sign-ins, clients, domains, payments, invites, branches, and status changes above, with the right person, client, and Manila time. | |
+| P2-AUD-02 | Look at Recent activity on Bella's page. | Only Bella's entries. | |
+| P2-AUD-03 | Run the command below (even the app's strongest login tries to change an entry). | "permission denied for table audit_log". | |
+
+```
+docker compose exec db psql -U postgres -d ellieappointment_local -c "SET ROLE ellieappointment_local_system" -c "UPDATE audit_log SET summary = 'changed'"
+```
+
+### Security and screen checks
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P2-SEC-01 | As a test owner, enter a wrong password 5 times, then the right one. | "Too many attempts. This account is locked for 15 minutes..."; the super-admin sees "Locked for a few minutes". Works again after 15 minutes. | |
+| P2-SEC-02 | Submit the sign-in form more than 20 times in one minute. | Refused with a "too many tries" message; works again a minute later. (**Known issue**) | |
+| P2-SEC-03 | While an account is locked, reset its password by email and sign in. | Signs in, as the message promises. (**Known issue**) | |
+| P2-SEC-04 | Name a client `<script>alert(1)</script>` and open its page, its site, and the audit log. | Shown as plain text; nothing pops up. Change the name back. | |
+| P2-SEC-05 | Look in `src/EllieAppointment.Web/App_Data/files/`. | Receipts sit in a folder per client ID, with random names. | |
+| P2-SEC-06 | Read the app's console output after the tests. | No passwords, codes, or link tokens. | |
+| P2-SCR-01 | Make the window phone-sized and open every admin page. | Readable, the menu opens and closes, and every button can be reached. | |
+| P2-SCR-02 | Open every sign-in page at phone size. | Readable; the QR code fits. | |
+| P2-SCR-03 | Keep an admin page open, stop the app, then start it. | A reconnecting message appears, and the page works again after reconnecting or a refresh. | |
+
+### Not practical by hand
+Time limits that need waiting: invite links (7 days), password links (3 hours), idle sessions (8 hours). Real email
+delivery is tested in Phase 7 with Resend.
+
+---
+
+## Phase 3: Services and staff (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P3-01 | The owner adds, edits, and deactivates services (name, description, duration, price, buffers). Empty names and zero durations are refused. | |
+| P3-02 | The owner switches a service on or off per branch; price and duration are the same everywhere. | |
+| P3-03 | Staff are added, edited, and deactivated, each in exactly one branch, with an optional bio. | |
+| P3-04 | A staff photo is accepted, resized, and shown; wrong types and fake extensions are refused. | |
+| P3-05 | Ticking services for a staff member is saved. | |
+| P3-06 | A manager handles staff of their own branches only, and cannot change services or prices. | |
+| P3-07 | Another business's services and staff are never visible. | |
+| P3-08 | A service that is off at a branch, or has no active qualified staff there, cannot be reserved. | |
+| P3-09 | If the optional staff limit is built, adding staff beyond it is refused. | |
+
+## Phase 4: Availability and the slot engine (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P4-01 | Branch hours can be set per day with several ranges (for example 9-12 and 1-6). | |
+| P4-02 | Staff hours and time off, including part of a day, can be set. Staff are available only when the branch is open too. | |
+| P4-03 | Days off, special hours for a date, and part-day blocks work per branch. | |
+| P4-04 | The owner applies a closed day to all branches at once; a manager cannot. | |
+| P4-05 | Appointment rules start at 2 hours' notice, 24 hours' cancellation cutoff, 60 days ahead, and 30-minute slots, and can be changed per branch. | |
+| P4-06 | Managers change hours and rules for their own branches only. | |
+| P4-07 | Slots never overlap an existing appointment or its buffers, fall outside hours, or ignore the notice and days-ahead rules. | |
+| P4-08 | "Any available" shows a slot when at least one qualified person is free, and picks the one with the fewest appointments that day. | |
+| P4-09 | Times are right in the client's time zone, including a zone with daylight saving. | |
+
+## Phase 5: Public appointments (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P5-01 | A customer picks branch, service, staff or "Any", date, and time, and fills in the form, without an account. | |
+| P5-02 | The branch step is skipped with one branch; a direct branch link preselects it. | |
+| P5-03 | Name, email, and mobile number are required; the privacy notice is shown. | |
+| P5-04 | A code arrives by email and the slot is held for 10 minutes. The right code confirms at once. | |
+| P5-05 | Wrong, expired, and too many codes are refused; resending is limited; an expired hold frees the slot. | |
+| P5-06 | Two people confirming the same staff and slot at the same time: exactly one succeeds, the other sees "slot just taken". | |
+| P5-07 | The same time with two different staff members works for both. | |
+| P5-08 | The customer gets a confirmation; the branch's managers are alerted, or the owner if there are none. | |
+| P5-09 | Changed requests (wrong branch, unqualified staff, past time) are refused. | |
+| P5-10 | Unfinished requests are saved as inquiries. | |
+| P5-11 | The home page shows hero, about, services, branches, contacts, and an appointment button. | |
+| P5-12 | The contact form reaches the chosen branch's managers, else the owner, and limits spam. | |
+| P5-13 | The whole flow works on a real phone. | |
+| P5-14 | A suspended client's site takes no appointments. | |
+
+## Phase 6: Appointment management and follow-up (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P6-01 | Day and week calendar, per-staff view, and list filters work. Managers see only their branches. | |
+| P6-02 | Cancel, reschedule, reassign within the branch, mark completed or no-show, and add a manual appointment all work. | |
+| P6-03 | Rescheduling or reassigning can never double-book. | |
+| P6-04 | Deactivating or moving staff, or deactivating a branch, is blocked while there are future appointments. | |
+| P6-05 | The customer list shows appointment history, for the manager's own branches only. | |
+| P6-06 | The private link cancels and reschedules before the cutoff and refuses after it. | |
+| P6-07 | Blocked time over appointments is refused and lists them; the customer's email suggests new times. | |
+| P6-08 | The follow-up report has the right people, filters, contacted flag, outcome, notes, and CSV; completed appointments are not in it. | |
+| P6-09 | Unfinished requests and inquiries older than 12 months are removed. | |
+| P6-10 | Only the super-admin can export a client's data, and the file holds that client only. | |
+
+## Phase 7: Notifications (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P7-01 | Each email type arrives in a real inbox (not spam) with the right text, and shows the branch name and address where it should. | |
+| P7-02 | Replying goes to the client's address. | |
+| P7-03 | A failed email is tried again and not lost; none is sent twice after a restart. | |
+| P7-04 | The reminder arrives on time, once. | |
+| P7-05 | Suspended client: the reminder has no cancel link. Cancelled client: no reminder. | |
+| P7-06 | Past appointments become Completed a day after they end, and staff can correct them. | |
+| P7-07 | The super-admin is warned at 80 emails in a day, and codes go out before other emails. | |
+
+## Phase 8: Three designs and branding (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P8-01 | All three designs look right on phone and desktop, with one and several branches. | |
+| P8-02 | The super-admin sets logo, colors, images, text, and contacts; preview does not change the live site. | |
+| P8-03 | Switching designs keeps the branding. | |
+| P8-04 | Unreadable color combinations are refused. | |
+| P8-05 | Wrong image types and oversized images are refused. | |
+| P8-06 | One client's branding never shows on another's site, and owners cannot open the design editor. | |
+
+## Phase 8b: Client posts (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P8b-01 | With the module off, the Posts page is hidden and post addresses are "Not found". | |
+| P8b-02 | Create, edit, save draft, preview, publish, unpublish, and delete work. | |
+| P8b-03 | Drafts are never public. | |
+| P8b-04 | Images over 2 MB, wrong types, fake extensions, and too many images are refused. | |
+| P8b-05 | HTML and scripts in a post do not run. | |
+| P8b-06 | One client cannot see or change another's posts; deleting a post deletes its images. | |
+
+## Phase 9: Hardening (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P9-01 | Every item on the security checklist in `CLAUDE.md` is reviewed. | |
+| P9-02 | Privacy policy and terms are published; a customer's data can be exported and deleted. | |
+| P9-03 | Logs hold no personal data and name the client on every line. | |
+| P9-04 | Errors and missing pages show friendly pages without details. | |
+| P9-05 | A backup is restored for real, including receipts and images. | |
+| P9-06 | Pages stay fast under load; cached pages never show another client's content. | |
+| P9-07 | Pages work with keyboard only and have titles and descriptions. | |
+
+## Phase 10: Deploy, custom domains, and pilot (not built yet)
+
+| ID | Must be true | Result |
+|---|---|---|
+| P10-01 | `develop` deploys only to dev and `main` only to prod, and only when tests pass. Migrations run first. | |
+| P10-02 | Dev cannot open prod's database. | |
+| P10-03 | Every address uses HTTPS, including a client's own domain. Unverified domains get no certificate. | |
+| P10-04 | No demo data on the server, and the main address shows the marketing page, not the sign-in. | |
+| P10-05 | Restarting the server does not sign everyone out, and the sign-in limit counts each visitor separately. | |
+| P10-06 | Uptime and error alerts reach you. | |
+| P10-07 | The Phase 2 tests pass on the dev server with real email. | |
+| P10-08 | A real customer of the pilot client makes an appointment on the live site. | |
