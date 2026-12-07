@@ -1,17 +1,23 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.ClientAdmin;
+using EllieAppointment.Application.Site;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
+using EllieAppointment.Domain.Availability;
 using EllieAppointment.Web.Background;
 
 namespace EllieAppointment.Web;
 
 public static class ApplicationServiceCollectionExtensions
 {
+    public const string AppointmentsSection = "Appointments";
+
     /// <summary>
     /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
     /// has no dependency-injection package. Scoped: a request or an interactive circuit gets its own.
+    /// Appointment settings come from the <c>Appointments</c> section (<c>HoldMinutes</c>, <c>MaxRequestsPerEmailPerHour</c>).
     /// </summary>
     public static IServiceCollection AddApplicationHandlers(this IServiceCollection services)
     {
@@ -28,6 +34,18 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ServicesHandler>();
         services.AddScoped<StaffHandler>();
         services.AddScoped<SlotFinder>();
+        services.AddSingleton<IStaffAssigner>(new FewestAppointmentsAssigner(Random.Shared));
+        services.AddSingleton(serviceProvider =>
+        {
+            var section = serviceProvider.GetRequiredService<IConfiguration>().GetSection(AppointmentsSection);
+            var defaults = new AppointmentSettings();
+            return new AppointmentSettings(
+                section.GetValue(nameof(AppointmentSettings.HoldMinutes), defaults.HoldMinutes),
+                section.GetValue(nameof(AppointmentSettings.MaxRequestsPerEmailPerHour), defaults.MaxRequestsPerEmailPerHour));
+        });
+        services.AddScoped<AppointmentRequestHandler>();
+        services.AddScoped<SiteDirectory>();
+        services.AddScoped<ContactHandler>();
         services.AddScoped<BranchScheduleHandler>();
         services.AddScoped<StaffScheduleHandler>();
         services.AddHostedService<OverdueClientsJob>();

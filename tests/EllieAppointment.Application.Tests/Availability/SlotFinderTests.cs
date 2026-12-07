@@ -101,6 +101,22 @@ public sealed class SlotFinderTests : IAsyncLifetime
             .Succeeded.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task Existing_appointments_and_their_buffers_are_busy_time()
+    {
+        _setup.Haircut.SetBuffers(0, 30);
+        var start = LocalTimes.ToUtc(LocalTimes.Zone("Asia/Manila"), _tuesday, 10 * 60);
+        var contact = new Domain.Appointments.ContactDetails("Juan", "juan@example.com", "09171234567", null);
+        await _setup.Appointments.AddHoldAsync(
+            Domain.Appointments.Appointment.Hold(_setup.Makati.Id, _setup.Ana.Id, _setup.Haircut, start, contact, "123456", TimeSpan.FromMinutes(10), ScheduleTestSetup.Now),
+            _cancellationToken);
+
+        var slots = (await Find(_setup.Makati.Id, _setup.Ana.Id)).Value!;
+
+        // 10:00-11:30 is taken; an hour plus 30 minutes of cleanup must also fit before it.
+        slots.Select(slot => slot.LocalStart.TimeOfDay.TotalHours).Should().NotContain([8.5, 9, 9.5, 10, 10.5, 11]).And.Contain([11.5, 15.5]);
+    }
+
     private Task<Domain.Result<IReadOnlyList<AvailableSlot>>> Find(Guid branchId, Guid? staffId, Guid? serviceId = null) =>
         _setup.Slots().FindAsync(new SlotQuery(branchId, serviceId ?? _setup.Haircut.Id, staffId, _tuesday, _tuesday), _cancellationToken);
 }

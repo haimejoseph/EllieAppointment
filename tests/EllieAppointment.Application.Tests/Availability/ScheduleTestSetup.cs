@@ -1,4 +1,5 @@
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Application.Tests.Appointments;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.ClientAdmin;
@@ -48,6 +49,14 @@ internal sealed class ScheduleTestSetup
 
     public FakeScheduleStore Schedule { get; }
 
+    /// <summary>Starts at <see cref="Now"/>; appointment tests move it.</summary>
+    public ManualClock Clock { get; } = new(Now);
+
+    public FakeAppointmentStore Appointments => field ??= new FakeAppointmentStore(Clock);
+
+    /// <summary>Picks the first of the tied people, so tests know who "Any available" gets.</summary>
+    public IStaffAssigner Assigner { get; set; } = new FewestAppointmentsAssigner(new FirstRandom());
+
     public SettableCurrentAdmin CurrentAdmin { get; } = new() { Admin = new CurrentAdminInfo(Guid.NewGuid(), "Olivia Owner", AccountKind.Owner) };
 
     public FakeAuditLog Audit { get; } = new();
@@ -66,7 +75,7 @@ internal sealed class ScheduleTestSetup
 
     public void SignInAsManager() => CurrentAdmin.Admin = new CurrentAdminInfo(ManagerId, "Mark Manager", AccountKind.BranchManager);
 
-    public SlotFinder Slots() => new(Catalog, Schedule, new FixedTimeProvider(Now));
+    public SlotFinder Slots() => new(Catalog, Schedule, Appointments, Assigner, Clock);
 
     public BranchScheduleHandler BranchHandler() =>
         new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Slots(), new FixedClient(ClientId), Audit, new FixedTimeProvider(Now));
@@ -85,5 +94,11 @@ internal sealed class ScheduleTestSetup
     {
         entity.AssignToClient(ClientId);
         return entity;
+    }
+
+    /// <summary>Always the lowest choice.</summary>
+    private sealed class FirstRandom : Random
+    {
+        public override int Next(int maxValue) => 0;
     }
 }

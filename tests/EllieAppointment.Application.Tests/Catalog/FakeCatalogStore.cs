@@ -36,7 +36,7 @@ internal sealed class FakeCatalogStore(Guid clientId) : ICatalogStore, IBranchSt
     }
 
     public Task<LoadedCatalog?> LoadAsync(CancellationToken cancellationToken) =>
-        Task.FromResult<LoadedCatalog?>(new LoadedCatalog(Catalog(), "PHP"));
+        Task.FromResult<LoadedCatalog?>(new LoadedCatalog(Catalog(), "PHP", "Bella Salon", "Asia/Manila"));
 
     public Task<Result> UpdateAsync(Func<ServiceCatalog, Result> change, CancellationToken cancellationToken)
     {

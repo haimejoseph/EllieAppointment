@@ -21,4 +21,6 @@ public interface ICatalogStore
 
 /// <param name="Catalog">The client's catalog.</param>
 /// <param name="Currency">The client's currency, for showing prices.</param>
-public sealed record LoadedCatalog(ServiceCatalog Catalog, string Currency);
+/// <param name="BusinessName">The client's name, for the public site and emails.</param>
+/// <param name="TimeZone">The client's IANA time zone.</param>
+public sealed record LoadedCatalog(ServiceCatalog Catalog, string Currency, string BusinessName, string TimeZone);

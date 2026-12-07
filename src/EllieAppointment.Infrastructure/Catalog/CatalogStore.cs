@@ -61,7 +61,7 @@ internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFact
     private async Task<LoadedCatalog?> LoadAsync(AppDbContext context, CancellationToken cancellationToken)
     {
         if (context.ClientId is not { } clientId
-            || await context.Clients.Select(client => new { client.StaffLimit, client.Currency }).SingleOrDefaultAsync(cancellationToken) is not { } client)
+            || await context.Clients.Select(client => new { client.StaffLimit, client.Currency, client.Name, client.TimeZone }).SingleOrDefaultAsync(cancellationToken) is not { } client)
         {
             return null;
         }
@@ -75,6 +75,6 @@ internal sealed class CatalogStore(IDbContextFactory<AppDbContext> dbContextFact
             await context.Staff.ToListAsync(cancellationToken),
             await context.StaffServices.ToListAsync(cancellationToken),
             await AppointmentQueries.UpcomingByStaffAsync(context, timeProvider.GetUtcNow(), cancellationToken));
-        return new LoadedCatalog(catalog, client.Currency);
+        return new LoadedCatalog(catalog, client.Currency, client.Name, client.TimeZone);
     }
 }

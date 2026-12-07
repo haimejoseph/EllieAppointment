@@ -36,31 +36,42 @@ internal sealed class AppointmentStore(IDbContextFactory<AppDbContext> dbContext
 
     public async Task<HoldOutcome> AddHoldAsync(Appointment hold, CancellationToken cancellationToken)
     {
-        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var now = timeProvider.GetUtcNow();
+        // A deadlock is retried: it means another writer's outcome was undecided, and the next try sees it.
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+            await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+            await LockStaffAsync(context, hold.StaffId, cancellationToken);
+            var now = timeProvider.GetUtcNow();
 
-        // The exclusion constraint cannot see the clock, so a hold past its time would still block the slot.
-        await context.Appointments
-            .Where(appointment => appointment.Status == AppointmentStatus.Unverified && appointment.HoldExpiresUtc <= now)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(appointment => appointment.Status, AppointmentStatus.Expired)
-                    .SetProperty(appointment => appointment.StatusChangedUtc, now),
-                cancellationToken);
+            // The exclusion constraint cannot see the clock, so a hold past its time would still block the slot.
+            await context.Appointments
+                .Where(appointment => appointment.StaffId == hold.StaffId && appointment.Status == AppointmentStatus.Unverified && appointment.HoldExpiresUtc <= now)
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(appointment => appointment.Status, AppointmentStatus.Expired)
+                        .SetProperty(appointment => appointment.StatusChangedUtc, now),
+                    cancellationToken);
 
-        context.Appointments.Add(hold);
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-            return HoldOutcome.Held;
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException
-        {
-            SqlState: PostgresErrorCodes.ExclusionViolation,
-            ConstraintName: AppointmentConfiguration.ExclusionConstraintName,
-        })
-        {
-            return HoldOutcome.SlotTaken;
+            context.Appointments.Add(hold);
+            try
+            {
+                await context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return HoldOutcome.Held;
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is PostgresException
+            {
+                SqlState: PostgresErrorCodes.ExclusionViolation,
+                ConstraintName: AppointmentConfiguration.ExclusionConstraintName,
+            })
+            {
+                return HoldOutcome.SlotTaken;
+            }
+            catch (DbUpdateException exception) when (attempt < 3 && exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected })
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
         }
     }
 
@@ -147,6 +158,19 @@ internal sealed class AppointmentStore(IDbContextFactory<AppDbContext> dbContext
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         context.Inquiries.Add(inquiry);
         await context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Makes writers of one staff member's appointments take turns until their transactions end. Without it, two
+    /// transactions inserting overlapping times can each wait for the other inside the exclusion check, which
+    /// PostgreSQL ends after a second by failing one with a deadlock instead of a clear "taken". Any code that adds
+    /// or moves appointments must take this lock first.
+    /// </summary>
+    internal static async Task LockStaffAsync(AppDbContext context, Guid staffId, CancellationToken cancellationToken)
+    {
+        var bytes = staffId.ToByteArray();
+        var key = BitConverter.ToInt64(bytes, 0) ^ BitConverter.ToInt64(bytes, 8);
+        await context.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({key})", cancellationToken);
     }
 
     /// <summary>Waits for any other change to the appointment to finish, then loads it for changing.</summary>
