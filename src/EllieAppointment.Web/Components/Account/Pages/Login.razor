@@ -40,7 +40,7 @@ else if (Notice == AccountNotices.PasswordSet)
     <button type="submit">Sign in</button>
 </EditForm>
 
-<p class="account-links"><a href="@AdminAreas.ForgotPassword">Forgot your password?</a></p>
+<p class="account-links"><a href="@ForgotPasswordUrl">Forgot your password?</a></p>
 
 @code {
     private string? _error;
@@ -60,6 +60,10 @@ else if (Notice == AccountNotices.PasswordSet)
     private string? Notice { get; set; }
 
     private bool IsSuperAdminArea => HttpContext.Request.Path.StartsWithSegments(AdminAreas.SuperHome);
+
+    private string ForgotPasswordUrl => IsSuperAdminArea
+        ? $"{AdminAreas.ForgotPassword}?ReturnUrl={Uri.EscapeDataString(AdminAreas.SuperLogin)}"
+        : AdminAreas.ForgotPassword;
 
     private string Heading => IsSuperAdminArea ? "Super-admin sign-in" : "Sign in";
 

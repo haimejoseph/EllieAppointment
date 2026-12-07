@@ -35,6 +35,34 @@ public sealed class PasswordTests(WebAppFactory app)
         (await browser.GetPageAsync("/admin")).Should().Contain("Bella Salon");
     }
 
+    [Theory]
+    [InlineData("/admin/login", "/account/forgot-password", "/admin/login")]
+    [InlineData("/super/login", "/account/forgot-password?ReturnUrl=%2Fsuper%2Flogin", "/super/login")]
+    public async Task The_forgot_password_page_leads_back_to_the_sign_in_page_it_was_opened_from(string loginPath, string forgotPath, string backPath)
+    {
+        using var browser = new AdminBrowser(app);
+
+        (await browser.GetPageAsync(loginPath)).Should().Contain($"href=\"{forgotPath}\"");
+        (await browser.GetPageAsync(forgotPath)).Should().Contain($"href=\"{backPath}\"");
+
+        // Still there after the form was sent.
+        var fields = new Dictionary<string, string> { ["Input.Email"] = $"nobody{Guid.NewGuid():N}@example.com" };
+        (await browser.SubmitForPageAsync(forgotPath, "forgot-password", fields)).Should().Contain($"href=\"{backPath}\"");
+    }
+
+    [Theory]
+    [InlineData("https%3A%2F%2Fevil.example")]
+    [InlineData("%2F%2Fevil.example")]
+    [InlineData("not-a-path")]
+    public async Task The_forgot_password_page_ignores_other_return_addresses(string returnUrl)
+    {
+        using var browser = new AdminBrowser(app);
+
+        var page = await browser.GetPageAsync($"/account/forgot-password?ReturnUrl={returnUrl}");
+
+        page.Should().Contain("href=\"/admin/login\"").And.NotContain("href=\"https://evil").And.NotContain("href=\"//evil");
+    }
+
     [Fact]
     public async Task An_unknown_email_gets_the_same_answer_and_no_email()
     {
