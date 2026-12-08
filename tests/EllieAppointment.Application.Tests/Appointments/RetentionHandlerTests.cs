@@ -1,4 +1,6 @@
 using EllieAppointment.Application.Appointments;
+using EllieAppointment.Application.Tests.Email;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Tests.Appointments;
 
@@ -14,9 +16,27 @@ public sealed class RetentionHandlerTests
     {
         var store = new RecordingStore();
 
-        await new RetentionHandler(store, new RetentionSettings(months), new FixedTimeProvider(_now)).PurgeAsync(TestContext.Current.CancellationToken);
+        await new RetentionHandler(store, new FakeOutboxStore(), new RetentionSettings(months), new FixedTimeProvider(_now)).PurgeAsync(TestContext.Current.CancellationToken);
 
         store.CreatedBefore.Should().Be(new DateTimeOffset(year, month, day, 2, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task Finished_emails_are_kept_for_30_days_and_waiting_ones_always()
+    {
+        var outbox = new FakeOutboxStore();
+        var content = new OutboxContent("ana@example.com", "Subject", "Text", "<p>Html</p>", null, null);
+        var old = OutboxEmail.Queue(null, EmailKind.Confirmation, content, _now.AddDays(-31));
+        old.MarkSent(null, _now.AddDays(-31));
+        var recent = OutboxEmail.Queue(null, EmailKind.Confirmation, content, _now.AddDays(-29));
+        recent.MarkSent(null, _now.AddDays(-29));
+        var waiting = OutboxEmail.Queue(null, EmailKind.Confirmation, content, _now.AddDays(-40));
+        outbox.Emails.AddRange([old, recent, waiting]);
+
+        var deleted = await new RetentionHandler(new RecordingStore(), outbox, new RetentionSettings(), new FixedTimeProvider(_now)).PurgeFinishedEmailsAsync(TestContext.Current.CancellationToken);
+
+        deleted.Should().Be(1);
+        outbox.Emails.Should().Equal(recent, waiting);
     }
 
     private sealed class RecordingStore : IRetentionStore

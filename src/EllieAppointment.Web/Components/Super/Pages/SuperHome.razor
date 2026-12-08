@@ -14,3 +14,27 @@
     <MudButton Href="/super/payments" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Payments">Payments</MudButton>
     <MudButton Href="/super/audit" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.History">Audit log</MudButton>
 </MudStack>
+
+@if (_emails is { } emails)
+{
+    <MudPaper Class="pa-4 mt-6" Outlined="true">
+        <MudText Typo="Typo.h6" GutterBottom="true">Emails</MudText>
+        <MudStack Row="true" Spacing="6" Wrap="Wrap.Wrap">
+            <div>
+                <MudText Typo="Typo.caption">Sent today (UTC)</MudText>
+                <MudText Typo="Typo.h5" Color="@(emails.SentToday >= emails.DailyWarningAt ? Color.Warning : Color.Default)">@emails.SentToday</MudText>
+                <MudText Typo="Typo.caption">Warning at @emails.DailyWarningAt; Resend's free plan allows 100</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.caption">Waiting to be sent</MudText>
+                <MudText Typo="Typo.h5">@emails.Waiting</MudText>
+                <MudText Typo="Typo.caption">Including retries</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.caption">Failed in the last 7 days</MudText>
+                <MudText Typo="Typo.h5" Color="@(emails.FailedRecently > 0 ? Color.Error : Color.Default)">@emails.FailedRecently</MudText>
+                <MudText Typo="Typo.caption">Not sent after every retry, or refused</MudText>
+            </div>
+        </MudStack>
+    </MudPaper>
+}
