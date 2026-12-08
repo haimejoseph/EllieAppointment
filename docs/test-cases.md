@@ -3,8 +3,8 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 4 are built.** Their tests have exact steps and expected results.
-- **Phases 5 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
+- **Phases 0 to 5 are built.** Their tests have exact steps and expected results.
+- **Phases 6 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
   when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
@@ -569,24 +569,112 @@ there by hand.
 
 ---
 
-## Phase 5: Public appointments (not built yet)
+## Phase 5: Public appointments
 
-| ID | Must be true | Result |
-|---|---|---|
-| P5-01 | A customer picks branch, service, staff or "Any", date, and time, and fills in the form, without an account. | |
-| P5-02 | The branch step is skipped with one branch; a direct branch link preselects it. | |
-| P5-03 | Name, email, and mobile number are required; the privacy notice is shown. | |
-| P5-04 | A code arrives by email and the slot is held for 10 minutes. The right code confirms at once. | |
-| P5-05 | Wrong, expired, and too many codes are refused; resending is limited; an expired hold frees the slot. | |
-| P5-06 | Two people confirming the same staff and slot at the same time: exactly one succeeds, the other sees "slot just taken". | |
-| P5-07 | The same time with two different staff members works for both. | |
-| P5-08 | The customer gets a confirmation; the branch's managers are alerted, or the owner if there are none. | |
-| P5-09 | Changed requests (wrong branch, unqualified staff, past time) are refused. | |
-| P5-10 | Unfinished requests are saved as inquiries. | |
-| P5-11 | The home page shows hero, about, services, branches, contacts, and an appointment button. | |
-| P5-12 | The contact form reaches the chosen branch's managers, else the owner, and limits spam. | |
-| P5-13 | The whole flow works on a real phone. | |
-| P5-14 | A suspended client's site takes no appointments. | |
+Customer side in a **private window** (no admin sign-in), unless a test says otherwise. Bella Salon has Main (Ana,
+Haircut with a 10-minute buffer, hours from P4) and a second branch (Ben, with Bella's manager). Use a new email of
+your own for each customer, such as `juan1@example.com`; "open the code email" means the newest file in
+`App_Data/emails/`.
+
+### Home page
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-HOM-01 | Open `http://bella-salon.localhost:5000`. | "Bella Salon" with "Make an appointment", About us, Services (Haircut "45 min · PHP 350" and the others offered somewhere), "Our branches" with both branches, and "Send us a message". | |
+| P5-HOM-02 | Open `http://demo1.localhost:5000`. | "Demo Beauty Salon", four services with prices, "Visit us" with Makati's address and phone. Nothing of Bella. | |
+| P5-HOM-03 | Open `http://admin.localhost:5000/appointment`. | "Not found": the appointment pages exist only on a business's site. | |
+
+### Make an appointment (Bella, one customer)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-APT-01 | Click "Make an appointment". | "Step 1 of 6", "Choose a branch", both branches with their addresses. | |
+| P5-APT-02 | Choose Main. | "Choose a service", "Main" under the title, only services bookable at Main. | |
+| P5-APT-03 | Choose Haircut. | "Any available" and Ana (with her photo or initial). No one from the other branch. | |
+| P5-APT-04 | Choose Ana. | A month calendar: only working days within the days ahead are links (no Sundays); the first free date is selected and its times listed. Times step by 30 minutes and none is sooner than 2 hours from now. | |
+| P5-APT-05 | Click the arrow to next month, pick a Monday, and choose 09:00. | "Your details" with Haircut, Ana, the date and 09:00. "We hold this time for 10 minutes". | |
+| P5-APT-06 | Click "Send me a code" with everything empty. | The browser asks for the required fields. | |
+| P5-APT-07 | Fill in name, email `juan1@...`, mobile `12`, tick the privacy box, and send. | "Enter a valid mobile number...". What you typed is still there. | |
+| P5-APT-08 | Mobile `0917 123 4567`, untick the privacy box, send. | "Please agree to the privacy notice...". | |
+| P5-APT-09 | Open "Privacy notice". | It names Bella Salon, the 12 months, and the Data Privacy Act of 2012. | |
+| P5-APT-10 | Tick the box and send. | "Enter your code", the masked email (`j***@...`), "We hold this time until ..." about 10 minutes from now. No name or mobile on the page. | |
+| P5-APT-11 | In another private window, open Ana's times for that Monday. | 09:00 is gone; with the 10-minute buffer, 09:30 is gone too (the Haircut and buffer end at 09:55). "Any available" still shows 09:00 if someone else at Main does Haircut. | |
+| P5-APT-12 | Open the code email. | Subject "123456 is your code for Bella Salon" (your code); the details; "within 10 minutes". | |
+| P5-APT-13 | Enter a wrong code. | "That code is not right. You can try 4 more times." | |
+| P5-APT-14 | Click "send a new code" straight away. | "We just sent a code. Please wait a minute...". After a minute it works: a new email, and the first code no longer works. | |
+| P5-APT-15 | Enter the newest code. | "Your appointment" with "Your appointment is confirmed. We emailed you...", Confirmed, the details, your name, email, and mobile. | |
+| P5-APT-16 | Open the confirmation email and click "See your appointment". | The same page. Copy its address for P5-LNK. | |
+| P5-APT-17 | Look at the emails to Bella's people. | "New appointment: Haircut ..." to the **owner** (Main has no manager), with the customer's details. | |
+
+### Second branch and alerts
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-BRA-01 | Open `http://bella-salon.localhost:5000/appointment/{the other branch's web address part}`. | Straight to its services: the direct branch link. | |
+| P5-BRA-02 | Make an appointment there with Ben and confirm it. | The alert "New appointment" goes to **Bella's manager**, not the owner. | |
+| P5-BRA-03 | On `http://demo2.localhost:5000/appointment`, choose Cebu. | Braces consultation is not listed (Quezon City only). | |
+
+### Races and holds
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-RAC-01 | In two private windows (or two browsers), open the details page of the same free time with Ana. Send the first, then the second. | The second: "Sorry, that time was just taken..." with "Choose another time". | |
+| P5-RAC-02 | Do P5-RAC-01 with "Any available" when two people at the branch do the service. | Both get a code: the second request goes to the other person. | |
+| P5-RAC-03 | Hold a time and do not enter the code. After 10 minutes, open the code page. | "This request has expired. Please choose a time again." The time is offered again. | |
+| P5-RAC-04 | Hold a time and enter a wrong code 5 times. | The fifth: "That code was wrong too many times, so we released the time..."; the time is offered again. | |
+| P5-RAC-05 | Send 5 requests with the same email within an hour, then a sixth. | The sixth: "We have sent several codes to this email address in the last hour...". | |
+
+### Changed addresses
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-TAM-01 | On a details page, change the time in the address to `T22:00` (after closing). | "Sorry, that time is no longer free..." and no form. | |
+| P5-TAM-02 | Change it to a date last week. | The same. | |
+| P5-TAM-03 | Replace Ana's ID in the address with Ben's (another branch). | "Not found". | |
+| P5-TAM-04 | Open `/appointment/nowhere`. | "Not found". | |
+
+### Private link
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-LNK-01 | Open the link from P5-APT-16 in a normal (non-private) window. | The appointment page; it works without signing in. | |
+| P5-LNK-02 | Change one letter of the token. | "Not found". | |
+| P5-LNK-03 | Open the same path on `http://demo1.localhost:5000`. | "Not found": a link works only on its own business's site. | |
+
+### Contact form
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-CON-01 | On Bella's home page, send a message without choosing a branch. | The browser asks for the branch (or "Choose the branch your message is for."). | |
+| P5-CON-02 | Choose the other branch, fill in the rest, tick the privacy box, send. | "Thank you. Your message was sent..."; refreshing does not send it again. The email "New message from ..." goes to Bella's manager; replying goes to the visitor. | |
+| P5-CON-03 | On demo1's home page, send a message. | No branch list (one branch). The email goes to demo1's owner. | |
+| P5-CON-04 | Use `<b>bold</b>` as the message. | The email shows it as plain text. | |
+
+### Spam limits
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-SPM-01 | Fill in the contact form but leave the privacy box unticked, and send it 11 times within a minute. | The first 10: "Please agree to the privacy notice...". The 11th shows "Too many tries". A minute later it works again. | |
+
+### Suspended business
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-SUS-01 | Open a details page on Bella's site. As super-admin, suspend Bella. Send the form. | "This site is temporarily unavailable"; no code email. The home page and private links show the same. Reactivate Bella. | |
+
+### Phone
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P5-PHN-01 | In Chrome or Edge, press F12 and turn on the phone view (device toolbar), choose a phone, and make one appointment end to end on demo1. | Every step fits the screen without sideways scrolling; times and buttons are easy to tap. | |
+| P5-PHN-02 | Once the dev environment has a real address (Phase 10), make one appointment on a real phone. | As P5-PHN-01, and the code field opens the number keyboard. The app finds the business by its address, so a phone cannot use the `*.localhost` addresses. | |
+
+### Not practical by hand
+Covered by automated tests: two requests for the same person and time sent at the very same moment (exactly one
+wins), "Any available" under parallel requests, parallel wrong codes keeping the attempt limit, buffers that touch but
+do not overlap, the honeypot field, and another business's service or staff ID in an address.
+
+---
 
 ## Phase 6: Appointment management and follow-up (not built yet)
 

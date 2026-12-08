@@ -608,3 +608,159 @@ and time off that have not ended.
 `1c34add` slot engine with time zone handling and staff assignment · `4fb192e` schedule tables with client isolation ·
 `ac44ca2` schedule handlers with branch access, and the slot finder · `b2b113d` admin pages for hours, closed days,
 blocked time, rules, and staff time off · `4288548` demo hours
+
+---
+
+## Phase 5: Public guest appointment flow and double-booking protection
+
+**Finished:** 2026-12-08, on `develop`.
+
+### In short
+Customers can now **make an appointment on a business's own website**, without an account. Each client's address
+opens a home page (hero, about, services, branches, and a contact form). "Make an appointment" leads through branch,
+service, person (or "Any available"), and a calendar that shows only free times, then a short form. The customer gets
+a 6-digit code by email; the time is held for 10 minutes while they type it in, and the right code confirms the
+appointment at once. They get a confirmation email with a private link, and the branch's managers (or the owner) get
+an alert. **Two people can never get the same person at the same time**: the database itself refuses it.
+
+### What you can do now
+**1. Apply the two new migrations, then restart the app** (see "Your to-do" below). Your local database still lacks
+Phase 4's `AddSchedules` as well as Phase 5's `AddAppointments`.
+
+**2. Open a demo business's site:** `http://demo1.localhost:5000` (salon, one branch) or `http://demo2.localhost:5000`
+(dental, two branches). Locally, codes and confirmations are saved as pages in
+`src/EllieAppointment.Web/App_Data/emails/` (as in Phase 2); open the newest file to read the code or click the link.
+
+| Page | Address | What it does |
+|---|---|---|
+| Home | `/` | Hero with "Make an appointment", about, services with prices, branches with address and phone, and "Send us a message" |
+| Branch | `/appointment` | The branch list; skipped straight to the branch when there is only one |
+| Service | `/appointment/{branch}` | The branch's bookable services. This is also the **direct link for a branch** to put on social media or a flyer |
+| Person | `.../{service}` | "Any available", then each person who performs the service at that branch, with photo and bio |
+| Time | `.../{person}` | A month calendar: only dates with free times are links; pick one to see its start times. Arrows move between months, up to the branch's "days ahead" |
+| Details | `.../details?time=...` | Name, email, mobile number (required), notes, the privacy notice, and "Send me a code" |
+| Code | `/confirm/{id}` | Enter the code; "send a new code" if it did not arrive |
+| Your appointment | `/my-appointment/{private token}` | What, when, with whom, where, and how to contact the branch. The link from the confirmation email |
+
+**3. Try a race:** open the same time's details page in two browsers, send the first, then the second. The second
+says "Sorry, that time was just taken" and offers other times.
+
+### What exists in the app
+**The double-booking guard.** Think of a staff member's day as a ruler: every appointment (with its buffers) is a
+strip of tape on it. PostgreSQL refuses to stick a new strip anywhere it would overlap another strip on the same
+person's ruler, whoever tries: the website, a future admin screen, or a bug. That is an *exclusion constraint* on
+`staff_id` plus the time range (appointment and buffers), covering Unverified (held), Confirmed, Completed, and
+NoShow. Cancelled and Expired strips are peeled off. The database cannot look at a clock, so before each new hold the
+app marks holds whose 10 minutes ran out as Expired. Requests for the same person also queue for a moment (a lock per
+staff member), because two racing inserts could otherwise deadlock instead of one cleanly losing.
+
+**Nothing from the browser is trusted.** Every address part (branch, service, person) must belong to this business
+and fit together, or the page is "Not found". When the form is sent, the server works out the free times again and
+refuses a time that is not one of them (past, outside hours, too soon, too far ahead, or taken).
+
+**"Any available"** tries the free people in the assignment order from Phase 4 (fewest appointments that day, then a
+random pick). If someone takes the first person a moment earlier, it moves on to the next free person instead of
+failing.
+
+**Codes and private links.**
+- The code is 6 digits, stored only as a hash (a one-way fingerprint), so even the database cannot show it.
+- 5 wrong tries release the time. A new code can be sent at most 3 times per request, a minute apart, and the old code
+  stops working.
+- One email address can start 5 requests an hour, so nobody can flood someone else's inbox.
+- The private link is a long random token, also stored only as a hash. It works for 7 days after the appointment ends,
+  and only on that business's site. Pages with personal details or private links are not cached and do not pass
+  their address to other sites.
+- The code page shows nothing personal (only a masked email), because anyone with its address can open it.
+
+**Customers** are created only when the code proves the email address, one per email per business. **Inquiries:**
+when someone fills in the form but the time was taken before it could be held, their details are kept as an
+"appointment request" inquiry; contact-form messages are kept as "contact message" inquiries, with their branch. Both
+are for the follow-up list in Phase 6.
+
+**Spam protection.** A hidden "honeypot" field that people never see (bots fill in everything): appointment requests
+are refused, and contact messages pretend to be sent but nothing is kept or emailed. Every form post on a business's
+site counts against a limit of 10 per minute per IP address (sign-in keeps its own 20); over the limit, a short "Too
+many tries" page. Both limits are settings (`RateLimits:SiteFormPostsPerMinute`, `RateLimits:SignInPostsPerMinute`).
+The privacy notice (Data Privacy Act of 2012) must be ticked on both forms.
+
+**Who gets emails.** The customer: the code, then the confirmation with the private link (replies go to the branch's
+email). The alert "New appointment" and contact messages go to the branch's managers, or the owner when the branch
+has none (replies go to the customer). Emails are sent straight away; the retrying outbox comes in Phase 7.
+
+**Settings** (`Appointments` section): `HoldMinutes` (10) and `MaxRequestsPerEmailPerHour` (5).
+
+**Pages.** Static pages with plain links and forms, no script, so they are fast and work on any phone. Mobile first:
+one column, 48-pixel touch targets, and wider layouts from 720 pixels. The look is a neutral placeholder built on
+design tokens (CSS variables in `wwwroot/site.css`), ready for Phase 8's designs. The pages answer only on a business's
+site, never on the admin or product address.
+
+**Phase 3's leftover (3.6).** A staff member or branch with upcoming appointments can no longer be deactivated, and a
+staff member with upcoming appointments cannot be moved to another branch. Phase 6 adds the screens to reschedule or
+cancel them first.
+
+**Database.** Four new tables, each locked to its business by row-level security: `appointments`,
+`appointment_services` (one row per appointment in v1), `customers`, and `inquiries`. Foreign keys carry the business
+ID, as in Phases 3 and 4. The migration turns on PostgreSQL's built-in `btree_gist` extension, which the exclusion
+constraint needs.
+
+**No packages added.**
+
+### How it is checked
+801 tests in total (up from 693 at the end of Phase 4).
+- **Domain:** holding, codes (right, wrong, too many, too late, resend limits), the private token, status changes,
+  customers and inquiries, and the 3.6 deactivation checks.
+- **Application:** the whole request with fakes: holding and the code email, the held time leaving the free times,
+  confirmation and alerts (managers, else the owner), wrong and late codes, resending, "Any available" skipping a
+  taken person, a taken time kept as an inquiry, tampered branch/service/staff/time refused, input checks, honeypot,
+  the per-email limit; the contact form's branch choice and recipients.
+- **Real PostgreSQL:** parallel holds for the same person and time give exactly one success; the same time with two
+  people gives two; buffers cannot overlap but may touch; an expired hold frees the time; cancelled appointments free
+  it; the constraint applies to any writer; parallel "Any available" requests never double-book; parallel wrong codes
+  keep the attempt limit; business isolation for every new table.
+- **Pages over HTTP (the whole app):** the full flow from the branch step to the private page and the emails, without
+  script; wrong code then the right one; a resend too soon; a held time leaving one person's times but not another's;
+  a time taken while the form was open; tampered addresses and times (404 or "no longer free"); another business's
+  links; pages missing on the admin and product addresses; several branches; honeypot; the per-IP limit; a suspended
+  business refusing a form opened earlier; the home page and contact form (branch manager gets it, owner does not;
+  privacy consent required).
+
+### Not there yet
+- **Cancelling or rescheduling from the private link** is Phase 6 (6.5). The page says how to contact the branch.
+- **Optional Cloudflare Turnstile** (5.7) is not added. The honeypot and limits cover the basics. Turnstile needs a
+  Cloudflare account and keys, so add it if spam gets through after launch.
+- **Real emails:** emails go out through `IEmailSender` (Resend, or the local fake). Sending to real customers needs
+  your product domain verified in Resend (see "Your to-do").
+- **Posts** on the home page come with the module in Phase 8b, and the client's own text and design in Phase 8.
+- **Not tried in the running app by Claude**, for the same reason as Phase 4: the migrations are yours to review and
+  apply first. The automated HTTP tests run the whole app on a freshly migrated database.
+
+### Your to-do
+1. Read the migrations `20261207093716_AddSchedules.cs` (Phase 4) and `20261207102859_AddAppointments.cs` in
+   `src/EllieAppointment.Migrations/Migrations/`.
+2. Apply them: `pwsh scripts/dev-setup.ps1` (safe to repeat), or
+   `dotnet ef database update --project src/EllieAppointment.Migrations --startup-project src/EllieAppointment.Web`.
+3. Restart the app and go through the Phase 5 tests in `docs/test-cases.md`, including the phone view (P5-PHN-01).
+   The real-phone test (P5-PHN-02) needs a real address, so it waits for the dev deploy in Phase 10.
+4. Before real customers: buy the product domain and verify it in Resend (from the plan's "Before you start").
+
+### Notes for later phases
+- Make and change appointments only through `IAppointmentStore` (`AddHoldAsync`, `UpdateAsync`, `EnterCodeAsync`).
+  `AddHoldAsync` marks expired holds, takes the per-staff lock, and reports a lost race as `HoldOutcome.SlotTaken`
+  instead of an error. `UpdateAsync` locks the appointment row but does not catch the constraint yet, so Phase 6's
+  manual appointments, reschedule, and reassign must add the same lock and turn the refusal into a result.
+- Free times count appointments and unexpired holds as busy through `SlotFinder`; check a chosen time with
+  `SlotFinder.ChooseAsync` before saving.
+- **Phase 6:** a reschedule or reassign is a change of the time range, so it needs its own concurrency test. Use the
+  `appointment_request` and `contact_message` inquiries and the Unverified/Expired/Cancelled/NoShow appointments for
+  the follow-up report. 6.5 uses `Branch.Rules.CancellationCutoffHours`.
+- **Phase 7:** move the code, confirmation, alert, and contact emails (`AppointmentEmails`, `ContactHandler`) into the
+  outbox, with codes first. The background job can also mark stale holds Expired (the store already does it before
+  each insert).
+- **Phase 9:** the public forms are the main spam target; revisit Turnstile and the limits with real traffic. Phase
+  10's forwarded headers matter here too, because the limits use the client IP.
+
+### Commits
+`f82a147` appointments, customers, and inquiries in the domain · `1288709` appointment tables with the
+double-booking constraint · `db4c207` hold, code, and confirm appointments in the Application layer · `eed3499` rate
+limits on client sites · `8a9500a` public appointment pages · `2b8f2eb` client home page with the contact form ·
+`d28f450` suspended-site test
