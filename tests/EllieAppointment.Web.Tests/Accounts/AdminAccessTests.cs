@@ -208,7 +208,7 @@ public sealed class AdminAccessTests(WebAppFactory app)
     [Fact]
     public async Task Sign_in_attempts_are_rate_limited_per_address()
     {
-        using var limited = app.WithConfiguration(Web.Accounts.AccountsServiceCollectionExtensions.SignInRateLimitKey, "2");
+        using var limited = app.WithConfiguration(RateLimits.SignInPostsPerMinuteKey, "2");
         using var browser = new AdminBrowser(limited);
         var fields = new Dictionary<string, string> { ["Input.Email"] = "nobody@example.com", ["Input.Password"] = "whatever password" };
 

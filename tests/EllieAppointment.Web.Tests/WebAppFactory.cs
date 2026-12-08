@@ -4,7 +4,6 @@ using EllieAppointment.Tests.Shared;
 using EllieAppointment.Web.Tests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using EllieAppointment.Web.Accounts;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,7 +54,8 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 // Every test signs in from the same address; the limit itself has its own test.
-                [AccountsServiceCollectionExtensions.SignInRateLimitKey] = "100000",
+                [RateLimits.SignInPostsPerMinuteKey] = "100000",
+                [RateLimits.SiteFormPostsPerMinuteKey] = "100000",
             }));
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }

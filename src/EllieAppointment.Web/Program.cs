@@ -37,6 +37,7 @@ builder.Services.AddInfrastructure(MigrationsAssembly.Instance);
 builder.Services.AddEllieApi();
 builder.Services.AddApplicationHandlers();
 builder.Services.AddAdminAccounts(builder.Environment);
+builder.Services.AddRateLimits();
 builder.Services.AddMudServices();
 
 builder.Services.AddRazorComponents()
