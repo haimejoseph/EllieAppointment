@@ -1,0 +1,51 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Typo="Typo.body2" Class="mb-3">
+            For a walk-in or a phone call. It is confirmed at once, and the customer is emailed the confirmation with their
+            private link. The time must be in the staff member's working hours and free.
+        </MudText>
+        @if (Branches.Count > 1)
+        {
+            <MudSelect T="Guid" Value="_branchId" ValueChanged="BranchChangedAsync" Label="Branch" Class="mb-2">
+                @foreach (var branch in Branches.Where(branch => branch.IsActive))
+                {
+                    <MudSelectItem T="Guid" Value="@branch.Id">@branch.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @if (_services.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-2">No service can be booked at this branch yet. A service needs to be switched on here and performed by an active staff member.</MudAlert>
+        }
+        else
+        {
+            <MudSelect T="Guid?" Value="_serviceId" ValueChanged="ServiceChangedAsync" Label="Service" Class="mb-2">
+                @foreach (var service in _services)
+                {
+                    <MudSelectItem T="Guid?" Value="@service.Id">@service.Name (@service.DurationMinutes min)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="Guid?" Value="_staffId" ValueChanged="StaffChangedAsync" Label="Staff" Class="mb-2" Disabled="_serviceId is null">
+                <MudSelectItem T="Guid?" Value="@null">Anyone free</MudSelectItem>
+                @foreach (var member in StaffOfService)
+                {
+                    <MudSelectItem T="Guid?" Value="@member.Id">@member.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <FreeStartPicker Date="_date" DateChanged="DateChangedAsync" @bind-Time="_time" MinDate="_minDate" Starts="_starts" />
+        }
+        <MudText Typo="Typo.subtitle2" Class="mt-2">Customer</MudText>
+        <MudTextField @bind-Value="_name" Label="Name" MaxLength="Customer.MaxNameLength" />
+        <MudTextField @bind-Value="_email" Label="Email" InputType="InputType.Email" MaxLength="Customer.MaxEmailLength" />
+        <MudTextField @bind-Value="_mobile" Label="Mobile number" InputType="InputType.Telephone" MaxLength="Customer.MaxMobileLength" />
+        <MudTextField @bind-Value="_notes" Label="Notes (optional)" Lines="2" MaxLength="Appointment.MaxNotesLength" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving || _serviceId is null" OnClick="SaveAsync">Add appointment</MudButton>
+    </DialogActions>
+</MudDialog>

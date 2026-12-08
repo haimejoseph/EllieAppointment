@@ -1,0 +1,23 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Typo="Typo.body2" Class="mb-3">
+            Now: @AppointmentDisplay.When(Appointment) with @Appointment.StaffName. The new time must be in the staff member's
+            working hours and free. The customer is emailed the change.
+        </MudText>
+        <MudSelect T="Guid" Value="_staffId" ValueChanged="StaffChangedAsync" Label="Staff" Class="mb-2">
+            @foreach (var member in _staff)
+            {
+                <MudSelectItem T="Guid" Value="@member.Id">@member.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <FreeStartPicker Date="_date" DateChanged="DateChangedAsync" @bind-Time="_time" MinDate="_minDate" Starts="_starts" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Back</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save change</MudButton>
+    </DialogActions>
+</MudDialog>

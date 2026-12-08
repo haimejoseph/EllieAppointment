@@ -1,0 +1,89 @@
+.cal {
+    display: grid;
+    overflow-x: auto;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 4px;
+    background: var(--mud-palette-surface);
+}
+
+.cal-corner, .cal-title {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    background: var(--mud-palette-surface);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cal-title.today {
+    color: var(--mud-palette-primary);
+}
+
+.cal-gutter, .cal-col {
+    position: relative;
+}
+
+.cal-col {
+    border-left: 1px solid var(--mud-palette-lines-default);
+    background-color: var(--mud-palette-background-gray);
+    background-image: repeating-linear-gradient(to bottom, var(--mud-palette-lines-default) 0 1px, transparent 1px 60px);
+}
+
+.cal-hour {
+    position: absolute;
+    right: 6px;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--mud-palette-text-secondary);
+}
+
+.cal-hour:first-child {
+    transform: none;
+}
+
+.cal-open {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: color-mix(in srgb, var(--mud-palette-surface) 85%, transparent);
+}
+
+.cal-appt {
+    position: absolute;
+    z-index: 1;
+    box-sizing: border-box;
+    padding: 2px 4px;
+    border: 1px solid var(--appt-color);
+    border-left-width: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--appt-color) 14%, var(--mud-palette-surface));
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+}
+
+.cal-appt:hover, .cal-appt:focus-visible {
+    z-index: 3;
+    outline: 2px solid var(--appt-color);
+}
+
+.cal-sub {
+    display: block;
+    color: var(--mud-palette-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.cal-appt.confirmed { --appt-color: var(--mud-palette-primary); }
+.cal-appt.waiting { --appt-color: var(--mud-palette-info); border-style: dashed; }
+.cal-appt.completed { --appt-color: var(--mud-palette-success); }
+.cal-appt.noshow { --appt-color: var(--mud-palette-warning); }

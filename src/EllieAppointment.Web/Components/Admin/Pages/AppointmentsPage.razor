@@ -1,0 +1,95 @@
+@page "/admin/appointments"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using EllieAppointment.Application.Appointments
+@using EllieAppointment.Domain.Appointments
+@using EllieAppointment.Web.Components.Admin.Appointments
+
+<PageTitle>Appointments</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Appointments</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="_branches.Count == 0" OnClick="NewAsync">New appointment</MudButton>
+</MudStack>
+
+@if (_branches.Count == 0)
+{
+    <MudText>No branches are assigned to you yet. Ask the owner.</MudText>
+}
+else
+{
+    <MudPaper Elevation="0" Class="mb-4">
+        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3" AlignItems="AlignItems.End">
+            @if (_branches.Count > 1)
+            {
+                <MudSelect T="Guid?" Value="_branchId" ValueChanged="BranchChangedAsync" Label="Branch" Style="min-width:180px">
+                    <MudSelectItem T="Guid?" Value="@null">All branches</MudSelectItem>
+                    @foreach (var branch in _branches)
+                    {
+                        <MudSelectItem T="Guid?" Value="@branch.Id">@branch.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+            <MudSelect T="Guid?" Value="_staffId" ValueChanged="StaffChangedAsync" Label="Staff" Style="min-width:180px">
+                <MudSelectItem T="Guid?" Value="@null">Everyone</MudSelectItem>
+                @foreach (var member in _staff)
+                {
+                    <MudSelectItem T="Guid?" Value="@member.Id">@member.Name</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSwitch T="bool" Value="_upcoming" ValueChanged="UpcomingChangedAsync" Label="Upcoming only" Color="Color.Primary" />
+            @if (!_upcoming)
+            {
+                <MudSelect T="AppointmentStatus?" Value="_status" ValueChanged="StatusChangedAsync" Label="Status" Style="min-width:160px">
+                    <MudSelectItem T="AppointmentStatus?" Value="@null">Any status</MudSelectItem>
+                    @foreach (var (status, name) in AppointmentDisplay.Statuses)
+                    {
+                        <MudSelectItem T="AppointmentStatus?" Value="@status">@name</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudDatePicker Date="_from" DateChanged="FromChangedAsync" Label="From" DateFormat="d MMM yyyy" Style="max-width:150px" />
+                <MudDatePicker Date="_to" DateChanged="ToChangedAsync" Label="To" DateFormat="d MMM yyyy" Style="max-width:150px" />
+            }
+            <MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="Customer" Placeholder="Name, email, or mobile"
+                          DebounceInterval="400" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="min-width:220px" />
+        </MudStack>
+    </MudPaper>
+
+    @if (_list.IsTruncated)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-2">Only the first @AppointmentsHandler.ListLimit are shown. Narrow the dates or filters.</MudAlert>
+    }
+
+    <MudTable Items="_list.Appointments" Hover="true" Elevation="1" Dense="true" OnRowClick="(TableRowClickEventArgs<AppointmentView> row) => OpenAsync(row.Item!)" T="AppointmentView" Loading="_loading">
+        <HeaderContent>
+            <MudTh>When</MudTh>
+            <MudTh>Customer</MudTh>
+            <MudTh>Service</MudTh>
+            <MudTh>Staff</MudTh>
+            @if (_branches.Count > 1)
+            {
+                <MudTh>Branch</MudTh>
+            }
+            <MudTh>Status</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="When" Style="white-space:nowrap;cursor:pointer">@AppointmentDisplay.When(context)</MudTd>
+            <MudTd DataLabel="Customer">
+                @context.CustomerName
+                <MudText Typo="Typo.caption" Style="display:block">@context.CustomerMobile</MudText>
+            </MudTd>
+            <MudTd DataLabel="Service">@context.ServiceName</MudTd>
+            <MudTd DataLabel="Staff">@context.StaffName</MudTd>
+            @if (_branches.Count > 1)
+            {
+                <MudTd DataLabel="Branch">@context.BranchName</MudTd>
+            }
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="AppointmentDisplay.StatusColor(context)">@context.StatusText</MudChip>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No appointments match.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}

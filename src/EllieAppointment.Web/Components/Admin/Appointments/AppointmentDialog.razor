@@ -1,0 +1,45 @@
+<MudDialog>
+    <DialogContent>
+        @if (_appointment is null)
+        {
+            <MudAlert Severity="Severity.Warning">That appointment no longer exists or is not at one of your branches.</MudAlert>
+        }
+        else
+        {
+            var appointment = _appointment;
+            <MudStack Spacing="1">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                    <MudText Typo="Typo.h6">@AppointmentDisplay.When(appointment)</MudText>
+                    <MudChip T="string" Size="Size.Small" Color="AppointmentDisplay.StatusColor(appointment)">@appointment.StatusText</MudChip>
+                </MudStack>
+                <MudText>@appointment.ServiceName (@appointment.DurationMinutes min)@(appointment.Price is null ? "" : $", {appointment.Price}")</MudText>
+                <MudText>With @appointment.StaffName at @appointment.BranchName</MudText>
+                <MudDivider Class="my-2" />
+                <MudText Typo="Typo.subtitle2">Customer</MudText>
+                <MudText>@appointment.CustomerName</MudText>
+                <MudText Typo="Typo.body2">@appointment.CustomerEmail · @appointment.CustomerMobile</MudText>
+                @if (!string.IsNullOrWhiteSpace(appointment.Notes))
+                {
+                    <MudText Typo="Typo.body2" Style="white-space:pre-line" Class="mt-1">@appointment.Notes</MudText>
+                }
+                <MudText Typo="Typo.caption" Class="mt-2">Made @AppointmentDisplay.Created(appointment)</MudText>
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        @if (_appointment is { } shown)
+        {
+            @if (shown.IsConfirmed)
+            {
+                <MudButton Color="Color.Error" Disabled="_busy" OnClick="CancelAppointmentAsync">Cancel appointment</MudButton>
+                <MudButton Color="Color.Primary" Disabled="_busy" OnClick="MoveAsync">Change time or staff</MudButton>
+            }
+            @if (CanMark(shown))
+            {
+                <MudButton Color="Color.Warning" Disabled="_busy || shown.Status == AppointmentStatus.NoShow" OnClick="MarkNoShowAsync">No-show</MudButton>
+                <MudButton Color="Color.Success" Disabled="_busy || shown.Status == AppointmentStatus.Completed" OnClick="MarkCompletedAsync">Completed</MudButton>
+            }
+        }
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>

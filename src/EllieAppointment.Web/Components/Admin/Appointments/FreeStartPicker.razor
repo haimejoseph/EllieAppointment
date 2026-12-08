@@ -1,0 +1,25 @@
+@using EllieAppointment.Domain.Availability
+
+<MudStack Row="true" Spacing="3" AlignItems="AlignItems.End" Class="mb-2">
+    <MudDatePicker Date="Date" DateChanged="DateChangedAsync" Label="Date" MinDate="MinDate" DateFormat="ddd d MMM yyyy" />
+    <MudTextField T="string" Value="Time" ValueChanged="TimeChangedAsync" Label="Time" Placeholder="09:00" Style="max-width:110px" HelperText="Any minute" />
+</MudStack>
+@if (Starts is null)
+{
+    <MudText Typo="Typo.body2" Class="mb-2">Choose the details above to see free times.</MudText>
+}
+else if (Starts.Count == 0)
+{
+    <MudText Typo="Typo.body2" Class="mb-2">No free times on this date in the working hours. You can still type a time; it is checked when you save.</MudText>
+}
+else
+{
+    <MudText Typo="Typo.caption">Free times</MudText>
+    <MudChipSet T="string" Class="mb-2">
+        @foreach (var slot in Starts)
+        {
+            var text = AppointmentDisplay.Time(slot.LocalStart);
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(text == Time ? Color.Primary : Color.Default)" OnClick="() => TimeChangedAsync(text)">@text</MudChip>
+        }
+    </MudChipSet>
+}

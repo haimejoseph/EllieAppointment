@@ -17,6 +17,9 @@ public partial class StaffPage
     [Inject]
     private ISnackbar Snackbar { get; set; } = default!;
 
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
     private StaffList _list = new([], [], [], null, 0);
     private Guid? _branchFilter;
 
@@ -64,7 +67,27 @@ public partial class StaffPage
         var message = $"{member.Name} will no longer be offered to customers. Their details are kept, and you can reactivate them later.";
         if (await Dialogs.ShowMessageBoxAsync("Deactivate staff member?", message, yesText: "Deactivate", cancelText: "Cancel") == true)
         {
-            await RunAsync(Handler.DeactivateAsync(member.Id, CancellationToken.None), $"{member.Name} was deactivated.");
+            var result = await Handler.DeactivateAsync(member.Id, CancellationToken.None);
+            if (result.Succeeded)
+            {
+                Snackbar.Add($"{member.Name} was deactivated.", Severity.Success);
+            }
+            else
+            {
+                // The usual refusal is upcoming appointments: offer the list that clears them.
+                Snackbar.Add(result.Error!, Severity.Error, options =>
+                {
+                    options.Action = "See upcoming appointments";
+                    options.RequireInteraction = true;
+                    options.OnClick = _ =>
+                    {
+                        Navigation.NavigateTo($"/admin/appointments?staff={member.Id}&upcoming=true");
+                        return Task.CompletedTask;
+                    };
+                });
+            }
+
+            await LoadAsync();
         }
     }
 

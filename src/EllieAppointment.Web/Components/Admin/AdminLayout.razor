@@ -3,6 +3,8 @@
 <AdminShell Title="@_clientName" Home="@AdminAreas.AdminHome">
     <Navigation>
         <MudNavLink Href="@AdminAreas.AdminHome" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+        <MudNavLink Href="/admin/calendar" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.CalendarMonth">Calendar</MudNavLink>
+        <MudNavLink Href="/admin/appointments" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.EventNote">Appointments</MudNavLink>
         <MudNavLink Href="/admin/staff" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Badge">Staff</MudNavLink>
         <MudNavLink Href="/admin/hours" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Schedule">Hours</MudNavLink>
         <AuthorizeView Policy="@AdminPolicies.Owner">

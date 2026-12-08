@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Catalog;
@@ -67,6 +69,18 @@ internal static partial class TestSites
         }, cancellationToken));
         await OpenAllDayAsync(app, site.Test.Client.Id, branch.Id, cancellationToken);
         return branch.Id;
+    }
+
+    /// <summary>Adds a confirmed appointment for the haircut, as the business would.</summary>
+    public static async Task<Guid> BookAsync(WebAppFactory app, TestSite site, Guid staffId, DateTimeOffset start, string customerName, CancellationToken cancellationToken, Guid? branchId = null)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<ClientContext>().Initialize(HostResolution.ForClient(site.Test.Client.Id), SignedIn.Anonymous);
+        var loaded = (await scope.ServiceProvider.GetRequiredService<ICatalogStore>().LoadAsync(cancellationToken))!;
+        var contact = new ContactDetails(customerName, $"{Guid.NewGuid():N}@example.com", "0917 123 4567", null);
+        var appointment = Appointment.Book(branchId ?? site.Test.MainBranchId, staffId, loaded.Catalog.FindService(site.ServiceId)!, start, contact, Secrets.NewToken(), DateTimeOffset.UtcNow);
+        (await scope.ServiceProvider.GetRequiredService<IAppointmentStore>().AddBookedAsync(appointment, cancellationToken)).Should().Be(HoldOutcome.Held);
+        return appointment.Id;
     }
 
     /// <summary>The site's path of the times page for a month that always has free times: next month.</summary>

@@ -19,6 +19,9 @@ public partial class Branches
     [Inject]
     private ISnackbar Snackbar { get; set; } = default!;
 
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
     private IReadOnlyList<BranchDetails> _branches = [];
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
@@ -41,7 +44,27 @@ public partial class Branches
         var message = $"{branch.Name} will no longer be offered to customers. Its data is kept, and you can reactivate it later.";
         if (await Dialogs.ShowMessageBoxAsync("Deactivate branch?", message, yesText: "Deactivate", cancelText: "Cancel") == true)
         {
-            await RunAsync(Handler.DeactivateAsync(branch.Id, CancellationToken.None), $"{branch.Name} was deactivated.");
+            var result = await Handler.DeactivateAsync(branch.Id, CancellationToken.None);
+            if (result.Succeeded)
+            {
+                Snackbar.Add($"{branch.Name} was deactivated.", Severity.Success);
+            }
+            else
+            {
+                // The usual refusal is upcoming appointments: offer the list that clears them.
+                Snackbar.Add(result.Error!, Severity.Error, options =>
+                {
+                    options.Action = "See upcoming appointments";
+                    options.RequireInteraction = true;
+                    options.OnClick = _ =>
+                    {
+                        Navigation.NavigateTo($"/admin/appointments?branch={branch.Id}&upcoming=true");
+                        return Task.CompletedTask;
+                    };
+                });
+            }
+
+            await LoadAsync();
         }
     }
 

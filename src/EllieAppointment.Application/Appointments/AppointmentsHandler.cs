@@ -75,6 +75,15 @@ public sealed class AppointmentsHandler(
 
     public Task<IReadOnlyList<BranchDetails>> BranchesAsync(CancellationToken cancellationToken) => access.VisibleBranchesAsync(cancellationToken);
 
+    /// <summary>Today on the client's clock.</summary>
+    public async Task<DateOnly> TodayAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        return await catalogStore.LoadAsync(cancellationToken) is { } loaded
+            ? LocalTimes.DateOf(LocalTimes.Zone(loaded.TimeZone), now)
+            : DateOnly.FromDateTime(now.UtcDateTime);
+    }
+
     /// <returns>The calendar, or null when the branch is not one the admin may see.</returns>
     public async Task<CalendarView?> CalendarAsync(Guid branchId, DateOnly from, DateOnly to, Guid? staffId, CancellationToken cancellationToken)
     {
@@ -149,6 +158,22 @@ public sealed class AppointmentsHandler(
         await FindAllowedAsync(appointmentId, cancellationToken) is { } appointment && await catalogStore.LoadAsync(cancellationToken) is { } loaded
             ? AdminAppointmentViews.View(appointment, loaded, timeProvider.GetUtcNow())
             : null;
+
+    /// <summary>The staff of one branch, or of every branch the admin may see, inactive ones too, for filters.</summary>
+    public async Task<IReadOnlyList<StaffChoice>> StaffOfAsync(Guid? branchId, CancellationToken cancellationToken)
+    {
+        var allowed = await AllowedBranchesAsync(cancellationToken);
+        if (await catalogStore.LoadAsync(cancellationToken) is not { } loaded)
+        {
+            return [];
+        }
+
+        return loaded.Catalog.StaffMembers
+            .Where(member => allowed.Contains(member.BranchId) && (branchId is not { } only || member.BranchId == only))
+            .OrderBy(member => member.Name)
+            .Select(member => new StaffChoice(member.Id, member.IsActive ? member.Name : $"{member.Name} (inactive)"))
+            .ToList();
+    }
 
     /// <summary>The services at a branch and who performs them, for a new appointment.</summary>
     public async Task<IReadOnlyList<OfferedService>> ServicesAtAsync(Guid branchId, CancellationToken cancellationToken) =>

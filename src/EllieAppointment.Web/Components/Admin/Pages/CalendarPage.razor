@@ -1,0 +1,94 @@
+@page "/admin/calendar"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using EllieAppointment.Application.Appointments
+@using EllieAppointment.Web.Components.Admin.Appointments
+
+<PageTitle>Calendar</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Calendar</MudText>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="_branches.Count == 0" OnClick="NewAsync">New appointment</MudButton>
+</MudStack>
+
+@if (_branches.Count == 0 || _view is null || _grid is null)
+{
+    <MudText>No branches are assigned to you yet. Ask the owner.</MudText>
+}
+else
+{
+    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3" AlignItems="AlignItems.Center" Class="mb-3">
+        @if (_branches.Count > 1)
+        {
+            <MudSelect T="Guid" Value="_view.Branch.Id" ValueChanged="BranchChangedAsync" Label="Branch" Style="min-width:180px">
+                @foreach (var branch in _branches)
+                {
+                    <MudSelectItem T="Guid" Value="@branch.Id">@branch.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        <MudToggleGroup T="bool" Value="_week" ValueChanged="WeekChangedAsync" Size="Size.Small">
+            <MudToggleItem Value="false" Text="Day" />
+            <MudToggleItem Value="true" Text="Week" />
+        </MudToggleGroup>
+        <MudButtonGroup Variant="Variant.Outlined" Size="Size.Small">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Earlier" OnClick="() => StepAsync(-1)" />
+            <MudButton OnClick="TodayAsync">Today</MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Later" OnClick="() => StepAsync(1)" />
+        </MudButtonGroup>
+        <MudText Typo="Typo.h6">@Heading</MudText>
+        @if (_week)
+        {
+            <MudSelect T="Guid?" Value="_staffId" ValueChanged="StaffChangedAsync" Label="Staff" Style="min-width:180px">
+                <MudSelectItem T="Guid?" Value="@null">Everyone</MudSelectItem>
+                @foreach (var member in _staffChoices)
+                {
+                    <MudSelectItem T="Guid?" Value="@member.Id">@member.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+    </MudStack>
+    <MudText Typo="Typo.caption" Class="mb-2" Style="display:block">
+        Times are in @_view.TimeZone. White is open, grey is closed. Click an appointment to see it or change it.
+    </MudText>
+
+    @if (_grid.Columns.Count == 0)
+    {
+        <MudText>No active staff at @_view.Branch.Name yet.</MudText>
+    }
+    else
+    {
+        <div class="cal" style="grid-template-columns: 56px repeat(@_grid.Columns.Count, minmax(140px, 1fr))">
+            <div class="cal-corner"></div>
+            @foreach (var column in _grid.Columns)
+            {
+                <div class="cal-title @(column.IsToday ? "today" : "")">@column.Title</div>
+            }
+            <div class="cal-gutter" style="height:@(Px(_grid.Height))">
+                @foreach (var hour in _grid.Hours)
+                {
+                    <div class="cal-hour" style="top:@(Px((hour - _grid.FirstHour) * 60 * CalendarLayout.PixelsPerMinute))">@($"{hour:00}:00")</div>
+                }
+            </div>
+            @foreach (var column in _grid.Columns)
+            {
+                <div class="cal-col" style="height:@(Px(_grid.Height))">
+                    @foreach (var (top, height) in column.Open)
+                    {
+                        <div class="cal-open" style="top:@(Px(top));height:@(Px(height))"></div>
+                    }
+                    @foreach (var block in column.Blocks)
+                    {
+                        var appointment = block.Appointment;
+                        <button type="button" class="cal-appt @StatusClass(appointment)" title="@Tooltip(appointment)"
+                                style="top:@(Px(block.Top));height:@(Px(block.Height));left:@(Pct(block.Left));width:@(Pct(block.Width))"
+                                @onclick="() => OpenAsync(appointment)">
+                            <strong>@AppointmentDisplay.Time(appointment.LocalStart)</strong> @appointment.CustomerName
+                            <span class="cal-sub">@appointment.ServiceName@(_week ? $" · {appointment.StaffName}" : "")</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    }
+}

@@ -1,0 +1,15 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Class="mb-2">@Appointment.ServiceName with @Appointment.StaffName, @AppointmentDisplay.When(Appointment), for @Appointment.CustomerName.</MudText>
+        <MudText Typo="Typo.body2" Class="mb-3">The customer is emailed that the business cancelled it. The time becomes free for others.</MudText>
+        <MudCheckBox T="bool" @bind-Value="_suggestTimes" Label="Suggest new times in the email" Dense="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Keep it</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="_saving" OnClick="CancelAppointmentAsync">Cancel appointment</MudButton>
+    </DialogActions>
+</MudDialog>
