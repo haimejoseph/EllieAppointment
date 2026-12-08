@@ -1,8 +1,9 @@
 namespace EllieAppointment.Application.Email;
 
 /// <summary>
-/// Sends an email now. Phase 7 puts an outbox in front of it, so callers then queue instead of sending directly.
-/// A failed send is a normal outcome and is returned, not thrown.
+/// Hands an email to the provider now. Only <see cref="OutboxDispatcher"/> calls it: everything else queues through
+/// <see cref="IEmailOutbox"/>, so a failure is retried instead of lost. A failed send is a normal outcome and is
+/// returned, not thrown.
 /// </summary>
 public interface IEmailSender
 {

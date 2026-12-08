@@ -4,6 +4,7 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
+using EllieAppointment.Application.Email;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Files;
 using EllieAppointment.Application.SuperAdmin;
@@ -72,6 +73,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPaymentStore, PaymentStore>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddSingleton<IOutboxStore, OutboxStore>();
 
         // Scoped: one client's data, through the scope's AppDbContext factory.
         services.AddScoped<IBranchStore, BranchStore>();

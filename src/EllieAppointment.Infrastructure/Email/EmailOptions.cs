@@ -24,6 +24,15 @@ public sealed class EmailOptions
 
     public ResendSettings Resend { get; set; } = new();
 
+    /// <summary>
+    /// The From header: <see cref="From"/>'s address, shown with <paramref name="senderName"/> when there is one
+    /// (already cleaned by <c>EmailMessage</c>), else with <see cref="From"/>'s own name.
+    /// </summary>
+    public string FromFor(string? senderName) =>
+        senderName is { Length: > 0 } && MailAddress.TryCreate(From, out var address)
+            ? $"\"{senderName}\" <{address.Address}>"
+            : From;
+
     public FileSettings File { get; set; } = new();
 
     public sealed class ResendSettings

@@ -37,7 +37,7 @@ public sealed class EmailContent
         return this;
     }
 
-    public EmailMessage ToMessage(string to, string subject, string? replyTo = null) =>
+    public EmailMessage ToMessage(string to, string subject, string? replyTo = null, string? senderName = null) =>
         new(
             to,
             subject,
@@ -50,5 +50,6 @@ public sealed class EmailContent
             {_html}</body>
             </html>
             """,
-            replyTo);
+            replyTo,
+            senderName);
 }

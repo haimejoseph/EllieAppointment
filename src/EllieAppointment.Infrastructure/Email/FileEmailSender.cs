@@ -26,7 +26,7 @@ internal sealed class FileEmailSender(
 
         var headers = $"""
             <table style="font:13px monospace;background:#f4f4f4;padding:8px;margin-bottom:16px;width:100%">
-            <tr><td>From</td><td>{WebUtility.HtmlEncode(options.Value.From)}</td></tr>
+            <tr><td>From</td><td>{WebUtility.HtmlEncode(options.Value.FromFor(message.SenderName))}</td></tr>
             <tr><td>To</td><td>{WebUtility.HtmlEncode(message.To)}</td></tr>
             <tr><td>Reply-To</td><td>{WebUtility.HtmlEncode(message.ReplyTo ?? "")}</td></tr>
             <tr><td>Subject</td><td>{WebUtility.HtmlEncode(message.Subject)}</td></tr>

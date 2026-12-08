@@ -2,6 +2,7 @@ using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.ClientAdmin;
+using EllieAppointment.Application.Email;
 using EllieAppointment.Application.Site;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
@@ -14,6 +15,7 @@ public static class ApplicationServiceCollectionExtensions
 {
     public const string AppointmentsSection = "Appointments";
     public const string RetentionMonthsKey = "Retention:UnfinishedRequestMonths";
+    public const string DailyWarningKey = "Email:DailyWarningAt";
 
     /// <summary>
     /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
@@ -22,6 +24,13 @@ public static class ApplicationServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddApplicationHandlers(this IServiceCollection services)
     {
+        services.AddSingleton(serviceProvider => new EmailLimits(
+            serviceProvider.GetRequiredService<IConfiguration>().GetValue(DailyWarningKey, new EmailLimits().DailyWarningAt)));
+        services.AddSingleton<OutboxSignal>();
+        services.AddSingleton<IOutboxSignal>(serviceProvider => serviceProvider.GetRequiredService<OutboxSignal>());
+        services.AddScoped<IEmailOutbox, EmailOutbox>();
+        services.AddScoped<OutboxDispatcher>();
+        services.AddHostedService<EmailOutboxJob>();
         services.AddScoped<CreateClientHandler>();
         services.AddScoped<ClientSettingsHandler>();
         services.AddScoped<ClientDomainsHandler>();

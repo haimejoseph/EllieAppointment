@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208073334_AddAppointmentManagement";
+    public override string LastMigrationId => "20261208123335_AddEmailOutbox";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1165,6 +1165,120 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_client_domains_hostname");
 
                 b.ToTable("client_domains");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Email.OutboxEmail", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<Guid?>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<DateTimeOffset?>("FinishedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_utc");
+
+                b.Property<string>("HtmlBody")
+                    .HasColumnType("text")
+                    .HasColumnName("html_body");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("LastError")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("last_error");
+
+                b.Property<DateTimeOffset>("NextAttemptUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_utc");
+
+                b.Property<int>("Priority")
+                    .HasColumnType("integer")
+                    .HasColumnName("priority");
+
+                b.Property<string>("ProviderMessageId")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("provider_message_id");
+
+                b.Property<string>("ReplyTo")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("reply_to");
+
+                b.Property<DateTimeOffset?>("SendBeforeUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("send_before_utc");
+
+                b.Property<string>("SenderName")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)")
+                    .HasColumnName("sender_name");
+
+                b.Property<DateTimeOffset?>("SentUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_utc");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("subject");
+
+                b.Property<string>("TextBody")
+                    .HasColumnType("text")
+                    .HasColumnName("text_body");
+
+                b.Property<string>("ToAddress")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("to_address");
+
+                b.HasKey("Id")
+                    .HasName("pk_email_outbox");
+
+                b.HasIndex("FinishedUtc")
+                    .HasDatabaseName("ix_email_outbox_finished_utc");
+
+                b.HasIndex("SentUtc")
+                    .HasDatabaseName("ix_email_outbox_sent_utc");
+
+                b.HasIndex("Kind", "CreatedUtc")
+                    .HasDatabaseName("ix_email_outbox_kind_created_utc");
+
+                b.HasIndex("Priority", "NextAttemptUtc")
+                    .HasDatabaseName("ix_email_outbox_due")
+                    .HasFilter("status = 'Pending'");
+
+                b.ToTable("email_outbox", t =>
+                    {
+                        t.HasCheckConstraint("ck_email_outbox_content", "(status = 'Pending' AND to_address IS NOT NULL AND subject IS NOT NULL AND text_body IS NOT NULL AND html_body IS NOT NULL) OR (status <> 'Pending' AND to_address IS NULL AND subject IS NULL AND text_body IS NULL AND html_body IS NULL AND sender_name IS NULL AND reply_to IS NULL)");
+
+                        t.HasCheckConstraint("ck_email_outbox_kind", "kind IN ('AppointmentCode', 'AccountLink', 'DailyLimitWarning', 'Confirmation', 'NewAppointmentAlert', 'Changed', 'ChangeAlert', 'Cancelled', 'CancellationAlert', 'Reminder', 'RequestExpired', 'ContactMessage', 'AccountNotice', 'OverdueClients')");
+
+                        t.HasCheckConstraint("ck_email_outbox_status", "status IN ('Pending', 'Sent', 'Failed', 'Expired')");
+                    });
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Payments.Payment", b =>

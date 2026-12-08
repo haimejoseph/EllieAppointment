@@ -15,12 +15,19 @@ internal sealed class ResendEmailSender(HttpClient httpClient, IOptions<EmailOpt
 {
     public async Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        var request = new SendRequest(options.Value.From, [message.To], message.Subject, message.HtmlBody, message.TextBody, message.ReplyTo);
+        var request = new SendRequest(options.Value.FromFor(message.SenderName), [message.To], message.Subject, message.HtmlBody, message.TextBody, message.ReplyTo);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "emails") { Content = JsonContent.Create(request) };
+
+        // Resend keeps the key for 24 hours and answers a repeat with the first result instead of sending again.
+        if (message.IdempotencyKey is { } key)
+        {
+            httpRequest.Headers.Add("Idempotency-Key", key);
+        }
 
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.PostAsJsonAsync("emails", request, cancellationToken);
+            response = await httpClient.SendAsync(httpRequest, cancellationToken);
         }
         catch (HttpRequestException exception)
         {
@@ -45,7 +52,8 @@ internal sealed class ResendEmailSender(HttpClient httpClient, IOptions<EmailOpt
             // Only the error name is kept: Resend's message text can quote the recipient's address.
             var error = await ReadAsync<ErrorResponse>(response, cancellationToken);
             var statusCode = (int)response.StatusCode;
-            var isTransient = statusCode >= 500 || response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout;
+            // 409: the same key is still being handled by an earlier try.
+            var isTransient = statusCode >= 500 || response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.RequestTimeout or HttpStatusCode.Conflict;
 
             logger.LogWarning("Resend refused an email: {StatusCode} {ErrorName}", statusCode, error?.Name);
             return EmailSendResult.Failed($"Resend answered {statusCode} ({error?.Name ?? "no details"}).", isTransient);

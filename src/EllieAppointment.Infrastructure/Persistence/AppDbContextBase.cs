@@ -5,6 +5,7 @@ using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Domain.Email;
 using EllieAppointment.Domain.Payments;
 using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity;
@@ -61,6 +62,9 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<Payment> Payments => Set<Payment>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    /// <summary>System data access only: the app role has no rights on this table.</summary>
+    public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {

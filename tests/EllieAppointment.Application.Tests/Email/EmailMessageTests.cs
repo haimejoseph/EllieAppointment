@@ -41,4 +41,17 @@ public sealed class EmailMessageTests
 
         act.Should().Throw<ArgumentException>();
     }
+
+    [Theory]
+    [InlineData("Bella Salon", "Bella Salon")]
+    [InlineData("  Ana's   Nails & Spa (Makati) ", "Ana's Nails & Spa (Makati)")]
+    [InlineData("Evil\" <attacker@example.com>\r\nBcc: x@example.com", "Evil attackerexample.comBcc xexample.com")]
+    [InlineData("Peña Clinic", "Peña Clinic")]
+    [InlineData("\"<>", null)]
+    public void A_sender_name_keeps_only_safe_characters(string name, string? expected) =>
+        new EmailMessage("ana@example.com", "Subject", "text", "html", senderName: name).SenderName.Should().Be(expected);
+
+    [Fact]
+    public void A_long_sender_name_is_cut() =>
+        new EmailMessage("ana@example.com", "Subject", "text", "html", senderName: new string('a', 150)).SenderName.Should().HaveLength(EmailMessage.MaxSenderNameLength);
 }

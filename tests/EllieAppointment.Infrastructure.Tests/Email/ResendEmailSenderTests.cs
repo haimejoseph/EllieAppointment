@@ -47,7 +47,31 @@ public sealed class ResendEmailSenderTests
         body.RootElement.TryGetProperty("reply_to", out _).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Sends_the_idempotency_key_and_the_sender_name_with_the_product_address()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"1"}""");
+        var message = new EmailContent().Paragraph("Hello").ToMessage("ana@example.com", "Welcome", senderName: "Bella Salon") with { IdempotencyKey = "0193a1b2-key" };
+
+        await CreateSender(handler).SendAsync(message, TestContext.Current.CancellationToken);
+
+        handler.Request!.Headers.GetValues("Idempotency-Key").Should().Equal("0193a1b2-key");
+        using var body = JsonDocument.Parse(handler.Body!);
+        body.RootElement.GetProperty("from").GetString().Should().Be("\"Bella Salon\" <no-reply@example.com>");
+    }
+
+    [Fact]
+    public async Task Sends_no_idempotency_key_when_the_message_has_none()
+    {
+        var handler = new RecordingHandler(HttpStatusCode.OK, """{"id":"1"}""");
+
+        await CreateSender(handler).SendAsync(_message, TestContext.Current.CancellationToken);
+
+        handler.Request!.Headers.Contains("Idempotency-Key").Should().BeFalse();
+    }
+
     [Theory]
+    [InlineData(HttpStatusCode.Conflict, true)]
     [InlineData(HttpStatusCode.TooManyRequests, true)]
     [InlineData(HttpStatusCode.InternalServerError, true)]
     [InlineData(HttpStatusCode.ServiceUnavailable, true)]
