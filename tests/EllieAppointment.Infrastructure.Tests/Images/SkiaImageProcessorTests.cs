@@ -73,6 +73,46 @@ public sealed class SkiaImageProcessorTests
         new SkiaImageProcessor(maxPixels: 20_000).ToSquareJpeg(photo, 64).Should().NotBeNull();
     }
 
+    [Fact]
+    public void A_large_picture_shrinks_to_fit_and_keeps_its_shape()
+    {
+        var photo = Encode(RedLeftBlueRight(3000, 1000), SKEncodedImageFormat.Jpeg);
+
+        using var decoded = SKBitmap.Decode(_processor.FitWithin(photo, 2000, 2000, ImageFormat.Jpeg));
+
+        (decoded.Width, decoded.Height).Should().Be((2000, 667));
+        IsRed(decoded.GetPixel(10, 300)).Should().BeTrue();
+        IsBlue(decoded.GetPixel(1990, 300)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void A_small_picture_is_not_enlarged()
+    {
+        using var decoded = SKBitmap.Decode(_processor.FitWithin(Encode(RedLeftBlueRight(300, 100), SKEncodedImageFormat.Png), 800, 300, ImageFormat.Png));
+
+        (decoded.Width, decoded.Height).Should().Be((300, 100));
+    }
+
+    [Fact]
+    public void A_logo_keeps_its_transparency_as_a_png()
+    {
+        using var transparent = new SKBitmap(new SKImageInfo(100, 100, SKColorType.Rgba8888, SKAlphaType.Premul));
+        transparent.Erase(SKColors.Transparent);
+
+        var result = _processor.FitWithin(Encode(transparent, SKEncodedImageFormat.Png), 800, 300, ImageFormat.Png);
+
+        FileTypes.Detect(result).Should().Be(FileTypes.Png);
+        using var decoded = SKBitmap.Decode(result);
+        decoded.GetPixel(50, 50).Alpha.Should().Be(0);
+    }
+
+    [Fact]
+    public void Fitting_refuses_what_is_not_a_picture_or_has_too_many_pixels()
+    {
+        _processor.FitWithin("MZ this is a program"u8.ToArray(), 800, 300, ImageFormat.Png).Should().BeNull();
+        new SkiaImageProcessor(maxPixels: 19_999).FitWithin(Encode(RedLeftBlueRight(200, 100), SKEncodedImageFormat.Png), 800, 300, ImageFormat.Jpeg).Should().BeNull();
+    }
+
     private static SKBitmap RedLeftBlueRight(int width, int height)
     {
         var bitmap = new SKBitmap(width, height);

@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Domain.Branding;
 
 namespace EllieAppointment.Application.Tests.SuperAdmin;
 
@@ -36,7 +37,30 @@ public sealed class CreateClientHandlerTests
 
         _audit.Entries.Select(entry => entry.Action).Should().Equal("client.created", "account.invited");
         _audit.Entries.Should().OnlyContain(entry => entry.ClientId == client.Id);
-        _audit.Entries[0].Summary.Should().Be("Added client Bella Salon at bella.yourapp.com.");
+        _audit.Entries[0].Summary.Should().Be("Added client Bella Salon at bella.yourapp.com, with the Fresh design.");
+
+        var theme = _store.Themes.Should().ContainSingle().Subject;
+        (theme.ClientId, theme.Design).Should().Be((client.Id, SiteDesign.Fresh));
+    }
+
+    [Fact]
+    public async Task The_chosen_design_starts_with_its_own_colors()
+    {
+        var result = await Handler().HandleAsync(Request() with { Design = SiteDesign.Elegant }, _cancellationToken);
+
+        result.Succeeded.Should().BeTrue();
+        var theme = _store.Themes.Should().ContainSingle().Subject;
+        theme.Design.Should().Be(SiteDesign.Elegant);
+        theme.Colors.Should().Be(ThemeColors.DefaultsFor(SiteDesign.Elegant));
+    }
+
+    [Fact]
+    public async Task An_unknown_design_is_refused()
+    {
+        var result = await Handler().HandleAsync(Request() with { Design = (SiteDesign)9 }, _cancellationToken);
+
+        result.Error.Should().Be("Choose one of the three designs.");
+        _store.Clients.Should().BeEmpty();
     }
 
     [Fact]

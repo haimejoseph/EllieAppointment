@@ -4,6 +4,7 @@ using EllieAppointment.Application.Tests.Availability;
 using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 
 namespace EllieAppointment.Application.Tests.Site;
 
@@ -25,7 +26,7 @@ public sealed class SiteTests
         var davao = _setup.Catalog.AddBranch("Davao");
         new ClientBranches(_setup.ClientId, 5, _setup.Catalog.Branches).Deactivate(davao.Id).Succeeded.Should().BeTrue();
 
-        var site = (await new SiteDirectory(_setup.Catalog).LoadAsync(_cancellationToken))!;
+        var site = (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(ClientTheme.Default(_setup.ClientId))).LoadAsync(_cancellationToken))!;
 
         site.BusinessName.Should().Be("Bella Salon");
         site.Branches.Select(branch => branch.Name).Should().Equal("Cebu", "Makati");
@@ -39,6 +40,28 @@ public sealed class SiteTests
         site.Services.Select(service => service.Name).Should().Equal("Hair color", "Haircut");
         site.Services.Should().OnlyContain(service => service.Staff.Count == 0);
     }
+
+    [Fact]
+    public async Task The_site_takes_the_client_s_design_colors_text_and_pictures()
+    {
+        var theme = new ClientTheme(SiteDesign.Bold, new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero));
+        theme.AssignToClient(_setup.ClientId);
+        theme.SetTexts(new ThemeTexts("Look sharp", null, null, null));
+        theme.SetImage(BrandingImage.Logo, "logo-key");
+
+        var site = (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(theme)).LoadAsync(_cancellationToken))!;
+
+        site.Look.Design.Should().Be(SiteDesign.Bold);
+        site.Look.Palette.Primary.Should().Be(ThemeColors.DefaultsFor(SiteDesign.Bold).Primary);
+        site.Look.Texts.HeroHeading.Should().Be("Look sharp");
+        site.Look.Has(BrandingImage.Logo).Should().BeTrue();
+        site.Look.Has(BrandingImage.Hero).Should().BeFalse();
+        site.Look.Version.Should().Be(theme.UpdatedUtc.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
+    public async Task Without_a_current_client_there_is_no_site() =>
+        (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(null)).LoadAsync(_cancellationToken)).Should().BeNull();
 
     [Fact]
     public async Task A_message_is_kept_for_its_branch_and_emailed_to_its_recipients()

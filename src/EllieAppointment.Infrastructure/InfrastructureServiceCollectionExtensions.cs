@@ -7,9 +7,11 @@ using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.Email;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Files;
+using EllieAppointment.Application.Site;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
 using EllieAppointment.Infrastructure.Appointments;
+using EllieAppointment.Infrastructure.Branding;
 using EllieAppointment.Infrastructure.Files;
 using EllieAppointment.Infrastructure.Audit;
 using EllieAppointment.Infrastructure.Availability;
@@ -78,6 +80,7 @@ public static class InfrastructureServiceCollectionExtensions
         // Scoped: one client's data, through the scope's AppDbContext factory.
         services.AddScoped<IBranchStore, BranchStore>();
         services.AddScoped<ICatalogStore, CatalogStore>();
+        services.AddScoped<IThemeStore, ThemeStore>();
         services.AddScoped<IScheduleStore, ScheduleStore>();
         services.AddScoped<IAppointmentStore, AppointmentStore>();
         services.AddScoped<IAppointmentQueries, AppointmentQueryStore>();

@@ -1,6 +1,7 @@
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -103,11 +104,57 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             .SingleOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, CancellationToken cancellationToken)
+    public async Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, ClientTheme theme, CancellationToken cancellationToken)
     {
         await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
-        context.AddRange(client, defaultDomain, firstBranch);
+        context.AddRange(client, defaultDomain, firstBranch, theme);
         return await SaveAsync(context, cancellationToken);
+    }
+
+    public async Task<(string ClientName, ClientTheme Theme)?> GetThemeAsync(Guid clientId, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        var name = await context.Clients.Where(client => client.Id == clientId).Select(client => client.Name).SingleOrDefaultAsync(cancellationToken);
+        if (name is null)
+        {
+            return null;
+        }
+
+        var theme = await context.ClientThemes.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.ClientId == clientId, cancellationToken);
+        return (name, theme ?? ClientTheme.Default(clientId));
+    }
+
+    public async Task<Result> UpdateThemeAsync(Guid clientId, Func<ClientTheme, Result> change, CancellationToken cancellationToken)
+    {
+        await using var context = await systemDbContextFactory.CreateDbContextAsync(cancellationToken);
+        if (!await context.Clients.AnyAsync(client => client.Id == clientId, cancellationToken))
+        {
+            return Result.Failure("That client no longer exists.");
+        }
+
+        var theme = await context.ClientThemes.SingleOrDefaultAsync(candidate => candidate.ClientId == clientId, cancellationToken);
+        if (theme is null)
+        {
+            theme = new ClientTheme(SiteDesign.Fresh, timeProvider.GetUtcNow());
+            theme.AssignToClient(clientId);
+            context.ClientThemes.Add(theme);
+        }
+
+        var changed = change(theme);
+        if (!changed.Succeeded)
+        {
+            return changed;
+        }
+
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return Result.Success;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return Result.Failure("Someone else saved this design at the same time. Reload the page and try again.");
+        }
     }
 
     public async Task<Result> UpdateAsync(Guid clientId, Func<Client, ClientUsage, Result> change, CancellationToken cancellationToken)

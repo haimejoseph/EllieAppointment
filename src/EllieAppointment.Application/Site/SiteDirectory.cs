@@ -9,7 +9,8 @@ namespace EllieAppointment.Application.Site;
 /// <param name="TimeZone">The client's IANA time zone; times on the site are in it.</param>
 /// <param name="Branches">Active branches, by name.</param>
 /// <param name="Services">Every service customers can book at some branch, by name, without staff.</param>
-public sealed record SiteOverview(string BusinessName, string TimeZone, IReadOnlyList<SiteBranch> Branches, IReadOnlyList<SiteService> Services)
+/// <param name="Look">The client's design, colors, text, and pictures.</param>
+public sealed record SiteOverview(string BusinessName, string TimeZone, IReadOnlyList<SiteBranch> Branches, IReadOnlyList<SiteService> Services, SiteLook Look)
 {
     public SiteBranch? FindBranch(string? slug) => Branches.SingleOrDefault(branch => branch.Slug == slug);
 }
@@ -43,13 +44,16 @@ public sealed record SiteService(Guid Id, string Name, string? Description, stri
 /// <param name="PhotoVersion">Changes with each photo; null without one.</param>
 public sealed record SiteStaff(Guid Id, string Name, string? Bio, string? PhotoVersion);
 
-/// <summary>What the current client's public site shows: branches, services, and staff that customers can choose.</summary>
-public sealed class SiteDirectory(ICatalogStore catalogStore)
+/// <summary>
+/// What the current client's public site shows: branches, services, and staff that customers can choose, in the
+/// client's own design.
+/// </summary>
+public sealed class SiteDirectory(ICatalogStore catalogStore, IThemeStore themeStore)
 {
     /// <returns>Null without a current client.</returns>
     public async Task<SiteOverview?> LoadAsync(CancellationToken cancellationToken)
     {
-        if (await catalogStore.LoadAsync(cancellationToken) is not { } loaded)
+        if (await catalogStore.LoadAsync(cancellationToken) is not { } loaded || await themeStore.LoadAsync(cancellationToken) is not { } theme)
         {
             return null;
         }
@@ -76,7 +80,7 @@ public sealed class SiteDirectory(ICatalogStore catalogStore)
             .OrderBy(service => service.Name)
             .Select(service => service with { Staff = [] })
             .ToList();
-        return new SiteOverview(loaded.BusinessName, loaded.TimeZone, branches, services);
+        return new SiteOverview(loaded.BusinessName, loaded.TimeZone, branches, services, SiteLook.From(theme));
     }
 
     private static SiteService ToSite(Service service, string currency, IEnumerable<Staff> staff) =>

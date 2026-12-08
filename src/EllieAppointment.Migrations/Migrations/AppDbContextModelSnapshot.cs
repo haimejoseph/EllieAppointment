@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208124336_AddAppointmentNotices";
+    public override string LastMigrationId => "20261208140005_AddClientThemes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -881,6 +881,117 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_branch_managers_user_id_branch_id");
 
                 b.ToTable("branch_managers");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Branding.ClientTheme", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AboutHeading")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("about_heading");
+
+                b.Property<string>("AboutImageKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("about_image_key");
+
+                b.Property<string>("AboutText")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("about_text");
+
+                b.Property<string>("BackgroundColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character(7)")
+                    .HasColumnName("background_color")
+                    .IsFixedLength();
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<string>("ContactEmail")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("contact_email");
+
+                b.Property<string>("ContactPhone")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("contact_phone");
+
+                b.Property<string>("Design")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("design");
+
+                b.Property<string>("FacebookUrl")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("facebook_url");
+
+                b.Property<string>("HeroHeading")
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("hero_heading");
+
+                b.Property<string>("HeroImageKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("hero_image_key");
+
+                b.Property<string>("HeroText")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("hero_text");
+
+                b.Property<string>("InstagramUrl")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("instagram_url");
+
+                b.Property<string>("LogoKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("logo_key");
+
+                b.Property<string>("PrimaryColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character(7)")
+                    .HasColumnName("primary_color")
+                    .IsFixedLength();
+
+                b.Property<string>("TextColor")
+                    .IsRequired()
+                    .HasMaxLength(7)
+                    .HasColumnType("character(7)")
+                    .HasColumnName("text_color")
+                    .IsFixedLength();
+
+                b.Property<DateTimeOffset>("UpdatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_utc");
+
+                b.HasKey("Id")
+                    .HasName("pk_client_themes");
+
+                b.HasIndex("ClientId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_client_themes_client_id");
+
+                b.ToTable("client_themes", t =>
+                    {
+                        t.HasCheckConstraint("ck_client_themes_colors", "primary_color ~ '^#[0-9a-f]{6}$' AND background_color ~ '^#[0-9a-f]{6}$' AND text_color ~ '^#[0-9a-f]{6}$'");
+
+                        t.HasCheckConstraint("ck_client_themes_design", "design IN ('Fresh', 'Bold', 'Elegant')");
+                    });
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Catalog.BranchService", b =>
@@ -1763,6 +1874,16 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_branch_managers_users_user_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Branding.ClientTheme", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Clients.Client", null)
+                    .WithOne()
+                    .HasForeignKey("EllieAppointment.Domain.Branding.ClientTheme", "ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_client_themes_clients_client_id");
             });
 
         modelBuilder.Entity("EllieAppointment.Domain.Catalog.BranchService", b =>

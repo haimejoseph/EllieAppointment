@@ -1,6 +1,7 @@
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Infrastructure.Tests.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var store = data.Get<IClientAdministrationStore>();
         var (client, domain, branch) = NewClient("Bella Salon");
 
-        (await store.AddAsync(client, domain, branch, _cancellationToken)).Succeeded.Should().BeTrue();
+        (await store.AddAsync(client, domain, branch, ThemeFor(client), _cancellationToken)).Succeeded.Should().BeTrue();
 
         var details = await store.GetAsync(client.Id, _cancellationToken);
         details!.Name.Should().Be("Bella Salon");
@@ -34,7 +35,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var store = data.Get<IClientAdministrationStore>();
         var (first, firstDomain, firstBranch) = NewClient("First");
-        await store.AddAsync(first, firstDomain, firstBranch, _cancellationToken);
+        await store.AddAsync(first, firstDomain, firstBranch, ThemeFor(first), _cancellationToken);
 
         var copy = new Client("Copy", first.Slug, DataAccess.Now);
         var copyDomain = new ClientDomain($"copy-{Guid.NewGuid():N}.localhost", DataAccess.Now, isPrimary: true, isVerified: true);
@@ -42,7 +43,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var copyBranch = new Branch("Main", "main", DataAccess.Now);
         copyBranch.AssignToClient(copy.Id);
 
-        var result = await store.AddAsync(copy, copyDomain, copyBranch, _cancellationToken);
+        var result = await store.AddAsync(copy, copyDomain, copyBranch, ThemeFor(copy), _cancellationToken);
 
         result.Error.Should().Contain("just taken");
         (await store.GetAsync(copy.Id, _cancellationToken)).Should().BeNull("nothing of the failed client is saved");
@@ -56,8 +57,8 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var marker = Guid.NewGuid().ToString("N")[..10];
         var (bella, bellaDomain, bellaBranch) = NewClient($"Bella {marker}");
         var (dental, dentalDomain, dentalBranch) = NewClient($"Dental {marker}");
-        await store.AddAsync(bella, bellaDomain, bellaBranch, _cancellationToken);
-        await store.AddAsync(dental, dentalDomain, dentalBranch, _cancellationToken);
+        await store.AddAsync(bella, bellaDomain, bellaBranch, ThemeFor(bella), _cancellationToken);
+        await store.AddAsync(dental, dentalDomain, dentalBranch, ThemeFor(dental), _cancellationToken);
         await store.UpdateAsync(dental.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
 
         (await store.ListAsync(marker, null, _cancellationToken)).Select(summary => summary.Id).Should().BeEquivalentTo([bella.Id, dental.Id]);
@@ -87,7 +88,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var store = data.Get<IClientAdministrationStore>();
         var (client, domain, branch) = NewClient("Bella");
-        await store.AddAsync(client, domain, branch, _cancellationToken);
+        await store.AddAsync(client, domain, branch, ThemeFor(client), _cancellationToken);
 
         var refused = await store.UpdateAsync(client.Id, (loaded, usage) =>
         {
@@ -112,7 +113,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var store = data.Get<IClientAdministrationStore>();
         var (client, domain, branch) = NewClient("Bella");
-        await store.AddAsync(client, domain, branch, _cancellationToken);
+        await store.AddAsync(client, domain, branch, ThemeFor(client), _cancellationToken);
         var custom = $"{Guid.NewGuid():N}.example.com";
 
         await store.UpdateDomainsAsync(client.Id, domains => domains.Add(custom, DataAccess.Now), _cancellationToken);
@@ -131,7 +132,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         await using var data = await DataAccess.CreateAsync(postgres, _cancellationToken);
         var store = data.Get<IClientAdministrationStore>();
         var (client, domain, branch) = NewClient("Bella");
-        await store.AddAsync(client, domain, branch, _cancellationToken);
+        await store.AddAsync(client, domain, branch, ThemeFor(client), _cancellationToken);
         var custom = $"{Guid.NewGuid():N}.example.com";
         await store.UpdateDomainsAsync(client.Id, domains => domains.Add(custom, DataAccess.Now), _cancellationToken);
         var customId = (await store.GetAsync(client.Id, _cancellationToken))!.Domains.Single(info => info.Hostname == custom).Id;
@@ -154,8 +155,8 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var store = data.Get<IClientAdministrationStore>();
         var (bella, bellaDomain, bellaBranch) = NewClient("Bella");
         var (other, otherDomain, otherBranch) = NewClient("Other");
-        await store.AddAsync(bella, bellaDomain, bellaBranch, _cancellationToken);
-        await store.AddAsync(other, otherDomain, otherBranch, _cancellationToken);
+        await store.AddAsync(bella, bellaDomain, bellaBranch, ThemeFor(bella), _cancellationToken);
+        await store.AddAsync(other, otherDomain, otherBranch, ThemeFor(other), _cancellationToken);
 
         var result = await store.UpdateDomainsAsync(bella.Id, domains => domains.Add(otherDomain.Hostname, DataAccess.Now), _cancellationToken);
 
@@ -180,7 +181,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var store = data.Get<IClientAdministrationStore>();
         var (client, domain, branch) = NewClient("Bella", branchLimit: 5);
 
-        await store.AddAsync(client, domain, branch, _cancellationToken);
+        await store.AddAsync(client, domain, branch, ThemeFor(client), _cancellationToken);
 
         await using var system = await data.SystemAsync(_cancellationToken);
         (await system.Clients.SingleAsync(loaded => loaded.Id == client.Id, _cancellationToken)).BranchLimit.Should().Be(5);
@@ -194,8 +195,8 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var longAgo = new DateTimeOffset(2020, 1, 10, 3, 0, 0, TimeSpan.Zero);
         var (late, lateDomain, lateBranch) = NewClient("Late", createdUtc: longAgo);
         var (suspended, suspendedDomain, suspendedBranch) = NewClient("Suspended", createdUtc: longAgo);
-        await store.AddAsync(late, lateDomain, lateBranch, _cancellationToken);
-        await store.AddAsync(suspended, suspendedDomain, suspendedBranch, _cancellationToken);
+        await store.AddAsync(late, lateDomain, lateBranch, ThemeFor(late), _cancellationToken);
+        await store.AddAsync(suspended, suspendedDomain, suspendedBranch, ThemeFor(suspended), _cancellationToken);
         await store.UpdateAsync(suspended.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
         var checkTime = longAgo.AddDays(60);
 
@@ -221,5 +222,12 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var branch = new Branch("Main", "main", DataAccess.Now);
         branch.AssignToClient(client.Id);
         return (client, domain, branch);
+    }
+
+    private static ClientTheme ThemeFor(Client client)
+    {
+        var theme = new ClientTheme(SiteDesign.Fresh, DataAccess.Now);
+        theme.AssignToClient(client.Id);
+        return theme;
     }
 }

@@ -80,7 +80,17 @@ internal sealed class FakeImageProcessor : IImageProcessor
 {
     public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xDB, 1, 2, 3];
 
+    public static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+
     public bool CanRead { get; set; } = true;
 
+    public List<(int MaxWidth, int MaxHeight, ImageFormat Format)> Fitted { get; } = [];
+
     public byte[]? ToSquareJpeg(byte[] content, int size) => CanRead ? Jpeg : null;
+
+    public byte[]? FitWithin(byte[] content, int maxWidth, int maxHeight, ImageFormat format)
+    {
+        Fitted.Add((maxWidth, maxHeight, format));
+        return !CanRead ? null : format == ImageFormat.Png ? Png : Jpeg;
+    }
 }

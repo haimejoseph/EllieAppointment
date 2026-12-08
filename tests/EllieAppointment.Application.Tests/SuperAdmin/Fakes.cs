@@ -3,6 +3,7 @@ using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Clients;
 
 namespace EllieAppointment.Application.Tests.SuperAdmin;
@@ -14,6 +15,8 @@ internal sealed class FakeClientStore : IClientAdministrationStore
     public List<ClientDomain> Domains { get; } = [];
 
     public List<Branch> Branches { get; } = [];
+
+    public List<ClientTheme> Themes { get; } = [];
 
     public Task<IReadOnlyList<ClientSummary>> ListAsync(string? search, ClientStatus? status, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
@@ -31,12 +34,35 @@ internal sealed class FakeClientStore : IClientAdministrationStore
     public Task<Guid?> FindHostnameOwnerAsync(string hostname, CancellationToken cancellationToken) =>
         Task.FromResult(Domains.Where(domain => domain.Hostname == hostname).Select(domain => (Guid?)domain.ClientId).SingleOrDefault());
 
-    public Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, CancellationToken cancellationToken)
+    public Task<Result> AddAsync(Client client, ClientDomain defaultDomain, Branch firstBranch, ClientTheme theme, CancellationToken cancellationToken)
     {
         Clients.Add(client);
         Domains.Add(defaultDomain);
         Branches.Add(firstBranch);
+        Themes.Add(theme);
         return Task.FromResult(Result.Success);
+    }
+
+    public Task<(string ClientName, ClientTheme Theme)?> GetThemeAsync(Guid clientId, CancellationToken cancellationToken) =>
+        Task.FromResult<(string, ClientTheme)?>(Clients.SingleOrDefault(client => client.Id == clientId) is { } client
+            ? (client.Name, Themes.SingleOrDefault(theme => theme.ClientId == clientId) ?? ClientTheme.Default(clientId))
+            : null);
+
+    public Task<Result> UpdateThemeAsync(Guid clientId, Func<ClientTheme, Result> change, CancellationToken cancellationToken)
+    {
+        if (Clients.All(client => client.Id != clientId))
+        {
+            return Task.FromResult(Result.Failure("That client no longer exists."));
+        }
+
+        if (Themes.SingleOrDefault(theme => theme.ClientId == clientId) is not { } saved)
+        {
+            saved = new ClientTheme(SiteDesign.Fresh, DateTimeOffset.UnixEpoch);
+            saved.AssignToClient(clientId);
+            Themes.Add(saved);
+        }
+
+        return Task.FromResult(change(saved));
     }
 
     /// <summary>The active staff every client has, for limit checks.</summary>

@@ -3,6 +3,7 @@ using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Audit;
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Domain.Email;
@@ -26,6 +27,9 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<Client> Clients => Set<Client>();
 
     public DbSet<ClientDomain> ClientDomains => Set<ClientDomain>();
+
+    /// <summary>The app role may only read themes; the super-admin saves them through system access.</summary>
+    public DbSet<ClientTheme> ClientThemes => Set<ClientTheme>();
 
     public DbSet<Branch> Branches => Set<Branch>();
 
