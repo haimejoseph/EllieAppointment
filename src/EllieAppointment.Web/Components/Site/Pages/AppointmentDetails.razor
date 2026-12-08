@@ -4,7 +4,7 @@
 @if (_site is not null && _branch is not null && _service is not null && _localStart is { } localStart)
 {
     <PageTitle>Your details | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+    <SiteFrame Site="_site" ShowAppointmentLink="false">
         <StepHeader Title="Your details" Step="@_step.Step" Steps="@_step.Steps" BackHref="@TimesHref" BackText="Times" />
 
         <dl class="site-summary">

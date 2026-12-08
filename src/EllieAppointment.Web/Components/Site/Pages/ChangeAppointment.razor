@@ -10,7 +10,7 @@
 {
     var appointment = _managed.Appointment;
     <PageTitle>Change your appointment | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+    <SiteFrame Site="_site" ShowAppointmentLink="false">
         <a class="site-back" href="@SiteAreas.Manage(Token)">&larr; Your appointment</a>
         <h1>Change the time</h1>
         <p class="site-context">@appointment.ServiceName · @AppointmentText.Duration(appointment.DurationMinutes) · @appointment.StaffName · now @AppointmentText.When(appointment.LocalStart)</p>

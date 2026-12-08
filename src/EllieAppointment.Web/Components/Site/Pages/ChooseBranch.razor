@@ -4,7 +4,7 @@
 @if (_site is not null)
 {
     <PageTitle>Make an appointment | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+    <SiteFrame Site="_site" ShowAppointmentLink="false">
         @if (_site.Branches.Count == 0)
         {
             <h1>Make an appointment</h1>

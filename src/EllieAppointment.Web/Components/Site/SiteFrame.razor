@@ -1,23 +1,57 @@
-<div class="site">
+<HeadContent>
+    <link rel="stylesheet" href="@Media.Stylesheet" />
+</HeadContent>
+<div class="site" data-layout="@Layout">
     <header class="site-header">
-        <div class="site-container site-header-row">
-            <a class="site-brand" href="/">@BusinessName</a>
-            @if (ShowAppointmentLink)
-            {
-                <a class="site-header-link" href="@SiteAreas.Appointment">Make an appointment</a>
-            }
+        <div class="site-header-row">
+            <a class="site-brand" href="/">
+                @if (Media.Logo is not null)
+                {
+                    <img class="site-logo" src="@Media.Logo" alt="@Site.BusinessName" />
+                }
+                else
+                {
+                    <span class="site-brand-name">@Site.BusinessName</span>
+                }
+            </a>
+            <nav class="site-nav" aria-label="Site">
+                @if (IsHome)
+                {
+                    @if (Site.Services.Count > 0)
+                    {
+                        <a class="site-nav-link" href="#services">Services</a>
+                    }
+                    @if (Site.Branches.Count > 0)
+                    {
+                        <a class="site-nav-link" href="#branches">@(Site.Branches.Count > 1 ? "Branches" : "Visit us")</a>
+                        <a class="site-nav-link" href="#contact">Contact</a>
+                    }
+                }
+                @if (ShowAppointmentLink)
+                {
+                    <a class="site-header-button" href="@SiteAreas.Appointment">Make an appointment</a>
+                }
+            </nav>
         </div>
     </header>
 
-    <main class="site-main">
-        <div class="@(Wide ? "site-container-wide" : "site-container")">
+    <main class="@(IsHome ? "site-main site-main-home" : "site-main")">
+        @if (IsHome)
+        {
             @ChildContent
-        </div>
+        }
+        else
+        {
+            <div class="site-container">
+                @ChildContent
+            </div>
+        }
     </main>
 
     <footer class="site-footer">
-        <div class="site-container">
-            <p>&copy; @Year @BusinessName</p>
+        <div class="site-footer-row">
+            <span class="site-footer-name">@Site.BusinessName</span>
+            <span>&copy; @Year</span>
         </div>
     </footer>
 </div>

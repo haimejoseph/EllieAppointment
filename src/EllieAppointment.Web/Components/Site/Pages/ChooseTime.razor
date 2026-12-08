@@ -4,7 +4,7 @@
 @if (_site is not null && _branch is not null && _service is not null && _month is not null)
 {
     <PageTitle>Choose a time | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+    <SiteFrame Site="_site" ShowAppointmentLink="false">
         <StepHeader Title="Choose a time" Step="@_step.Step" Steps="@_step.Steps" BackHref="@SiteAreas.Service(_branch.Slug, _service.Id)" BackText="Who" />
         <p class="site-context">@_service.Name · @_service.Duration · @(_staff?.Name ?? "Any available")@(_site.Branches.Count > 1 ? $" · {_branch.Name}" : "")</p>
 

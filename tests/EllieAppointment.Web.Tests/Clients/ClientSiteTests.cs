@@ -19,8 +19,8 @@ public sealed class ClientSiteTests(WebAppFactory app)
         var bellaPage = await GetPageAsync(bella.Hostname);
         var dentalPage = await GetPageAsync(dental.Hostname);
 
-        bellaPage.Should().Contain("<h1>Bella Salon</h1>").And.NotContain("Bright Dental");
-        dentalPage.Should().Contain("<h1>Bright Dental</h1>").And.NotContain("Bella Salon");
+        bellaPage.Should().Contain(">Bella Salon</h1>").And.NotContain("Bright Dental");
+        dentalPage.Should().Contain(">Bright Dental</h1>").And.NotContain("Bella Salon");
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class ClientSiteTests(WebAppFactory app)
 
         var page = await GetPageAsync(bella.Hostname.ToUpperInvariant());
 
-        page.Should().Contain("<h1>Bella Salon</h1>");
+        page.Should().Contain(">Bella Salon</h1>");
     }
 
     [Theory]

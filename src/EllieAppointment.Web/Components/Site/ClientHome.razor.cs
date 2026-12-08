@@ -5,9 +5,8 @@ using Microsoft.AspNetCore.Components;
 namespace EllieAppointment.Web.Components.Site;
 
 /// <summary>
-/// A client's home page: hero, about, services, branches, and the contact form. The wording is plain placeholder text
-/// until the designs and client text of Phase 8. A sent message redirects to <c>/?sent=1#contact</c>, so reloading the
-/// page does not send it again.
+/// A client's home page (<see cref="HomeContent"/>) with its working contact form. A sent message redirects to
+/// <c>/?sent=1#contact</c>, so reloading the page does not send it again.
 /// </summary>
 public partial class ClientHome
 {
@@ -26,11 +25,9 @@ public partial class ClientHome
     private bool _sent;
     private string? _error;
 
-    private bool TakesAppointments => _site!.Branches.Any(branch => branch.Services.Count > 0);
-
-    private string Description => TakesAppointments
-        ? $"Make an appointment with {_site!.BusinessName} online."
-        : _site!.BusinessName;
+    private string Description => _site!.Branches.Any(branch => branch.Services.Count > 0)
+        ? $"Make an appointment with {_site.BusinessName} online."
+        : _site.BusinessName;
 
     protected override async Task OnInitializedAsync()
     {

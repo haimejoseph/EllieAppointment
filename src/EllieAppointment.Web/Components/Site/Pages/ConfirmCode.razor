@@ -8,7 +8,7 @@
 @if (_site is not null && _pending is not null)
 {
     <PageTitle>Enter your code | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+    <SiteFrame Site="_site" ShowAppointmentLink="false">
         <StepHeader Title="Enter your code" Step="@_step.Step" Steps="@_step.Steps" />
 
         <dl class="site-summary">

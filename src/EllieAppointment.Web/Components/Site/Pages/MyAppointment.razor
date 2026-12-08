@@ -9,7 +9,7 @@
 @if (_site is not null && _appointment is not null)
 {
     <PageTitle>Your appointment | @_site.BusinessName</PageTitle>
-    <SiteFrame BusinessName="@_site.BusinessName">
+    <SiteFrame Site="_site">
         @if (IsNew)
         {
             <p class="site-alert site-alert-success" role="status">

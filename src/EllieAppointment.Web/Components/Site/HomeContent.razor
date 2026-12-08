@@ -1,0 +1,147 @@
+<div class="site-home">
+    <section class="@(Media.Hero is null ? "site-hero" : "site-hero site-hero-with-image")" aria-labelledby="site-title">
+        @if (Media.Hero is not null)
+        {
+            <div class="site-hero-media">
+                <img src="@Media.Hero" alt="" />
+            </div>
+        }
+        <div class="site-band-inner site-hero-text">
+            @if (Eyebrow is not null)
+            {
+                <p class="site-eyebrow site-hero-eyebrow">@Eyebrow</p>
+            }
+            <h1 id="site-title">@Heading</h1>
+            <p class="site-hero-lead">@Lead</p>
+            @if (TakesAppointments)
+            {
+                <a class="site-button site-button-large" href="@SiteAreas.Appointment">Make an appointment</a>
+            }
+        </div>
+    </section>
+
+    <section id="about" class="@(Media.About is null ? "site-band site-about" : "site-band site-about site-about-with-image")" aria-labelledby="about-title">
+        <div class="site-band-inner site-about-row">
+            @if (Media.About is not null)
+            {
+                <div class="site-about-media">
+                    <img src="@Media.About" alt="" />
+                </div>
+            }
+            <div class="site-about-text">
+                @if (Texts.AboutHeading is not null)
+                {
+                    <p class="site-eyebrow">About us</p>
+                }
+                <h2 id="about-title">@(Texts.AboutHeading ?? "About us")</h2>
+                @if (Texts.AboutText is not null)
+                {
+                    <p class="site-pre">@Texts.AboutText</p>
+                }
+                else
+                {
+                    <p>@DefaultAbout</p>
+                }
+            </div>
+        </div>
+    </section>
+
+    @if (Site.Services.Count > 0)
+    {
+        <section id="services" class="site-band site-services" aria-labelledby="services-title">
+            <div class="site-band-inner">
+                <div class="site-section-head">
+                    <h2 id="services-title">Services</h2>
+                </div>
+                <ul class="site-service-list">
+                    @foreach (var service in Site.Services)
+                    {
+                        <li class="site-service">
+                            <div class="site-service-line">
+                                <h3>@service.Name</h3>
+                                <span class="site-service-dots" aria-hidden="true"></span>
+                                @if (service.Price is not null)
+                                {
+                                    <span class="site-service-price">@service.Price</span>
+                                }
+                            </div>
+                            <p class="site-service-meta">@service.Duration</p>
+                            @if (service.Description is not null)
+                            {
+                                <p class="site-service-text site-pre">@service.Description</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+    }
+
+    @if (Site.Branches.Count > 0)
+    {
+        <section id="branches" class="site-band site-branches" aria-labelledby="branches-title">
+            <div class="site-band-inner">
+                <div class="site-section-head">
+                    <h2 id="branches-title">@(Site.Branches.Count > 1 ? "Our branches" : "Visit us")</h2>
+                </div>
+                <ul class="site-cards site-branch-list">
+                    @foreach (var branch in Site.Branches)
+                    {
+                        <li class="site-card site-branch">
+                            <h3>@branch.Name</h3>
+                            @if (branch.Address is not null)
+                            {
+                                <p>@branch.Address</p>
+                            }
+                            @if (branch.Phone is not null)
+                            {
+                                <p><a href="tel:@branch.Phone">@branch.Phone</a></p>
+                            }
+                            @if (branch.Email is not null)
+                            {
+                                <p><a href="mailto:@branch.Email">@branch.Email</a></p>
+                            }
+                            @if (branch.Services.Count > 0 && Site.Branches.Count > 1)
+                            {
+                                <p class="site-branch-link"><a href="@SiteAreas.Branch(branch.Slug)">Make an appointment here</a></p>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </section>
+
+        <section id="contact" class="site-band site-contact" aria-labelledby="contact-title">
+            <div class="site-band-inner site-contact-row">
+                <div class="site-contact-details">
+                    <h2 id="contact-title">Send us a message</h2>
+                    @if (Contact.Phone is not null)
+                    {
+                        <p><a href="tel:@Contact.Phone">@Contact.Phone</a></p>
+                    }
+                    @if (Contact.Email is not null)
+                    {
+                        <p><a href="mailto:@Contact.Email">@Contact.Email</a></p>
+                    }
+                    @if (Contact.FacebookUrl is not null || Contact.InstagramUrl is not null)
+                    {
+                        <p class="site-social">
+                            @if (Contact.FacebookUrl is not null)
+                            {
+                                <a href="@Contact.FacebookUrl" rel="noopener noreferrer">Facebook</a>
+                            }
+                            @if (Contact.InstagramUrl is not null)
+                            {
+                                <a href="@Contact.InstagramUrl" rel="noopener noreferrer">Instagram</a>
+                            }
+                        </p>
+                    }
+                    <p class="site-muted">We usually reply within a day.</p>
+                </div>
+                <div class="site-contact-form">
+                    @ContactForm
+                </div>
+            </div>
+        </section>
+    }
+</div>

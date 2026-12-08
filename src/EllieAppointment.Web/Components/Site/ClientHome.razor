@@ -6,87 +6,9 @@
     <HeadContent>
         <meta name="description" content="@Description" />
     </HeadContent>
-    <SiteFrame BusinessName="@_site.BusinessName" Wide="true">
-        <section class="site-hero">
-            <h1>@_site.BusinessName</h1>
-            @if (TakesAppointments)
-            {
-                <p>Choose a service, a person, and a time that suits you. It takes a minute, and no account is needed.</p>
-                <a class="site-button" href="@SiteAreas.Appointment">Make an appointment</a>
-            }
-            else
-            {
-                <p>Online appointments are not open yet. Please contact us directly.</p>
-            }
-        </section>
-
-        <section class="site-section" aria-labelledby="about">
-            <h2 id="about">About us</h2>
-            <p>
-                Welcome to @_site.BusinessName.
-                @if (_site.Branches.Count > 1)
-                {
-                    <span>We look forward to seeing you at any of our @_site.Branches.Count branches.</span>
-                }
-                else
-                {
-                    <span>We look forward to seeing you.</span>
-                }
-            </p>
-        </section>
-
-        @if (_site.Services.Count > 0)
-        {
-            <section class="site-section" aria-labelledby="services">
-                <h2 id="services">Services</h2>
-                <ul class="site-cards site-cards-services">
-                    @foreach (var service in _site.Services)
-                    {
-                        <li class="site-card">
-                            <h3>@service.Name</h3>
-                            <p class="site-muted">@service.Duration@(service.Price is null ? "" : $" · {service.Price}")</p>
-                            @if (service.Description is not null)
-                            {
-                                <p>@service.Description</p>
-                            }
-                        </li>
-                    }
-                </ul>
-            </section>
-        }
-
-        @if (_site.Branches.Count > 0)
-        {
-            <section class="site-section" aria-labelledby="branches">
-                <h2 id="branches">@(_site.Branches.Count > 1 ? "Our branches" : "Visit us")</h2>
-                <ul class="site-cards">
-                    @foreach (var branch in _site.Branches)
-                    {
-                        <li class="site-card">
-                            <h3>@branch.Name</h3>
-                            @if (branch.Address is not null)
-                            {
-                                <p>@branch.Address</p>
-                            }
-                            @if (branch.Phone is not null)
-                            {
-                                <p><a href="tel:@branch.Phone">@branch.Phone</a></p>
-                            }
-                            @if (branch.Email is not null)
-                            {
-                                <p><a href="mailto:@branch.Email">@branch.Email</a></p>
-                            }
-                            @if (branch.Services.Count > 0 && _site.Branches.Count > 1)
-                            {
-                                <p><a href="@SiteAreas.Branch(branch.Slug)">Make an appointment here</a></p>
-                            }
-                        </li>
-                    }
-                </ul>
-            </section>
-
-            <section class="site-section" aria-labelledby="contact">
-                <h2 id="contact">Send us a message</h2>
+    <SiteFrame Site="_site" IsHome="true">
+        <HomeContent Site="_site" Media="ThemeAssets.Live(_site.Look)">
+            <ContactForm>
                 @if (_sent)
                 {
                     <p class="site-alert site-alert-success" role="status">Thank you. Your message was sent, and we will get back to you soon.</p>
@@ -136,7 +58,7 @@
                         <button class="site-button" type="submit">Send the message</button>
                     </EditForm>
                 }
-            </section>
-        }
+            </ContactForm>
+        </HomeContent>
     </SiteFrame>
 }

@@ -21,7 +21,7 @@ public sealed class ClientHomeTests(WebAppFactory app)
 
         var page = WebUtility.HtmlDecode(await browser.GetPageAsync("/"));
 
-        page.Should().Contain("<h1>Bella Salon</h1>")
+        page.Should().Contain(">Bella Salon</h1>")
             .And.Contain("href=\"/appointment\"")
             .And.Contain("Haircut").And.Contain("PHP 350")
             .And.Contain("Our branches").And.Contain("Cebu Branch").And.Contain("href=\"/appointment/cebu\"")
