@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using EllieAppointment.Application.Email;
+using EllieAppointment.Domain.Email;
 using EllieAppointment.Infrastructure.Accounts;
 using EllieAppointment.Web.Accounts;
 using Microsoft.AspNetCore.Components;
@@ -13,13 +14,13 @@ public partial class ForgotPassword
     private UserManager<AppUser> UserManager { get; set; } = default!;
 
     [Inject]
-    private IEmailSender EmailSender { get; set; } = default!;
+    private IEmailOutbox Outbox { get; set; } = default!;
+
+    [Inject]
+    private TimeProvider TimeProvider { get; set; } = default!;
 
     [Inject]
     private NavigationManager Navigation { get; set; } = default!;
-
-    [Inject]
-    private ILogger<ForgotPassword> Logger { get; set; } = default!;
 
     private bool _sent;
 
@@ -53,11 +54,7 @@ public partial class ForgotPassword
             .Paragraph("If you did not ask for this, you can ignore this email; your password stays the same.")
             .ToMessage(user.Email!, "Set a new EllieAppointment password");
 
-        var result = await EmailSender.SendAsync(message, CancellationToken.None);
-        if (!result.Succeeded)
-        {
-            Logger.LogWarning("The password reset email for user {UserId} was not sent: {Error}", user.Id, result.Error);
-        }
+        await Outbox.QueueAsync(message, EmailKind.AccountLink, CancellationToken.None, TimeProvider.GetUtcNow() + AccountLinks.PasswordResetLifetime);
     }
 
     private sealed class EmailInput

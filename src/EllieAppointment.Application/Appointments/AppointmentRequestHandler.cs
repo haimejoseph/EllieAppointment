@@ -4,6 +4,7 @@ using EllieAppointment.Application.Email;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Availability;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Appointments;
 
@@ -24,7 +25,7 @@ public sealed class AppointmentRequestHandler(
     IAppointmentStore store,
     ICatalogStore catalogStore,
     IAlertRecipients alertRecipients,
-    IEmailSender emailSender,
+    IEmailOutbox outbox,
     AppointmentSettings settings,
     TimeProvider timeProvider)
 {
@@ -154,9 +155,18 @@ public sealed class AppointmentRequestHandler(
 
     private static Uri ManageLink(Uri siteUrl, string token) => new(siteUrl, $"my-appointment/{token}");
 
-    private async Task<bool> SendCodeAsync(Appointment appointment, string code, CancellationToken cancellationToken) =>
-        await DescribeAsync(appointment, cancellationToken) is { } summary
-        && (await emailSender.SendAsync(AppointmentEmails.Code(summary, code, settings.HoldMinutes), cancellationToken)).Succeeded;
+    /// <returns>False when the appointment cannot be described (its branch or staff member is gone).</returns>
+    private async Task<bool> SendCodeAsync(Appointment appointment, string code, CancellationToken cancellationToken)
+    {
+        if (await DescribeAsync(appointment, cancellationToken) is not { } summary)
+        {
+            return false;
+        }
+
+        // Ahead of every other email, and not at all once the hold (and so the code) has run out.
+        await outbox.QueueAsync(AppointmentEmails.Code(summary, code, settings.HoldMinutes), EmailKind.AppointmentCode, cancellationToken, appointment.HoldExpiresUtc);
+        return true;
+    }
 
     private async Task<bool> SendConfirmationAsync(Guid appointmentId, Uri manageLink, CancellationToken cancellationToken)
     {
@@ -165,13 +175,13 @@ public sealed class AppointmentRequestHandler(
             return false;
         }
 
-        var sent = await emailSender.SendAsync(AppointmentEmails.Confirmation(summary, manageLink), cancellationToken);
+        await outbox.QueueAsync(AppointmentEmails.Confirmation(summary, manageLink), EmailKind.Confirmation, cancellationToken, appointment.StartUtc);
         foreach (var recipient in await alertRecipients.ForBranchAsync(appointment.BranchId, cancellationToken))
         {
-            await emailSender.SendAsync(AppointmentEmails.NewAppointmentAlert(summary, recipient), cancellationToken);
+            await outbox.QueueAsync(AppointmentEmails.NewAppointmentAlert(summary, recipient), EmailKind.NewAppointmentAlert, cancellationToken);
         }
 
-        return sent.Succeeded;
+        return true;
     }
 
     private async Task<AppointmentSummary?> DescribeAsync(Appointment appointment, CancellationToken cancellationToken) =>

@@ -1,5 +1,6 @@
 using System.Web;
 using EllieAppointment.Application.Accounts;
+using EllieAppointment.Domain.Email;
 using EllieAppointment.Infrastructure.Accounts;
 using EllieAppointment.Infrastructure.Tests.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -24,6 +25,9 @@ public sealed class AdminAccountServiceTests(PostgresFixture postgres)
         result.Succeeded.Should().BeTrue();
         var message = data.Emails.To(email).Should().ContainSingle().Subject;
         message.TextBody.Should().Contain("the owner of Bella Salon").And.Contain("within 7 days");
+        var queued = data.Emails.QueuedTo(email).Single();
+        queued.Kind.Should().Be(EmailKind.AccountLink, "invites go out ahead of other emails");
+        queued.SendBefore.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(7), TimeSpan.FromMinutes(1));
 
         var link = data.Emails.LastLinkTo(email);
         link.GetLeftPart(UriPartial.Path).Should().Be("https://admin.example.com/account/accept-invite");

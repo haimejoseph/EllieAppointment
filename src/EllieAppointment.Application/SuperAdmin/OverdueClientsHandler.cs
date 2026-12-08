@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Email;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.SuperAdmin;
 
@@ -11,7 +12,7 @@ namespace EllieAppointment.Application.SuperAdmin;
 public sealed class OverdueClientsHandler(
     IClientAdministrationStore store,
     IAdminAccounts accounts,
-    IEmailSender emailSender,
+    IEmailOutbox outbox,
     IAuditLog audit,
     TimeProvider timeProvider)
 {
@@ -38,7 +39,7 @@ public sealed class OverdueClientsHandler(
 
         foreach (var address in await accounts.ListSuperAdminEmailsAsync(cancellationToken))
         {
-            await emailSender.SendAsync(content.ToMessage(address, flagged.Count == 1 ? "1 client is overdue" : $"{flagged.Count} clients are overdue"), cancellationToken);
+            await outbox.QueueAsync(content.ToMessage(address, flagged.Count == 1 ? "1 client is overdue" : $"{flagged.Count} clients are overdue"), EmailKind.OverdueClients, cancellationToken);
         }
 
         return flagged;

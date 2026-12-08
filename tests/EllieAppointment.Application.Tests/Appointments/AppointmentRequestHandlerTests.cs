@@ -1,9 +1,11 @@
 using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Tests.Availability;
+using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Catalog;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Tests.Appointments;
 
@@ -17,7 +19,7 @@ public sealed class AppointmentRequestHandlerTests : IAsyncLifetime
 
     private readonly ScheduleTestSetup _setup = new();
     private readonly FakeAlertRecipients _recipients = new();
-    private readonly RecordingEmailSender _emails = new();
+    private readonly RecordingOutbox _emails = new();
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
     private readonly DateOnly _tuesday = ScheduleTestSetup.Today.AddDays(1);
 
@@ -149,17 +151,15 @@ public sealed class AppointmentRequestHandlerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_code_that_could_not_be_emailed_is_reported_and_can_be_sent_again()
+    public async Task The_code_goes_ahead_of_other_emails_and_only_while_the_time_is_held()
     {
-        _emails.Fail = true;
         var held = (await HoldAsync(At(10))).Value!;
 
-        held.CodeSent.Should().BeFalse();
-        _setup.Clock.UtcNow = ScheduleTestSetup.Now.AddMinutes(1);
-        (await Handler().ResendCodeAsync(held.AppointmentId, _cancellationToken)).Error.Should().Contain("could not send");
-        _emails.Fail = false;
-        _setup.Clock.UtcNow = ScheduleTestSetup.Now.AddMinutes(2);
-        (await Handler().ResendCodeAsync(held.AppointmentId, _cancellationToken)).Succeeded.Should().BeTrue();
+        held.CodeSent.Should().BeTrue();
+        var code = _emails.QueuedTo("juan@example.com").Should().ContainSingle().Subject;
+        code.Kind.Should().Be(EmailKind.AppointmentCode);
+        code.SendBefore.Should().Be(ScheduleTestSetup.Now.AddMinutes(10), "a code that arrives after the hold is no use");
+        code.Message.SenderName.Should().Be("Bella Salon", "customers see the business as the sender");
     }
 
     [Fact]

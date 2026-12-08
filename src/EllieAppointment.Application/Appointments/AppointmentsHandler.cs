@@ -8,6 +8,7 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Availability;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Appointments;
 
@@ -62,7 +63,7 @@ public sealed class AppointmentsHandler(
     BranchAccess access,
     IClientContext clientContext,
     IAuditLog audit,
-    IEmailSender emailSender,
+    IEmailOutbox outbox,
     IClientSiteLinks siteLinks,
     TimeProvider timeProvider)
 {
@@ -264,7 +265,7 @@ public sealed class AppointmentsHandler(
             if (AppointmentSummaries.Describe(appointment, loaded) is { } summary)
             {
                 var site = await siteLinks.SiteUrlAsync(cancellationToken);
-                await emailSender.SendAsync(AppointmentEmails.Confirmation(summary, site is null ? null : new Uri(site, $"my-appointment/{token}")), cancellationToken);
+                await outbox.QueueAsync(AppointmentEmails.Confirmation(summary, site is null ? null : new Uri(site, $"my-appointment/{token}")), EmailKind.Confirmation, cancellationToken);
             }
 
             return Result.Of(appointment.Id);
@@ -305,7 +306,7 @@ public sealed class AppointmentsHandler(
         await audit.RecordAsync(clientContext.ClientId, AuditActions.AppointmentMoved, $"Changed an appointment from {before} to {Describe(after, loaded)}.", appointmentId, cancellationToken);
         if (AppointmentSummaries.Describe(after, loaded) is { } summary)
         {
-            await emailSender.SendAsync(AppointmentEmails.Moved(summary, previousStart, byCustomer: false), cancellationToken);
+            await outbox.QueueAsync(AppointmentEmails.Moved(summary, previousStart, byCustomer: false), EmailKind.Changed, cancellationToken);
         }
 
         return Result.Success;
@@ -356,7 +357,7 @@ public sealed class AppointmentsHandler(
             }
         }
 
-        await emailSender.SendAsync(AppointmentEmails.CancelledByBusiness(summary, suggestions, bookingLink), cancellationToken);
+        await outbox.QueueAsync(AppointmentEmails.CancelledByBusiness(summary, suggestions, bookingLink), EmailKind.Cancelled, cancellationToken);
         return Result.Success;
     }
 

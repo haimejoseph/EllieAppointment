@@ -15,6 +15,9 @@ public static class AccountLinks
     public const string SetPasswordPath = "/account/set-password";
     public const string AcceptInvitePath = "/account/accept-invite";
 
+    /// <summary>How long a "set a new password" link works.</summary>
+    public static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromHours(3);
+
     /// <summary>Sets a new password after "forgot password" or for the first super-admin; valid for a few hours.</summary>
     public static Uri SetPassword(Uri adminBaseUri, Guid userId, string passwordResetToken) =>
         Build(adminBaseUri, SetPasswordPath, userId, passwordResetToken);

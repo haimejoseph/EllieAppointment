@@ -4,8 +4,8 @@ namespace EllieAppointment.Application.Appointments;
 
 /// <summary>
 /// The emails of the appointment flow. Everything a customer typed goes through <see cref="EmailContent"/>, which
-/// HTML-encodes it. Replies to customer emails go to the branch (or nowhere when it has no email); replies to alerts
-/// go to the customer.
+/// HTML-encodes it. Customer emails show the business's name as the sender, and replies go to the branch (or nowhere
+/// when it has no email); alerts come from the product, and replies go to the customer.
 /// </summary>
 internal static class AppointmentEmails
 {
@@ -17,7 +17,7 @@ internal static class AppointmentEmails
             .Paragraph(Details(appointment))
             .Paragraph($"Enter the code on the appointment page within {holdMinutes} minutes; until then we keep the time for you. "
                 + "If you did not ask for this, you can ignore this email: nothing is booked without the code.")
-            .ToMessage(appointment.CustomerEmail, $"{code} is your code for {appointment.BusinessName}", appointment.BranchEmail);
+            .ToMessage(appointment.CustomerEmail, $"{code} is your code for {appointment.BusinessName}", appointment.BranchEmail, appointment.BusinessName);
 
     /// <param name="appointment">The confirmed appointment.</param>
     /// <param name="manageLink">The private link; null when the site's address is not known (no link is sent then).</param>
@@ -34,7 +34,7 @@ internal static class AppointmentEmails
                 .Paragraph("Keep this email: the link is private to you.");
         }
 
-        return content.ToMessage(appointment.CustomerEmail, $"Confirmed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+        return content.ToMessage(appointment.CustomerEmail, $"Confirmed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail, appointment.BusinessName);
     }
 
     /// <param name="appointment">The cancelled appointment.</param>
@@ -58,7 +58,7 @@ internal static class AppointmentEmails
 
         return content
             .Paragraph(Contact(appointment, "To make a new appointment"))
-            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail, appointment.BusinessName);
     }
 
     public static EmailMessage CancelledByCustomer(AppointmentSummary appointment) =>
@@ -67,7 +67,7 @@ internal static class AppointmentEmails
             .Paragraph($"Your appointment with {appointment.BusinessName} is cancelled, as you asked.")
             .Paragraph(Details(appointment))
             .Paragraph(Contact(appointment, "To make a new appointment"))
-            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail, appointment.BusinessName);
 
     /// <summary>To the branch's managers (or the owner) when a customer cancels through their private link.</summary>
     public static EmailMessage CancellationAlert(AppointmentSummary appointment, string recipient) =>
@@ -89,7 +89,7 @@ internal static class AppointmentEmails
             .Paragraph(Details(appointment))
             .Paragraph("The link in your confirmation email still shows your appointment.")
             .Paragraph(Contact(appointment))
-            .ToMessage(appointment.CustomerEmail, $"Changed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+            .ToMessage(appointment.CustomerEmail, $"Changed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail, appointment.BusinessName);
 
     /// <summary>To the branch's managers (or the owner) when a customer moves their appointment online.</summary>
     public static EmailMessage MovedAlert(AppointmentSummary appointment, DateTime previousStart, string recipient) =>

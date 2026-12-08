@@ -25,7 +25,7 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
 
     public TestDatabase Database => _database ?? throw new InvalidOperationException("The database is created in InitializeAsync.");
 
-    /// <summary>Every email the app sent, instead of sending it.</summary>
+    /// <summary>Every email the app sent, instead of sending it. Queued emails are sent before the request returns.</summary>
     public FakeEmailSender Emails { get; } = new();
 
     public async ValueTask InitializeAsync()
@@ -56,7 +56,12 @@ public sealed class WebAppFactory : WebApplicationFactory<Program>, IAsyncLifeti
                 // Every test signs in from the same address; the limit itself has its own test.
                 [RateLimits.SignInPostsPerMinuteKey] = "100000",
                 [RateLimits.SiteFormPostsPerMinuteKey] = "100000",
+
+                // The tests together send far more than a day's warning level; the warning has its own tests.
+                [ApplicationServiceCollectionExtensions.DailyWarningKey] = "1000000",
             }));
-        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
+        builder.ConfigureTestServices(services => services
+            .AddSingleton<IEmailSender>(Emails)
+            .AddSingleton<IOutboxSignal>(serviceProvider => new InlineOutboxSignal(serviceProvider.GetRequiredService<IServiceScopeFactory>())));
     }
 }

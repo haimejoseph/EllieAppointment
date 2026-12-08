@@ -1,6 +1,7 @@
-using EllieAppointment.Application.Email;
 using EllieAppointment.Application.SuperAdmin;
+using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Tests.SuperAdmin;
 
@@ -8,7 +9,7 @@ public sealed class OverdueClientsHandlerTests
 {
     private readonly FakeClientStore _store = new();
     private readonly FakeAccounts _accounts = new();
-    private readonly RecordingSender _emails = new();
+    private readonly RecordingOutbox _emails = new();
     private readonly FakeAuditLog _audit = new();
     private readonly FixedTimeProvider _time = new(new DateTimeOffset(2026, 3, 1, 1, 0, 0, TimeSpan.Zero));
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
@@ -26,6 +27,7 @@ public sealed class OverdueClientsHandlerTests
         _emails.Sent.Select(message => message.To).Should().Equal("me@example.com", "partner@example.com");
         _emails.Sent[0].Subject.Should().Be("1 client is overdue");
         _emails.Sent[0].TextBody.Should().Contain("Client late: paid until 2026-01-24").And.Contain("Nothing was changed");
+        _emails.Queued.Should().AllSatisfy(email => email.Kind.Should().Be(EmailKind.OverdueClients));
         overdue.Status.Should().Be(ClientStatus.Active);
         _audit.Entries.Should().Equal((overdue.Id, "client.flagged_overdue", "Flagged as overdue (paid until 2026-01-24).", overdue.Id));
 
@@ -45,15 +47,4 @@ public sealed class OverdueClientsHandlerTests
     }
 
     private OverdueClientsHandler Handler() => new(_store, _accounts, _emails, _audit, _time);
-
-    private sealed class RecordingSender : IEmailSender
-    {
-        public List<EmailMessage> Sent { get; } = [];
-
-        public Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            Sent.Add(message);
-            return Task.FromResult(EmailSendResult.Sent(null));
-        }
-    }
 }

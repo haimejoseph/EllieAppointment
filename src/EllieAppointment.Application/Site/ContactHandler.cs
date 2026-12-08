@@ -3,6 +3,7 @@ using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.Email;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Site;
 
@@ -23,7 +24,7 @@ public sealed class ContactHandler(
     ICatalogStore catalogStore,
     IAppointmentStore store,
     IAlertRecipients alertRecipients,
-    IEmailSender emailSender,
+    IEmailOutbox outbox,
     TimeProvider timeProvider)
 {
     public async Task<Result> SendAsync(ContactMessage message, CancellationToken cancellationToken)
@@ -68,7 +69,7 @@ public sealed class ContactHandler(
             .Paragraph("Reply to this email to answer them.");
         foreach (var recipient in await alertRecipients.ForBranchAsync(branch.Id, cancellationToken))
         {
-            await emailSender.SendAsync(content.ToMessage(recipient, $"New message from {inquiry.Name}", inquiry.Email), cancellationToken);
+            await outbox.QueueAsync(content.ToMessage(recipient, $"New message from {inquiry.Name}", inquiry.Email), EmailKind.ContactMessage, cancellationToken);
         }
 
         return Result.Success;

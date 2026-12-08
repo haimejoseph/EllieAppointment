@@ -1,7 +1,4 @@
-using System.Collections.Concurrent;
-using System.Text.RegularExpressions;
 using EllieAppointment.Application.Appointments;
-using EllieAppointment.Application.Email;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
@@ -202,34 +199,4 @@ internal sealed class FakeAlertRecipients : IAlertRecipients
 
     public Task<IReadOnlyList<string>> ForBranchAsync(Guid branchId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>>(Managers.TryGetValue(branchId, out var managers) ? managers : [Owner]);
-}
-
-internal sealed partial class RecordingEmailSender : IEmailSender
-{
-    private readonly ConcurrentQueue<EmailMessage> _sent = new();
-
-    public bool Fail { get; set; }
-
-    public IReadOnlyList<EmailMessage> Sent => [.. _sent];
-
-    public void Clear() => _sent.Clear();
-
-    public Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)
-    {
-        if (Fail)
-        {
-            return Task.FromResult(EmailSendResult.Failed("The provider is down.", isTransient: true));
-        }
-
-        _sent.Enqueue(message);
-        return Task.FromResult(EmailSendResult.Sent(Guid.NewGuid().ToString()));
-    }
-
-    public IReadOnlyList<EmailMessage> To(string address) => Sent.Where(message => message.To == address).ToList();
-
-    /// <summary>The code in the newest code email to <paramref name="address"/>.</summary>
-    public string LastCodeTo(string address) => CodeLine().Match(To(address).Last(message => message.Subject.Contains("is your code")).TextBody).Value;
-
-    [GeneratedRegex(@"(?m)^[0-9]{6}$")]
-    private static partial Regex CodeLine();
 }

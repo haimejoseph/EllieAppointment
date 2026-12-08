@@ -4,6 +4,7 @@ using EllieAppointment.Application.Email;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Availability;
+using EllieAppointment.Domain.Email;
 
 namespace EllieAppointment.Application.Appointments;
 
@@ -26,7 +27,7 @@ public sealed class ManageAppointmentHandler(
     ICatalogStore catalogStore,
     IScheduleStore scheduleStore,
     IAlertRecipients alertRecipients,
-    IEmailSender emailSender,
+    IEmailOutbox outbox,
     TimeProvider timeProvider)
 {
     public const string LinkNotValid = "This link is no longer valid.";
@@ -85,10 +86,10 @@ public sealed class ManageAppointmentHandler(
 
         if (await DescribeAsync(appointment.Id, cancellationToken) is { } summary)
         {
-            await emailSender.SendAsync(AppointmentEmails.Moved(summary, previousStart, byCustomer: true), cancellationToken);
+            await outbox.QueueAsync(AppointmentEmails.Moved(summary, previousStart, byCustomer: true), EmailKind.Changed, cancellationToken);
             foreach (var recipient in await alertRecipients.ForBranchAsync(appointment.BranchId, cancellationToken))
             {
-                await emailSender.SendAsync(AppointmentEmails.MovedAlert(summary, previousStart, recipient), cancellationToken);
+                await outbox.QueueAsync(AppointmentEmails.MovedAlert(summary, previousStart, recipient), EmailKind.ChangeAlert, cancellationToken);
             }
         }
 
@@ -110,10 +111,10 @@ public sealed class ManageAppointmentHandler(
         }
 
         var summary = found.View.Appointment;
-        await emailSender.SendAsync(AppointmentEmails.CancelledByCustomer(summary), cancellationToken);
+        await outbox.QueueAsync(AppointmentEmails.CancelledByCustomer(summary), EmailKind.Cancelled, cancellationToken);
         foreach (var recipient in await alertRecipients.ForBranchAsync(found.Appointment.BranchId, cancellationToken))
         {
-            await emailSender.SendAsync(AppointmentEmails.CancellationAlert(summary, recipient), cancellationToken);
+            await outbox.QueueAsync(AppointmentEmails.CancellationAlert(summary, recipient), EmailKind.CancellationAlert, cancellationToken);
         }
 
         return Result.Success;

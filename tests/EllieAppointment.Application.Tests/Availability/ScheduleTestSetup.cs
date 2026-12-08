@@ -1,10 +1,11 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Appointments;
-using EllieAppointment.Application.Tests.Appointments;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.ClientAdmin;
+using EllieAppointment.Application.Tests.Appointments;
 using EllieAppointment.Application.Tests.Catalog;
+using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Application.Tests.SuperAdmin;
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
@@ -81,7 +82,7 @@ internal sealed class ScheduleTestSetup
     public BranchScheduleHandler BranchHandler() =>
         new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Slots(), Conflicts(), new FixedClient(ClientId), Audit, Clock);
 
-    public RecordingEmailSender Emails { get; } = new();
+    public RecordingOutbox Emails { get; } = new();
 
     public FakeSiteLinks SiteLinks { get; } = new();
 

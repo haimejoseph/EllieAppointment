@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Site;
 using EllieAppointment.Application.Tests.Appointments;
 using EllieAppointment.Application.Tests.Availability;
+using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Branches;
 
@@ -14,7 +15,7 @@ public sealed class SiteTests
 {
     private readonly ScheduleTestSetup _setup = new();
     private readonly FakeAlertRecipients _recipients = new();
-    private readonly RecordingEmailSender _emails = new();
+    private readonly RecordingOutbox _emails = new();
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
     [Fact]

@@ -28,7 +28,7 @@ public static class AccountStoreExtensions
         services.AddDataProtection().SetApplicationName("EllieAppointment");
 
         // Password-set links (forgotten password, first super-admin) expire after a few hours; invites after 7 days.
-        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(3));
+        services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = AccountLinks.PasswordResetLifetime);
         services.AddOptions<InviteTokenProviderOptions>();
 
         return services.AddIdentityCore<AppUser>(options =>

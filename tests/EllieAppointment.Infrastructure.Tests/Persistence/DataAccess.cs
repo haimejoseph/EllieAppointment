@@ -41,7 +41,7 @@ internal sealed class DataAccess : IAsyncDisposable
             .AddScoped<TestClientContext>()
             .AddScoped<IClientContext>(services => services.GetRequiredService<TestClientContext>())
             .AddInfrastructure(MigrationsAssembly.Instance)
-            .AddSingleton<IEmailSender>(Emails)
+            .AddSingleton<IEmailOutbox>(Emails)
             .AddSingleton<ICurrentAdmin>(CurrentAdmin)
             .AddAdminIdentity().Services
             .BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
@@ -84,8 +84,8 @@ internal sealed class DataAccess : IAsyncDisposable
     /// <summary>Who the audit log records as acting; change <see cref="TestCurrentAdmin.Admin"/> per test.</summary>
     public TestCurrentAdmin CurrentAdmin { get; } = new();
 
-    /// <summary>Every email sent through these services.</summary>
-    public RecordingEmailSender Emails { get; } = new();
+    /// <summary>Every email queued through these services.</summary>
+    public RecordingEmailOutbox Emails { get; } = new();
 
     /// <summary>A service from its own scope (like one request), so scoped services resolve too.</summary>
     public T Get<T>()

@@ -17,6 +17,8 @@ public sealed class InviteTokenProvider(
 {
     public const string ProviderName = "Invite";
     public const string Purpose = "AcceptInvite";
+
+    public static readonly TimeSpan Lifetime = TimeSpan.FromDays(7);
 }
 
 public sealed class InviteTokenProviderOptions : DataProtectionTokenProviderOptions
@@ -24,6 +26,6 @@ public sealed class InviteTokenProviderOptions : DataProtectionTokenProviderOpti
     public InviteTokenProviderOptions()
     {
         Name = InviteTokenProvider.ProviderName;
-        TokenLifespan = TimeSpan.FromDays(7);
+        TokenLifespan = InviteTokenProvider.Lifetime;
     }
 }

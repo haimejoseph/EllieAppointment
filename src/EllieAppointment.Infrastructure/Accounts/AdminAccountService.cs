@@ -1,11 +1,11 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Email;
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Email;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace EllieAppointment.Infrastructure.Accounts;
 
@@ -15,10 +15,8 @@ namespace EllieAppointment.Infrastructure.Accounts;
 /// </summary>
 internal sealed class AdminAccountService(
     IServiceScopeFactory scopeFactory,
-    IEmailSender emailSender,
     IConfiguration configuration,
-    TimeProvider timeProvider,
-    ILogger<AdminAccountService> logger) : IAdminAccounts
+    TimeProvider timeProvider) : IAdminAccounts
 {
     public async Task<IReadOnlyList<AdminAccountInfo>> ListForClientAsync(Guid clientId, CancellationToken cancellationToken)
     {
@@ -148,7 +146,7 @@ internal sealed class AdminAccountService(
             .Paragraph("The authenticator for your EllieAppointment admin account was reset, for example after a lost phone. The next time you sign in, you will set up your authenticator app again.")
             .Paragraph("If you did not ask for this, reply to this email or contact us straight away.")
             .ToMessage(user.Email!, "Your authenticator was reset");
-        await SendAsync(message, user.Id, cancellationToken);
+        await QueueAsync(message, EmailKind.AccountNotice, null, cancellationToken);
         return Result.Success;
     }
 
@@ -176,19 +174,14 @@ internal sealed class AdminAccountService(
             .Paragraph("At your first sign-in you will also set up an authenticator app on your phone, for a second sign-in step.")
             .ToMessage(user.Email!, "Your EllieAppointment admin invite");
 
-        return await SendAsync(message, user.Id, cancellationToken)
-            ? Result.Success
-            : Result.Failure("The invite email could not be sent. Try \"Resend invite\" later.");
+        await QueueAsync(message, EmailKind.AccountLink, timeProvider.GetUtcNow() + InviteTokenProvider.Lifetime, cancellationToken);
+        return Result.Success;
     }
 
-    private async Task<bool> SendAsync(EmailMessage message, Guid userId, CancellationToken cancellationToken)
+    /// <summary>In a scope of its own: this service is a singleton, and the outbox is scoped.</summary>
+    private async Task QueueAsync(EmailMessage message, EmailKind kind, DateTimeOffset? sendBefore, CancellationToken cancellationToken)
     {
-        var result = await emailSender.SendAsync(message, cancellationToken);
-        if (!result.Succeeded)
-        {
-            logger.LogWarning("An account email for user {UserId} was not sent: {Error}", userId, result.Error);
-        }
-
-        return result.Succeeded;
+        await using var scope = scopeFactory.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IEmailOutbox>().QueueAsync(message, kind, cancellationToken, sendBefore);
     }
 }
