@@ -13,6 +13,7 @@ namespace EllieAppointment.Web;
 public static class ApplicationServiceCollectionExtensions
 {
     public const string AppointmentsSection = "Appointments";
+    public const string RetentionMonthsKey = "Retention:UnfinishedRequestMonths";
 
     /// <summary>
     /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
@@ -43,11 +44,14 @@ public static class ApplicationServiceCollectionExtensions
                 section.GetValue(nameof(AppointmentSettings.HoldMinutes), defaults.HoldMinutes),
                 section.GetValue(nameof(AppointmentSettings.MaxRequestsPerEmailPerHour), defaults.MaxRequestsPerEmailPerHour));
         });
+        services.AddSingleton(serviceProvider => new RetentionSettings(
+            serviceProvider.GetRequiredService<IConfiguration>().GetValue(RetentionMonthsKey, new RetentionSettings().UnfinishedRequestMonths)));
         services.AddScoped<AppointmentRequestHandler>();
         services.AddScoped<ManageAppointmentHandler>();
         services.AddScoped<AppointmentsHandler>();
         services.AddScoped<CustomersHandler>();
         services.AddScoped<AppointmentConflicts>();
+        services.AddScoped<FollowUpsHandler>();
         services.AddScoped<SiteDirectory>();
         services.AddScoped<ContactHandler>();
         services.AddScoped<Site.CurrentSite>();

@@ -97,6 +97,9 @@ internal sealed class ScheduleTestSetup
     public StaffScheduleHandler StaffHandler() =>
         new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Conflicts(), new FixedClient(ClientId), Audit, Clock);
 
+    public FollowUpsHandler FollowUpsHandler() =>
+        new(Appointments, Appointments, Catalog, new BranchAccess(CurrentAdmin, Catalog), new FixedClient(ClientId), Audit, Clock);
+
     public AppointmentConflicts Conflicts() => new(Appointments, Catalog, Clock);
 
     public static WeeklyRange[] Weekdays(int startHour, int endHour) =>

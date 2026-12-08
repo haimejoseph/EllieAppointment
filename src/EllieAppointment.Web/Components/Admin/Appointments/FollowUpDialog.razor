@@ -1,0 +1,35 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Typo="Typo.subtitle2">@Row.KindText, received @AppointmentDisplay.Created(Row.LocalReceived)</MudText>
+        <MudText Typo="Typo.body2">@Row.Email@(Row.Mobile is null ? "" : $" · {Row.Mobile}") · @Row.BranchName</MudText>
+        @if (Row.ServiceName is not null)
+        {
+            <MudText Typo="Typo.body2">
+                @Row.ServiceName with @Row.StaffName@(Row.LocalStart is { } start ? $", {AppointmentDisplay.Date(start)} {AppointmentDisplay.Time(start)}" : "")
+            </MudText>
+        }
+        @if (!string.IsNullOrWhiteSpace(Row.Message))
+        {
+            <MudPaper Outlined="true" Class="pa-2 my-2">
+                <MudText Typo="Typo.body2" Style="white-space:pre-line">@Row.Message</MudText>
+            </MudPaper>
+        }
+        <MudDivider Class="my-3" />
+        <MudSwitch T="bool" @bind-Value="_contacted" Label="Contacted" Color="Color.Primary" />
+        <MudSelect T="FollowUpOutcome" @bind-Value="_outcome" Label="Outcome" Class="mb-2">
+            @foreach (var outcome in Enum.GetValues<FollowUpOutcome>())
+            {
+                <MudSelectItem T="FollowUpOutcome" Value="@outcome">@(outcome == FollowUpOutcome.None ? "Not recorded" : FollowUpsHandler.OutcomeText(outcome))</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField @bind-Value="_notes" Label="Notes" Lines="3" MaxLength="FollowUp.MaxNotesLength" HelperText="Only your team sees these." />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="_saving" OnClick="SaveAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>

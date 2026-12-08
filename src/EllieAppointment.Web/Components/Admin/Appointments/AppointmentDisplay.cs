@@ -18,7 +18,10 @@ public static class AppointmentDisplay
     public static string Times(AppointmentView appointment) => $"{appointment.LocalStart.ToString("HH:mm", _culture)} to {appointment.LocalEnd.ToString("HH:mm", _culture)}";
 
     /// <summary>"8 Dec 2026, 09:12".</summary>
-    public static string Created(AppointmentView appointment) => appointment.LocalCreated.ToString("d MMM yyyy, HH:mm", _culture);
+    public static string Created(AppointmentView appointment) => Created(appointment.LocalCreated);
+
+    /// <summary>"8 Dec 2026, 09:12".</summary>
+    public static string Created(DateTime local) => local.ToString("d MMM yyyy, HH:mm", _culture);
 
     /// <summary>"Tue 8 Dec 2026".</summary>
     public static string Date(DateTime local) => local.ToString("ddd d MMM yyyy", _culture);

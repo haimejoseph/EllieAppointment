@@ -1,0 +1,92 @@
+@page "/admin/follow-ups"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using EllieAppointment.Application.Appointments
+@using EllieAppointment.Web.Components.Admin.Appointments
+
+<PageTitle>Follow-ups</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Follow-ups</MudText>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@ExportHref" Disabled="_branches.Count == 0">Export CSV</MudButton>
+</MudStack>
+<MudText Typo="Typo.body2" Class="mb-4">
+    People who did not get or keep an appointment, and contact messages. Contact them yourself, then record what happened.
+    Unfinished requests and messages are deleted @RetentionText after they came in.
+</MudText>
+
+@if (_branches.Count == 0)
+{
+    <MudText>No branches are assigned to you yet. Ask the owner.</MudText>
+}
+else
+{
+    <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="3" AlignItems="AlignItems.End" Class="mb-4">
+        @if (_branches.Count > 1)
+        {
+            <MudSelect T="Guid?" Value="_branchId" ValueChanged="BranchChangedAsync" Label="Branch" Style="min-width:180px">
+                <MudSelectItem T="Guid?" Value="@null">All branches</MudSelectItem>
+                @foreach (var branch in _branches)
+                {
+                    <MudSelectItem T="Guid?" Value="@branch.Id">@branch.Name</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        <MudSelect T="FollowUpKind?" Value="_kind" ValueChanged="KindChangedAsync" Label="Kind" Style="min-width:170px">
+            <MudSelectItem T="FollowUpKind?" Value="@null">Every kind</MudSelectItem>
+            @foreach (var kind in Enum.GetValues<FollowUpKind>())
+            {
+                <MudSelectItem T="FollowUpKind?" Value="@kind">@FollowUpsHandler.KindName(kind)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="bool?" Value="_contacted" ValueChanged="ContactedChangedAsync" Label="Contacted" Style="min-width:150px">
+            <MudSelectItem T="bool?" Value="@null">Either</MudSelectItem>
+            <MudSelectItem T="bool?" Value="false">Not yet</MudSelectItem>
+            <MudSelectItem T="bool?" Value="true">Contacted</MudSelectItem>
+        </MudSelect>
+        <MudDatePicker Date="_from" DateChanged="FromChangedAsync" Label="Received from" DateFormat="d MMM yyyy" Style="max-width:160px" />
+        <MudDatePicker Date="_to" DateChanged="ToChangedAsync" Label="To" DateFormat="d MMM yyyy" Style="max-width:150px" />
+    </MudStack>
+
+    @if (_report.IsTruncated)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-2">Too many entries to show them all. Narrow the dates.</MudAlert>
+    }
+
+    <MudTable Items="_report.Rows" Hover="true" Elevation="1" Dense="true" T="FollowUpRow" OnRowClick="(TableRowClickEventArgs<FollowUpRow> row) => EditAsync(row.Item!)">
+        <HeaderContent>
+            <MudTh>Received</MudTh>
+            <MudTh>Kind</MudTh>
+            <MudTh>Person</MudTh>
+            <MudTh>About</MudTh>
+            @if (_branches.Count > 1)
+            {
+                <MudTh>Branch</MudTh>
+            }
+            <MudTh>Follow-up</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Received" Style="white-space:nowrap;cursor:pointer">@AppointmentDisplay.Created(context.LocalReceived)</MudTd>
+            <MudTd DataLabel="Kind"><MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@context.KindText</MudChip></MudTd>
+            <MudTd DataLabel="Person">
+                @context.Name
+                <MudText Typo="Typo.caption" Style="display:block">@context.Email@(context.Mobile is null ? "" : $" · {context.Mobile}")</MudText>
+            </MudTd>
+            <MudTd DataLabel="About">@About(context)</MudTd>
+            @if (_branches.Count > 1)
+            {
+                <MudTd DataLabel="Branch">@context.BranchName</MudTd>
+            }
+            <MudTd DataLabel="Follow-up">
+                @if (context.FollowUp.Contacted)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Contacted</MudChip>
+                }
+                @FollowUpsHandler.OutcomeText(context.FollowUp.Outcome)
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>Nobody to follow up in these dates.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
