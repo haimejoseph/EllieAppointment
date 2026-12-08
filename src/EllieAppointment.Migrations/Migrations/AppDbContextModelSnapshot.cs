@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207102859_AddAppointments";
+    public override string LastMigrationId => "20261208073334_AddAppointmentManagement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -46,6 +46,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("BranchId")
                     .HasColumnType("uuid")
                     .HasColumnName("branch_id");
+
+                b.Property<string>("CancelledBy")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("cancelled_by");
 
                 b.Property<Guid>("ClientId")
                     .HasColumnType("uuid")
@@ -138,6 +143,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("status_changed_utc");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "FollowUp", "EllieAppointment.Domain.Appointments.Appointment.FollowUp#FollowUp", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<bool>("Contacted")
+                            .HasColumnType("boolean")
+                            .HasColumnName("follow_up_contacted");
+
+                        b1.Property<string>("Notes")
+                            .HasMaxLength(1000)
+                            .HasColumnType("character varying(1000)")
+                            .HasColumnName("follow_up_notes");
+
+                        b1.Property<string>("Outcome")
+                            .IsRequired()
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("follow_up_outcome");
+
+                        b1.Property<DateTimeOffset?>("UpdatedUtc")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("follow_up_updated_utc");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_appointments");
 
@@ -165,6 +194,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("appointments", t =>
                     {
+                        t.HasCheckConstraint("ck_appointments_cancelled_by", "(status = 'Cancelled') = (cancelled_by IS NOT NULL) AND (cancelled_by IS NULL OR cancelled_by IN ('Customer', 'Business'))");
+
+                        t.HasCheckConstraint("ck_appointments_follow_up_outcome", "follow_up_outcome IN ('None', 'Booked', 'NotInterested', 'NoReply', 'Other')");
+
                         t.HasCheckConstraint("ck_appointments_status", "status IN ('Unverified', 'Confirmed', 'Cancelled', 'Expired', 'Completed', 'NoShow')");
 
                         t.HasCheckConstraint("ck_appointments_times", "start_utc < end_utc AND blocked_start_utc <= start_utc AND end_utc <= blocked_end_utc");
@@ -336,6 +369,30 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("staff_id");
 
+                b.ComplexProperty(typeof(Dictionary<string, object>), "FollowUp", "EllieAppointment.Domain.Appointments.Inquiry.FollowUp#FollowUp", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<bool>("Contacted")
+                            .HasColumnType("boolean")
+                            .HasColumnName("follow_up_contacted");
+
+                        b1.Property<string>("Notes")
+                            .HasMaxLength(1000)
+                            .HasColumnType("character varying(1000)")
+                            .HasColumnName("follow_up_notes");
+
+                        b1.Property<string>("Outcome")
+                            .IsRequired()
+                            .HasMaxLength(32)
+                            .HasColumnType("character varying(32)")
+                            .HasColumnName("follow_up_outcome");
+
+                        b1.Property<DateTimeOffset?>("UpdatedUtc")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("follow_up_updated_utc");
+                    });
+
                 b.HasKey("Id")
                     .HasName("pk_inquiries");
 
@@ -353,6 +410,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("inquiries", t =>
                     {
+                        t.HasCheckConstraint("ck_inquiries_follow_up_outcome", "follow_up_outcome IN ('None', 'Booked', 'NotInterested', 'NoReply', 'Other')");
+
                         t.HasCheckConstraint("ck_inquiries_kind", "kind IN ('AppointmentRequest', 'ContactMessage')");
                     });
             });

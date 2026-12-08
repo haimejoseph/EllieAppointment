@@ -25,6 +25,10 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         {
             table.HasCheckConstraint("ck_appointments_times", "start_utc < end_utc AND blocked_start_utc <= start_utc AND end_utc <= blocked_end_utc");
             table.HasCheckConstraint("ck_appointments_status", StatusCheck("status", Enum.GetNames<AppointmentStatus>()));
+            table.HasCheckConstraint(
+                "ck_appointments_cancelled_by",
+                $"(status = 'Cancelled') = (cancelled_by IS NOT NULL) AND (cancelled_by IS NULL OR {StatusCheck("cancelled_by", Enum.GetNames<CancelledBy>())})");
+            table.HasCheckConstraint("ck_appointments_follow_up_outcome", FollowUpOutcomeCheck);
         });
         builder.Property(appointment => appointment.Id).ValueGeneratedNever();
         builder.Property(appointment => appointment.Status).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
@@ -34,6 +38,8 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.Property(appointment => appointment.Notes).HasMaxLength(Appointment.MaxNotesLength);
         builder.Property(appointment => appointment.CodeHash).HasMaxLength(HashLength);
         builder.Property(appointment => appointment.ManageTokenHash).HasMaxLength(HashLength);
+        builder.Property(appointment => appointment.CancelledBy).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
+        builder.ComplexProperty(appointment => appointment.FollowUp, MapFollowUp);
         builder.Ignore(appointment => appointment.BlockedTime);
         builder.Ignore(appointment => appointment.CodeAttemptsLeft);
 
@@ -59,6 +65,15 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.HasIndex(appointment => new { appointment.StaffId, appointment.StartUtc });
         builder.HasIndex(appointment => new { appointment.BranchId, appointment.StartUtc });
         builder.HasIndex(appointment => appointment.ManageTokenHash).IsUnique();
+    }
+
+    internal static readonly string FollowUpOutcomeCheck = StatusCheck("follow_up_outcome", Enum.GetNames<FollowUpOutcome>());
+
+    /// <summary>The business's follow-up note, as <c>follow_up_*</c> columns on the appointment or inquiry.</summary>
+    internal static void MapFollowUp(ComplexPropertyBuilder<FollowUp> followUp)
+    {
+        followUp.Property(note => note.Outcome).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
+        followUp.Property(note => note.Notes).HasMaxLength(FollowUp.MaxNotesLength);
     }
 
     internal static string StatusCheck(string column, IEnumerable<string> values) =>
@@ -103,15 +118,18 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
 {
     public void Configure(EntityTypeBuilder<Inquiry> builder)
     {
-        builder.ToTable("inquiries", table => table.HasCheckConstraint(
-            "ck_inquiries_kind",
-            AppointmentConfiguration.StatusCheck("kind", Enum.GetNames<InquiryKind>())));
+        builder.ToTable("inquiries", table =>
+        {
+            table.HasCheckConstraint("ck_inquiries_kind", AppointmentConfiguration.StatusCheck("kind", Enum.GetNames<InquiryKind>()));
+            table.HasCheckConstraint("ck_inquiries_follow_up_outcome", AppointmentConfiguration.FollowUpOutcomeCheck);
+        });
         builder.Property(inquiry => inquiry.Id).ValueGeneratedNever();
         builder.Property(inquiry => inquiry.Kind).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
         builder.Property(inquiry => inquiry.Name).HasMaxLength(Customer.MaxNameLength);
         builder.Property(inquiry => inquiry.Email).HasMaxLength(Customer.MaxEmailLength);
         builder.Property(inquiry => inquiry.Mobile).HasMaxLength(Customer.MaxMobileLength);
         builder.Property(inquiry => inquiry.Message).HasMaxLength(Inquiry.MaxMessageLength);
+        builder.ComplexProperty(inquiry => inquiry.FollowUp, AppointmentConfiguration.MapFollowUp);
 
         builder.HasOne<Branch>().WithMany()
             .HasForeignKey(inquiry => new { inquiry.ClientId, inquiry.BranchId })

@@ -16,3 +16,13 @@ public enum AppointmentStatus
 
     NoShow,
 }
+
+/// <summary>Who cancelled an appointment.</summary>
+public enum CancelledBy
+{
+    /// <summary>Through their private link.</summary>
+    Customer,
+
+    /// <summary>The owner or a branch manager.</summary>
+    Business,
+}

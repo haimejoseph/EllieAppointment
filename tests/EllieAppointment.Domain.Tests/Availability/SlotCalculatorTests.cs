@@ -415,10 +415,41 @@ public sealed class SlotCalculatorTests
             })
             .ToList();
 
+    [Fact]
+    public void An_exact_start_ignores_the_customer_rules_but_not_the_working_time()
+    {
+        _now = Clock.At(_zone, _tuesday, "10:30");
+        _service = new ServiceTiming(60, 0, 15);
+
+        FreeAt(_tuesday, "10:07").Should().Equal([_ana], "a walk-in can start between slot steps, earlier today, without notice");
+        FreeAt(_tuesday.AddDays(42 * 7), "10:00").Should().Equal([_ana], "the days-ahead rule is for customers");
+        FreeAt(_tuesday, "08:30").Should().BeEmpty("the branch opens at 09:00");
+        FreeAt(_tuesday, "15:50").Should().BeEmpty("the buffer after would run past closing");
+        FreeAt(_monday.AddDays(5), "10:00").Should().BeEmpty("Saturday has no hours");
+    }
+
+    [Fact]
+    public void An_exact_start_misses_appointments_time_off_and_blocked_time()
+    {
+        _staff[_ben] = new() { Busy = [Clock.During(_zone, _tuesday, "10:00-11:00")] };
+        _staff[_ana].TimeOff.Add(Clock.During(_zone, _tuesday, "13:00-14:00"));
+        _branchBlocks.Add(Clock.During(_zone, _tuesday, "15:00-16:00"));
+
+        FreeAt(_tuesday, "10:30").Should().Equal([_ana]);
+        FreeAt(_tuesday, "11:00").Should().BeEquivalentTo([_ana, _ben]);
+        FreeAt(_tuesday, "13:30").Should().Equal([_ben]);
+        FreeAt(_tuesday, "14:30").Should().BeEmpty("the hour would run into the blocked time");
+    }
+
+    private IReadOnlyList<Guid> FreeAt(DateOnly date, string time) =>
+        SlotCalculator.FreeStaffAt(Search(date, date), Clock.At(_zone, date, time));
+
     private List<string> StartsOn(DateOnly date) => Find(date, date).Select(slot => slot.LocalStart.ToString("HH:mm")).ToList();
 
-    private IReadOnlyList<AvailableSlot> Find(DateOnly from, DateOnly to) =>
-        SlotCalculator.Find(new SlotSearch(
+    private IReadOnlyList<AvailableSlot> Find(DateOnly from, DateOnly to) => SlotCalculator.Find(Search(from, to));
+
+    private SlotSearch Search(DateOnly from, DateOnly to) =>
+        new(
             _zone,
             _now,
             _rules,
@@ -426,7 +457,7 @@ public sealed class SlotCalculatorTests
             new BranchCalendar(_branchHours, _specialHours, _closures, _branchBlocks),
             _staff.Select(staff => new StaffCalendar(staff.Key, staff.Value.OwnHours, staff.Value.TimeOff, staff.Value.Busy)).ToList(),
             from,
-            to));
+            to);
 
     private sealed class StaffSetup
     {

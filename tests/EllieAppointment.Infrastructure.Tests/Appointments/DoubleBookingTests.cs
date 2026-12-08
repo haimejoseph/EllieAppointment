@@ -105,13 +105,13 @@ public sealed class DoubleBookingTests(PostgresFixture postgres)
         // Even the all-clients login cannot bring the first back while the second holds the time.
         await using (var system = await data.SystemAsync(_cancellationToken))
         {
-            await system.Database.ExecuteSqlAsync($"UPDATE appointments SET status = 'Cancelled' WHERE id = {first.Id}", _cancellationToken);
+            await system.Database.ExecuteSqlAsync($"UPDATE appointments SET status = 'Cancelled', cancelled_by = 'Business' WHERE id = {first.Id}", _cancellationToken);
         }
 
         (await data.ForClient<IAppointmentStore>(client.Id).AddHoldAsync(second, _cancellationToken)).Should().Be(HoldOutcome.Held);
         await using (var system = await data.SystemAsync(_cancellationToken))
         {
-            var restore = () => system.Database.ExecuteSqlAsync($"UPDATE appointments SET status = 'Confirmed' WHERE id = {first.Id}", _cancellationToken);
+            var restore = () => system.Database.ExecuteSqlAsync($"UPDATE appointments SET status = 'Confirmed', cancelled_by = NULL WHERE id = {first.Id}", _cancellationToken);
             (await restore.Should().ThrowAsync<PostgresException>()).Which.SqlState.Should().Be(PostgresErrorCodes.ExclusionViolation);
         }
     }

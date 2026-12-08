@@ -18,7 +18,13 @@ namespace EllieAppointment.Domain.Appointments;
 /// </para>
 /// <para>
 /// The contact details typed in stay on the appointment as given. The <see cref="Customer"/> is linked only when the
-/// code proves the email address belongs to the person.
+/// code proves the email address belongs to the person, or when the business enters the appointment itself
+/// (<see cref="Book"/>).
+/// </para>
+/// <para>
+/// A confirmed appointment can be cancelled, moved to another time or staff member, and, once it has started, marked
+/// completed or missed. Customers may cancel or move it through their private link until the branch's cancellation
+/// cutoff. Moving keeps the service as it was booked (length, buffers, price).
 /// </para>
 /// </summary>
 public sealed class Appointment : ClientOwnedEntity
@@ -95,6 +101,12 @@ public sealed class Appointment : ClientOwnedEntity
 
     public DateTimeOffset StatusChangedUtc { get; private set; }
 
+    /// <summary>Set when <see cref="Status"/> is <see cref="AppointmentStatus.Cancelled"/>.</summary>
+    public CancelledBy? CancelledBy { get; private set; }
+
+    /// <summary>The business's notes when the appointment is on the follow-up list.</summary>
+    public FollowUp FollowUp { get; private set; } = FollowUp.None;
+
     public IReadOnlyList<AppointmentService> Services => _services;
 
     public InstantRange BlockedTime => new(BlockedStartUtc, BlockedEndUtc);
@@ -148,6 +160,48 @@ public sealed class Appointment : ClientOwnedEntity
         appointment._services.Add(new AppointmentService(appointment.Id, service, now));
         return appointment;
     }
+
+    /// <summary>
+    /// An appointment the business enters itself, for a walk-in or a phone call: confirmed at once, without a code. The
+    /// caller has checked the time for this staff member, and links the customer with <see cref="LinkCustomer"/>
+    /// before saving. <paramref name="manageToken"/> becomes the customer's private link.
+    /// </summary>
+    public static Appointment Book(Guid branchId, Guid staffId, Service service, DateTimeOffset start, ContactDetails contact, string manageToken, DateTimeOffset now)
+    {
+        contact.EnsureValid();
+        var appointment = new Appointment
+        {
+            Id = Guid.CreateVersion7(now),
+            BranchId = branchId,
+            StaffId = staffId,
+            Status = AppointmentStatus.Confirmed,
+            CustomerName = contact.Name.Trim(),
+            CustomerEmail = contact.Email.Trim(),
+            CustomerMobile = contact.Mobile.Trim(),
+            Notes = ContactDetails.CleanNotes(contact.Notes),
+            CreatedUtc = now.ToUniversalTime(),
+            ConfirmedUtc = now.ToUniversalTime(),
+            StatusChangedUtc = now.ToUniversalTime(),
+            ManageTokenHash = Secrets.Hash(manageToken),
+        };
+        appointment._services.Add(new AppointmentService(appointment.Id, service, now));
+        appointment.SetTimes(start);
+        return appointment;
+    }
+
+    /// <summary>Statuses that put an appointment on the follow-up list, with holds whose time ran out.</summary>
+    public static IReadOnlyList<AppointmentStatus> FollowUpStatuses { get; } =
+        [AppointmentStatus.Unverified, AppointmentStatus.Expired, AppointmentStatus.Cancelled, AppointmentStatus.NoShow];
+
+    /// <summary>Whether the business may want to contact the person: they did not get or keep an appointment.</summary>
+    public bool NeedsFollowUp(DateTimeOffset now) =>
+        Status == AppointmentStatus.Unverified ? HoldExpiresUtc <= now : FollowUpStatuses.Contains(Status);
+
+    /// <summary>Until when the customer may cancel or move it themselves: the start minus the branch's cutoff.</summary>
+    public DateTimeOffset CustomerChangeDeadline(int cancellationCutoffHours) => StartUtc.AddHours(-cancellationCutoffHours);
+
+    public bool CustomerCanChange(int cancellationCutoffHours, DateTimeOffset now) =>
+        Status == AppointmentStatus.Confirmed && now <= CustomerChangeDeadline(cancellationCutoffHours);
 
     /// <summary>Whether the staff member's time is taken by this appointment at <paramref name="now"/>.</summary>
     public bool HoldsTime(DateTimeOffset now) =>
@@ -225,7 +279,130 @@ public sealed class Appointment : ClientOwnedEntity
         return CodeOutcome.Confirmed;
     }
 
+    /// <summary>The customer of a booked appointment: the existing record with its email address, or a new one.</summary>
+    public void LinkCustomer(Customer customer)
+    {
+        if (CustomerId is not null)
+        {
+            throw new InvalidOperationException("The appointment already has its customer.");
+        }
+
+        if (customer.NormalizedEmail != Customer.NormalizeEmail(CustomerEmail))
+        {
+            throw new ArgumentException("The customer must have the appointment's email address.", nameof(customer));
+        }
+
+        customer.UpdateContact(CustomerName, CustomerMobile);
+        CustomerId = customer.Id;
+    }
+
+    public Result Cancel(CancelledBy by, DateTimeOffset now)
+    {
+        if (Status != AppointmentStatus.Confirmed)
+        {
+            return Result.Failure(OnlyConfirmed("cancelled"));
+        }
+
+        CancelledBy = by;
+        ChangeStatus(AppointmentStatus.Cancelled, now);
+        return Result.Success;
+    }
+
+    /// <summary>Cancels through the private link, until the branch's cutoff.</summary>
+    public Result CancelByCustomer(int cancellationCutoffHours, DateTimeOffset now) =>
+        CustomerChangeProblem(cancellationCutoffHours, now) is { } problem ? Result.Failure(problem) : Cancel(Appointments.CancelledBy.Customer, now);
+
+    /// <summary>
+    /// Gives the appointment a new start, a new staff member, or both, keeping the booked service's length and
+    /// buffers. The caller has checked that the time is free for that person and that they perform the service at
+    /// the branch; the database still refuses an overlap.
+    /// </summary>
+    public Result MoveTo(Guid staffId, DateTimeOffset start, DateTimeOffset now)
+    {
+        if (Status != AppointmentStatus.Confirmed)
+        {
+            return Result.Failure(OnlyConfirmed("changed"));
+        }
+
+        if (staffId == StaffId && start == StartUtc)
+        {
+            return Result.Failure("That is the time and person it already has. Choose another time or person.");
+        }
+
+        StaffId = staffId;
+        SetTimes(start);
+        StatusChangedUtc = now.ToUniversalTime();
+        return Result.Success;
+    }
+
+    /// <summary>Moves the appointment through the private link, until the branch's cutoff; the staff member stays.</summary>
+    public Result MoveByCustomer(DateTimeOffset start, int cancellationCutoffHours, DateTimeOffset now) =>
+        CustomerChangeProblem(cancellationCutoffHours, now) is { } problem ? Result.Failure(problem)
+        : start <= now ? Result.Failure("Choose a time in the future.")
+        : MoveTo(StaffId, start, now);
+
+    /// <summary>The customer came. Also corrects a no-show. Only once the appointment has started.</summary>
+    public Result MarkCompleted(DateTimeOffset now) => MarkAttendance(AppointmentStatus.Completed, now);
+
+    /// <summary>The customer did not come. Also corrects a completed one. Only once the appointment has started.</summary>
+    public Result MarkNoShow(DateTimeOffset now) => MarkAttendance(AppointmentStatus.NoShow, now);
+
+    public Result RecordFollowUp(FollowUp followUp, DateTimeOffset now)
+    {
+        if (!NeedsFollowUp(now))
+        {
+            return Result.Failure("This appointment is not on the follow-up list.");
+        }
+
+        FollowUp = followUp;
+        return Result.Success;
+    }
+
     private const string RequestExpired = "This request has expired. Please choose a time again.";
+
+    private static string OnlyConfirmed(string done) => $"Only a confirmed appointment can be {done}. Refresh the page.";
+
+    private string? CustomerChangeProblem(int cancellationCutoffHours, DateTimeOffset now) =>
+        Status != AppointmentStatus.Confirmed ? "This appointment can no longer be changed."
+        : now > CustomerChangeDeadline(cancellationCutoffHours)
+            ? $"Appointments can be changed online until {Wording.Count(cancellationCutoffHours, "hour")} before they start. Please contact us instead."
+        : null;
+
+    private Result MarkAttendance(AppointmentStatus status, DateTimeOffset now)
+    {
+        if (Status is not (AppointmentStatus.Confirmed or AppointmentStatus.Completed or AppointmentStatus.NoShow))
+        {
+            return Result.Failure(OnlyConfirmed("marked completed or missed"));
+        }
+
+        if (StartUtc > now)
+        {
+            return Result.Failure("An appointment can be marked completed or missed once it has started.");
+        }
+
+        if (Status != status)
+        {
+            ChangeStatus(status, now);
+        }
+
+        return Result.Success;
+    }
+
+    /// <summary>Times from the booked service; the private link keeps working until a week after the new end.</summary>
+    private void SetTimes(DateTimeOffset start)
+    {
+        var line = _services.Count == 1
+            ? _services[0]
+            : throw new InvalidOperationException("Load the appointment with its service before changing its time.");
+        StartUtc = start.ToUniversalTime();
+        EndUtc = start.AddMinutes(line.DurationMinutes).ToUniversalTime();
+        BlockedStartUtc = start.AddMinutes(-line.BufferBeforeMinutes).ToUniversalTime();
+        BlockedEndUtc = start.AddMinutes(line.DurationMinutes + line.BufferAfterMinutes).ToUniversalTime();
+        if (ManageTokenHash is not null)
+        {
+            ManageTokenExpiresUtc = EndUtc + ManageLinkAfterEnd;
+        }
+    }
 
     private void SetCode(string code, DateTimeOffset now)
     {

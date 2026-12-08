@@ -12,6 +12,8 @@ namespace EllieAppointment.Domain.Availability;
 /// minimum notice, and fall on dates from today up to the days-ahead limit.</item>
 /// <item>On the night clocks fall back, the repeated hour is offered once.</item>
 /// </list>
+/// <see cref="FreeStaffAt"/> checks one exact start for the business's own changes, with the same working time but
+/// without the customer rules.
 /// </summary>
 public static class SlotCalculator
 {
@@ -27,17 +29,9 @@ public static class SlotCalculator
             return [];
         }
 
-        // One day either side, because buffers and shifts that end at midnight reach into the neighbouring days.
-        var days = Dates(from.AddDays(-1), to.AddDays(1));
-        var branchOpen = InstantRanges.Subtract(
-            days.SelectMany(date => search.Branch.HoursOn(date).Select(time => LocalTimes.ToUtc(zone, date, time))),
-            search.Branch.BlockedTimes);
-        var freeTime = search.Staff
-            .Select(staff => (staff.StaffId, Free: FreeTime(staff, branchOpen, days, zone)))
-            .ToList();
+        var freeTime = FreeTimes(search, from, to);
 
         var earliestStart = search.Now.AddMinutes(search.Rules.MinimumNoticeMinutes);
-        var service = search.Service;
         var slots = new List<AvailableSlot>();
         var previousStart = DateTimeOffset.MinValue;
         foreach (var date in Dates(from, to))
@@ -58,17 +52,48 @@ public static class SlotCalculator
                     continue;
                 }
 
-                var end = start.AddMinutes(service.DurationMinutes);
-                var needed = new InstantRange(start.AddMinutes(-service.BufferBeforeMinutes), end.AddMinutes(service.BufferAfterMinutes));
-                var free = freeTime.Where(staff => InstantRanges.Covers(staff.Free, needed)).Select(staff => staff.StaffId).ToList();
+                var free = FreeAt(freeTime, search.Service, start);
                 if (free.Count > 0)
                 {
-                    slots.Add(new AvailableSlot(start, end, LocalTimes.ToLocal(zone, start), free));
+                    slots.Add(new AvailableSlot(start, start.AddMinutes(search.Service.DurationMinutes), LocalTimes.ToLocal(zone, start), free));
                 }
             }
         }
 
         return slots;
+    }
+
+    /// <summary>
+    /// The staff who can take an appointment at exactly <paramref name="start"/>: it fits, with its buffers, in one
+    /// stretch of their working time (hours, closures, blocked time, time off) and misses their appointments. The
+    /// customer rules (minimum notice, days ahead, slot interval) do not apply, and the start may be earlier today,
+    /// so the business can enter a walk-in at 10:07. <see cref="SlotSearch.From"/> and <see cref="SlotSearch.To"/>
+    /// are ignored.
+    /// </summary>
+    public static IReadOnlyList<Guid> FreeStaffAt(SlotSearch search, DateTimeOffset start)
+    {
+        var date = LocalTimes.DateOf(search.Zone, start);
+        return FreeAt(FreeTimes(search, date, date), search.Service, start);
+    }
+
+    private static List<(Guid StaffId, IReadOnlyList<InstantRange> Free)> FreeTimes(SlotSearch search, DateOnly from, DateOnly to)
+    {
+        // One day either side, because buffers and shifts that end at midnight reach into the neighbouring days.
+        var days = Dates(from.AddDays(-1), to.AddDays(1));
+        var branchOpen = InstantRanges.Subtract(
+            days.SelectMany(date => search.Branch.HoursOn(date).Select(time => LocalTimes.ToUtc(search.Zone, date, time))),
+            search.Branch.BlockedTimes);
+        return search.Staff
+            .Select(staff => (staff.StaffId, FreeTime(staff, branchOpen, days, search.Zone)))
+            .ToList();
+    }
+
+    private static List<Guid> FreeAt(List<(Guid StaffId, IReadOnlyList<InstantRange> Free)> freeTime, ServiceTiming service, DateTimeOffset start)
+    {
+        var needed = new InstantRange(
+            start.AddMinutes(-service.BufferBeforeMinutes),
+            start.AddMinutes(service.DurationMinutes + service.BufferAfterMinutes));
+        return freeTime.Where(staff => InstantRanges.Covers(staff.Free, needed)).Select(staff => staff.StaffId).ToList();
     }
 
     private static IReadOnlyList<InstantRange> FreeTime(StaffCalendar staff, IReadOnlyList<InstantRange> branchOpen, IReadOnlyList<DateOnly> days, TimeZoneInfo zone)

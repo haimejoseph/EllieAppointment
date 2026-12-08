@@ -10,7 +10,7 @@ public enum InquiryKind
 }
 
 /// <summary>
-/// Contact details someone left without a finished appointment, kept for the follow-up list (Phase 6). A request
+/// Contact details someone left without a finished appointment, kept for the follow-up list. A request
 /// that was held but never verified is not an inquiry: the unverified or expired appointment itself is the record.
 /// Submitted only after the person agreed to the privacy notice, so the creation time is also the consent time.
 /// </summary>
@@ -46,6 +46,9 @@ public sealed class Inquiry : ClientOwnedEntity
     public DateTimeOffset? RequestedStartUtc { get; private set; }
 
     public DateTimeOffset CreatedUtc { get; private set; }
+
+    /// <summary>The business's notes after contacting the person.</summary>
+    public FollowUp FollowUp { get; private set; } = FollowUp.None;
 
     public static Inquiry ForAppointmentRequest(Guid branchId, Guid serviceId, Guid? staffId, DateTimeOffset requestedStart, ContactDetails contact, DateTimeOffset now)
     {
@@ -95,6 +98,8 @@ public sealed class Inquiry : ClientOwnedEntity
             CreatedUtc = now.ToUniversalTime(),
         };
     }
+
+    public void RecordFollowUp(FollowUp followUp) => FollowUp = followUp;
 
     public static bool IsValidMessage(string? message) => !string.IsNullOrWhiteSpace(message) && message.Trim().Length <= MaxMessageLength;
 }
