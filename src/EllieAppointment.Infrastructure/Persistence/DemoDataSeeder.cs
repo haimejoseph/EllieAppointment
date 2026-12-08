@@ -1,5 +1,6 @@
 using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
 using Microsoft.EntityFrameworkCore;
@@ -8,11 +9,12 @@ using static System.DayOfWeek;
 namespace EllieAppointment.Infrastructure.Persistence;
 
 /// <summary>
-/// Demo clients for local development: <c>demo1</c> with one branch and <c>demo2</c> with two, each on
-/// <c>{slug}.{root domain}</c>, with a few services, staff, and opening hours. Development only; never part of a
+/// Demo clients for local development, one on each of the three designs: <c>demo1</c> (Elegant, one branch),
+/// <c>demo2</c> (Fresh, two branches), and <c>demo3</c> (Bold, one branch), each on <c>{slug}.{root domain}</c>, with
+/// a few services, staff, opening hours, and the site's text and contact details. Development only; never part of a
 /// migration, so demo data cannot reach production. A client that already exists (by slug) is left as it is, except
-/// that a demo client without any services gets the demo services and staff, and one without any opening hours gets
-/// the demo hours, so older local databases catch up.
+/// that a demo client without any services gets the demo services and staff, one without any opening hours gets the
+/// demo hours, and one without a saved design gets the demo design, so older local databases catch up.
 /// </summary>
 public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactory, TimeProvider timeProvider)
 {
@@ -24,11 +26,19 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
     /// <summary>A demo staff member; <c>OwnHours</c> null means they work whenever the branch is open.</summary>
     private sealed record DemoStaff(string Name, string BranchSlug, string Bio, string[] Services, WeeklyHours? OwnHours = null);
 
-    private sealed record DemoClient(string Slug, string Name, DemoBranch[] Branches, DemoService[] Services, DemoStaff[] Staff);
+    private sealed record DemoLook(SiteDesign Design, ThemeTexts Texts, ThemeContact Contact);
+
+    private sealed record DemoClient(string Slug, string Name, DemoLook Look, DemoBranch[] Branches, DemoService[] Services, DemoStaff[] Staff);
 
     private static readonly DemoClient[] _demoClients =
     [
         new("demo1", "Demo Beauty Salon",
+            new(SiteDesign.Elegant,
+                new("Unhurried care, beautiful results",
+                    "Hair, nails, and spa treatments in the heart of Makati.",
+                    "A quiet place to look after yourself",
+                    "We opened in 2015 with two chairs and one idea: give every guest our full attention.\nToday our team of stylists and therapists still takes the time to listen first."),
+                new("+63 917 555 0101", "hello@demo1.example", "https://facebook.com/demobeautysalon", "https://instagram.com/demobeautysalon")),
         [
             new("Makati", "makati", "100 Ayala Avenue", "Makati", "Metro Manila", "+63 2 8123 4567",
                 Week(On(Through(Monday, Saturday), "09:00-18:00"))),
@@ -45,6 +55,12 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
             new("Carlo Reyes", "makati", "Color specialist.", ["Hair color"], Week(On(Through(Tuesday, Saturday), "12:00-18:00"))),
         ]),
         new("demo2", "Demo Dental Clinic",
+            new(SiteDesign.Fresh,
+                new("Healthy smiles for the whole family",
+                    "Check-ups, cleaning, and braces in Quezon City and Cebu.",
+                    "Gentle dentistry",
+                    "Our dentists explain every step before they start, and we keep our clinics calm and spotless.\nChildren are welcome from their first tooth."),
+                new("+63 2 8765 4321", "care@demo2.example", "https://facebook.com/demodentalclinic", null)),
         [
             new("Quezon City", "quezon-city", "25 Tomas Morato Avenue", "Quezon City", "Metro Manila", "+63 2 8765 4321",
                 Week(On(Through(Monday, Friday), "09:00-12:00", "13:00-17:00"), On([Saturday], "09:00-12:00"))),
@@ -63,6 +79,26 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
                 Week(On([Monday, Wednesday, Friday], "09:00-12:00", "13:00-17:00"))),
             new("Dr. Ana Villanueva", "cebu", "General dentist.", ["Consultation", "Teeth cleaning", "Tooth extraction"]),
         ]),
+        new("demo3", "Demo Barber Shop",
+            new(SiteDesign.Bold,
+                new("Sharp cuts. No waiting.",
+                    "Book your chair online and walk straight in.",
+                    "Old-school barbering",
+                    "Hot towels, straight razors, and a good conversation.\nOur barbers have been cutting hair in Pasig for over twenty years."),
+                new("+63 917 555 0303", null, null, "https://instagram.com/demobarbershop")),
+        [
+            new("Pasig", "pasig", "12 Kapitolyo Street", "Pasig", "Metro Manila", "+63 2 8555 0303",
+                Week(On(Through(Tuesday, Saturday), "10:00-20:00"), On([Sunday], "10:00-16:00"))),
+        ],
+        [
+            new("Haircut", 30, 300m, 0, "Cut and style, with a hot towel."),
+            new("Beard trim", 20, 200m, 0, "Shape and line-up."),
+            new("Hot towel shave", 40, 400m, 5, "Straight-razor shave with hot towels."),
+        ],
+        [
+            new("Rico Mendoza", "pasig", "Master barber.", ["Haircut", "Beard trim", "Hot towel shave"]),
+            new("Paolo Dizon", "pasig", "Fades and modern cuts.", ["Haircut", "Beard trim"]),
+        ]),
     ];
 
     public async Task SeedAsync(string rootDomain, CancellationToken cancellationToken)
@@ -74,6 +110,7 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         var existing = await context.Clients.Where(client => slugs.Contains(client.Slug)).ToDictionaryAsync(client => client.Slug, cancellationToken);
         var withServices = await context.Services.Select(service => service.ClientId).Distinct().ToListAsync(cancellationToken);
         var withHours = await context.BranchHours.Select(hours => hours.ClientId).Distinct().ToListAsync(cancellationToken);
+        var withTheme = await context.ClientThemes.Select(theme => theme.ClientId).ToListAsync(cancellationToken);
 
         foreach (var demo in _demoClients)
         {
@@ -89,6 +126,11 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
                 if (!withHours.Contains(client.Id))
                 {
                     AddHours(context, client, demo, branches, staff, now);
+                }
+
+                if (!withTheme.Contains(client.Id))
+                {
+                    AddTheme(context, client, demo, now);
                 }
 
                 continue;
@@ -112,6 +154,7 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
             context.Branches.AddRange(newBranches);
             var newStaff = AddCatalog(context, client, demo, newBranches, now);
             AddHours(context, client, demo, newBranches, newStaff, now);
+            AddTheme(context, client, demo, now);
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -146,6 +189,15 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
 
         context.AddRange(catalog.Added);
         return staff;
+    }
+
+    private static void AddTheme(SystemDbContext context, Client client, DemoClient demo, DateTimeOffset now)
+    {
+        var theme = new ClientTheme(demo.Look.Design, now);
+        theme.AssignToClient(client.Id);
+        theme.SetTexts(demo.Look.Texts);
+        theme.SetContact(demo.Look.Contact);
+        context.ClientThemes.Add(theme);
     }
 
     /// <summary>The demo opening hours of each branch, and own hours for the staff who have them, matched by name.</summary>
