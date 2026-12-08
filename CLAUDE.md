@@ -95,7 +95,7 @@ Local clients: use `*.localhost` (for example `demo1.localhost:5000`), and `admi
 - Small, focused classes, SOLID, prefer explicit over clever. Use current C# features where they make code clearer.
 - Naming: `PascalCase` types and methods, `_camelCase` private fields, `Async` suffix on async methods.
 - **Razor code-behind.** A component's `.razor` file holds markup and page directives only (`@page`, `@layout`, `@attribute`, `@rendermode`, `@inherits`, and the `@using` lines the markup needs). All C# goes in a `.razor.cs` partial class next to it: fields, parameters, services as `[Inject]` properties, lifecycle methods, and handlers. Short lambdas in markup that only pass arguments are fine. A component with no markup is a plain C# class. `RazorCodeBehindTests` fails on `@code`, `@functions`, or `@inject` in a `.razor` file.
-- Migrations: one per feature slice, reviewed before applying. Never edit an applied migration.
+- Migrations: one per feature slice. **Claude applies every migration it creates to the local database** (`dotnet ef database update`, which also applies any earlier pending ones) before saying the work is done; the developer never runs them by hand and reviews them in the diff. Never edit a committed migration: add a new one. A migration that is applied locally but not yet committed may be redone: roll the local database back to the previous migration, remove it, and add it again. The dev and production databases get migrations only through the pipeline.
 
 ### Comments
 - No obvious comments. Never restate what a readable line already says (no `// first name` above `FirstName`).
