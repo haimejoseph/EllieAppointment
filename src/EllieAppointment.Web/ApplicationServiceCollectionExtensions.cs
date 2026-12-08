@@ -29,6 +29,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<OverdueClientsHandler>();
         services.AddScoped<PaymentsHandler>();
         services.AddScoped<PaymentsExport>();
+        services.AddScoped<ClientDataExport>();
         services.AddScoped<BranchAccess>();
         services.AddScoped<BranchesHandler>();
         services.AddScoped<BranchManagersHandler>();

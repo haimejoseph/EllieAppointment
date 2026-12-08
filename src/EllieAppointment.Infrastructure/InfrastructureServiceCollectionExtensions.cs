@@ -68,6 +68,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IClientHostLookup, ClientHostLookup>();
         services.AddSingleton<DemoDataSeeder>();
         services.AddSingleton<IClientAdministrationStore, ClientAdministrationStore>();
+        services.AddSingleton<IClientDataExportStore, ClientDataExportStore>();
         services.AddSingleton<IPaymentStore, PaymentStore>();
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();

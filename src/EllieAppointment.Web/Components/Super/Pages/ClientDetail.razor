@@ -19,6 +19,7 @@ else if (_client is { } client)
             <ClientStatusChip Status="client.Status" />
         </MudStack>
         <MudStack Row="true" Spacing="2">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@($"/super/clients/{client.Id}/export.zip")">Export data</MudButton>
             @if (client.Status == ClientStatus.Active)
             {
                 <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Suspended)">Suspend</MudButton>

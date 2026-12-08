@@ -42,6 +42,7 @@ public sealed class SystemDataAccessTests
         // The super-admin's client management, across all clients.
         "EllieAppointment.Infrastructure.SuperAdmin.ClientAdministrationStore",
         "EllieAppointment.Infrastructure.SuperAdmin.PaymentStore",
+        "EllieAppointment.Infrastructure.SuperAdmin.ClientDataExportStore",
 
         // The background purge of old unfinished requests, which runs for every client.
         "EllieAppointment.Infrastructure.Appointments.RetentionStore",

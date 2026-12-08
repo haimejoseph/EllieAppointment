@@ -108,6 +108,25 @@ public sealed class PaymentPagesTests(WebAppFactory app)
         detail.Should().Contain("Record a payment").And.Contain("1,500.00 PHP").And.Contain("REF-123");
     }
 
+    [Fact]
+    public async Task The_super_admin_downloads_a_clients_data_and_owners_cannot()
+    {
+        var client = await TestClients.CreateAsync(app, "Bella Salon", verified: true, _cancellationToken);
+        using var browser = await SuperAdminBrowserAsync();
+
+        (await browser.GetPageAsync($"/super/clients/{client.Client.Id}")).Should().Contain($"/super/clients/{client.Client.Id}/export.zip");
+        using var response = await browser.GetAsync($"/super/clients/{client.Client.Id}/export.zip");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/zip");
+        using var missing = await browser.GetAsync($"/super/clients/{Guid.NewGuid()}/export.zip");
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var owner = await TestAccounts.CreateAsync(app, AccountKind.Owner, client.Client.Id, withAuthenticator: true, _cancellationToken);
+        using var ownerBrowser = new AdminBrowser(app);
+        await ownerBrowser.SignInAsync(owner);
+        (await ownerBrowser.RedirectOfAsync($"/super/clients/{client.Client.Id}/export.zip")).Should().StartWith("/account/access-denied");
+    }
+
     private async Task<AdminBrowser> SuperAdminBrowserAsync()
     {
         var superAdmin = await TestAccounts.CreateAsync(app, AccountKind.SuperAdmin, null, withAuthenticator: true, _cancellationToken);
