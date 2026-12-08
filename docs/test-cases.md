@@ -763,17 +763,79 @@ request counting as an appointment for blocked time until its 10 minutes run out
 
 ---
 
-## Phase 7: Notifications (not built yet)
+## Phase 7: Notifications
+
+Emails are still saved as files in `App_Data/emails/`, but now through the outbox: each one appears a moment
+after the action (the background worker sends it), not during it. Use Bella Salon from Phase 6. For the reminder
+and warning tests, start the app with shorter settings, in PowerShell before `dotnet run`:
+
+```
+$env:Reminders__HoursBefore = "1"
+$env:Email__DailyWarningAt = "5"
+```
+
+Close that PowerShell window (or set both back to empty) when done; the normal values are 24 and 80.
+
+### Every email goes through the outbox
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P7-OUT-01 | On Bella's site, request a time and open the code email. | Arrives within a few seconds. The header shows From `"Bella Salon" <no-reply@...>` and Reply-To Main's email (if Main has one). | |
+| P7-OUT-02 | Enter the code. | The confirmation (From "Bella Salon", with "At Main, " and Main's address) and the "New appointment" alert to the owner or Main's manager (From EllieAppointment, Reply-To the customer). | |
+| P7-OUT-03 | Cancel it through the private link. | "Cancelled" to the customer and a cancellation alert to the branch: both sides hear about it. | |
+| P7-OUT-04 | Send a contact message, invite a branch manager, and use "Forgot password". | Each email arrives as before. | |
+| P7-OUT-05 | Look at the database table `email_outbox` (for example in pgAdmin, as the owner role). | One row per email, status `Sent`, with empty recipient, subject, and bodies: nothing readable is kept. | |
+
+### Reminders (with `Reminders__HoursBefore = 1`)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P7-REM-01 | As Bella's owner, add a new appointment for about 1 hour 30 minutes from now, with your test email. | Only the confirmation now. | |
+| P7-REM-02 | Wait until less than an hour before it (the job runs every 5 minutes). | One email "Reminder: Haircut on ...", From "Bella Salon", with the branch name and address and "See, change, or cancel your appointment". | |
+| P7-REM-03 | Open the reminder's link on Bella's site. | The same appointment page as the confirmation's link. The confirmation's link still works too. | |
+| P7-REM-04 | Wait another 10 minutes. Restart the app and wait 10 more. | Still only one reminder. | |
+| P7-REM-05 | Add an appointment 30 minutes from now. | Confirmation only, never a reminder (it was made inside the hour). | |
+| P7-REM-06 | Repeat P7-REM-01, then as super-admin suspend Bella before the reminder is due. | The reminder arrives without a link, saying to call or email the branch. | |
+| P7-REM-07 | Repeat P7-REM-01, then cancel Bella (super-admin) before the reminder is due. | No reminder. Reactivate Bella afterwards. | |
+
+### Requests that ran out
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P7-EXP-01 | On Bella's site, request a time and do not enter the code. Wait 15 minutes. | One email "Not completed: your request for Haircut", with "Choose a time again" opening the times page of that service at that branch. | |
+| P7-EXP-02 | Request a time, do not enter the code, and request another time with the same email right away. Wait 15 minutes. | Only one "Not completed" email, about the second time. | |
+| P7-EXP-03 | Request a time and enter a wrong code 5 times. | The page says the time was released; no "Not completed" email later. | |
+
+### Completed automatically
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P7-CMP-01 | As Bella's owner, add an appointment earlier today (a time that has already passed). Check it the next day, at least a day after its end. | Its status is Completed without anyone marking it. | |
+| P7-CMP-02 | Open it and click No-show. | It becomes No-show and stays so. | |
+
+### Daily warning and the super-admin page (with `Email__DailyWarningAt = 5`)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P7-WRN-01 | As super-admin, open `/super`. | An Emails box: sent today (UTC), waiting, and failed in the last 7 days. | |
+| P7-WRN-02 | Cause at least 5 emails in one day (requests, contact messages). | One email "Email warning: 5 sent today" to each super-admin, and the number on `/super` shown in orange. | |
+| P7-WRN-03 | Cause a few more. | No second warning that day (UTC). | |
+
+### Real inbox (after the domain is verified in Resend)
 
 | ID | Must be true | Result |
 |---|---|---|
 | P7-01 | Each email type arrives in a real inbox (not spam) with the right text, and shows the branch name and address where it should. | |
-| P7-02 | Replying goes to the client's address. | |
-| P7-03 | A failed email is tried again and not lost; none is sent twice after a restart. | |
-| P7-04 | The reminder arrives on time, once. | |
-| P7-05 | Suspended client: the reminder has no cancel link. Cancelled client: no reminder. | |
-| P7-06 | Past appointments become Completed a day after they end, and staff can correct them. | |
-| P7-07 | The super-admin is warned at 80 emails in a day, and codes go out before other emails. | |
+| P7-02 | Replying goes to the branch's address (customer emails) or the customer (alerts). | |
+| P7-03 | With the internet unplugged for a few minutes, a request's code arrives once the connection is back (if still within the 10 minutes), and no email arrives twice. | |
+
+### Not practical by hand
+Covered by automated tests: retries after a growing wait up to 8 tries, giving up on a refused email, a code not
+sent after its hold, four workers sending 20 emails with none sent twice, a crash mid-send leaving the email for the
+next try, codes sent before other emails, the warning once per UTC day, a no-show marked at the same moment as the
+automatic completion keeping its mark, and the app role being unable to read the outbox.
+
+---
 
 ## Phase 8: Three designs and branding (not built yet)
 

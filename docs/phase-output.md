@@ -923,3 +923,149 @@ appointments through the store · `f495a0d` admin appointment handler · `2c31d7
 appointment windows · `7501e0c` customer list with history · `0cf563c` customers cancel or move through the private
 link · `62ac25c` blocked time, closed days, and time off refused over appointments · `1b32b91` follow-up list and CSV
 · `6f69f93` retention purge · `9946493` super-admin client export
+
+---
+
+## Phase 7: Notifications and background worker
+
+**Finished:** 2026-12-08, on `develop`.
+
+### In short
+Every email now goes into an **outbox** first and is sent by a background worker a moment later, so a Resend outage
+delays emails instead of losing them. Appointment codes and password or invite links jump the queue. Customers now
+get a **reminder** a day before their appointment (with a link to change or cancel it), and a short email when a
+request ran out because the code was never entered. Appointments are marked **Completed** by themselves a day after
+they end. Customer emails show the **business's name** as the sender. The super-admin is **warned at 80 emails** in
+a day and can see the day's count on the super-admin home page.
+
+### What you can do now
+**1. Restart the app.** Two new migrations, `AddEmailOutbox` and `AddAppointmentNotices`, are already applied to your
+local database.
+
+**2. Emails look the same, and still land in `App_Data/emails/`**, but each file appears a moment after the action
+rather than during it. Customer emails now come from `"Bella Salon" <no-reply@...>` (the product's address with the
+business's name), with replies going to the branch. Alerts to the business still come from EllieAppointment, with
+replies going to the customer.
+
+**3. Reminders.** A customer with a confirmed appointment gets "Reminder: Haircut on ..." 24 hours before it
+(`Reminders:HoursBefore`), with the branch name and address and a "See, change, or cancel your appointment" link.
+Some rules:
+- One reminder per appointment time. If the appointment moves, the new time gets its own reminder.
+- An appointment made or moved less than 24 hours ahead gets no reminder: the confirmation or "Changed" email has
+  just told the customer.
+- A **suspended** business's reminders have no link (its site shows the "unavailable" page) and say to call or
+  email the branch instead. A **cancelled** business sends none.
+
+**4. "Not completed" emails.** When someone asks for a time but never enters the code, they get one email about 10 to
+15 minutes later: the time was released and nothing is booked, with a "Choose a time again" link to the same service
+at the same branch. Nobody gets it after typing a wrong code 5 times (the page already said so), and someone who
+tried again only hears about their latest request. Only for active businesses.
+
+**5. Automatic "Completed".** A confirmed appointment is marked Completed a day after it ends. Staff can still change
+it to No-show (or back) from the appointment window. An appointment someone marks at the same moment keeps their mark.
+
+**6. Super-admin.** The home page (`/super`) has an **Emails** box: sent today (UTC), waiting to be sent (retries
+included), and failed in the last 7 days. When the day's count reaches 80 (`Email:DailyWarningAt`), each super-admin
+gets one "Email warning" email that day.
+
+To try reminders and the warning without waiting a day, see the start of Phase 7 in `docs/test-cases.md`
+(`Reminders__HoursBefore = 1`, `Email__DailyWarningAt = 5`).
+
+### What exists in the app
+**The outbox, in plain words.** Think of a post office tray. The app drops each letter in the tray (the
+`email_outbox` table) and carries on; a clerk (the background worker) posts them. The clerk is woken the moment a
+letter lands, so codes still arrive in seconds, and otherwise checks the tray every 30 seconds. If the post office
+(Resend) is closed, the letter goes back in the tray with a note to try again in 1 minute, then 5, 15, an hour, and
+so on up to 12 hours, 8 tries in all. A letter Resend refuses for good (a bad address, for example) is not retried.
+A letter that would arrive too late to be any use is not sent: a code after its 10-minute hold, a reminder after
+the appointment, a password link after it expires.
+
+**No double sending.** Each email's outbox ID goes to Resend as an "idempotency key": if the app stops right after
+Resend accepted an email but before it noted that, the retry is recognized by Resend and not delivered again. The
+tray also locks each letter while it is being posted, so two copies of the app never post the same one.
+
+**Codes first.** Appointment codes, invite links, password links, and the daily warning go ahead of everything else
+whenever there is a queue.
+
+**Nothing readable is kept.** A waiting email holds a working code or private link, so the outbox is reachable only
+through system access (the app's own database role has no rights on it at all), and once an email is sent, refused,
+or too late, its recipient, subject, and bodies are wiped; a database check refuses a finished row with content.
+What stays is what kind of email it was, for which client, and what happened. Those records are deleted after
+30 days by the retention job.
+
+**Reminders and "not completed" emails** are worked out every 5 minutes by a new background job
+(`AppointmentUpkeepJob`). For all clients at once it expires holds whose 10 minutes ran out and marks past
+appointments completed; then, for each client with something to send, it works **as that client** (the same
+one-client data access as the client's own site), so row-level security still applies. Each reminder or notice is
+written on the appointment before its email is queued, so a restart never sends a second one (at worst, a crash at
+that exact moment loses one).
+
+**A second private link.** The confirmation's link cannot be re-sent: only its fingerprint (hash) is stored. So the
+reminder carries a new link of its own to the same page; both work until a week after the appointment.
+
+**Where everything goes:** every part of the app now queues through `IEmailOutbox`. An architecture test makes sure
+only the outbox's worker talks to the email provider (`IEmailSender`).
+
+**Settings** (all optional): `Email:DailyWarningAt` (80), `Reminders:HoursBefore` (24). `Jobs:Enabled = false` still
+turns off all background work, the email worker included.
+
+**Database.** `AddEmailOutbox`: the `email_outbox` table, system access only. `AddAppointmentNotices`:
+`reminder_sent_utc`, `reminder_token_hash`, and `expiry_notice_sent_utc` on `appointments`, with indexes for the
+background searches. Existing confirmed appointments in the next 24 hours get their reminder after the update.
+
+**No packages added.** The worker uses .NET's own `BackgroundService` and channels.
+
+### How it is checked
+942 tests in total (up from 886 at the end of Phase 6).
+- **Domain:** the outbox email's life (sent, retried with growing waits, given up after 8 tries, refused, too late,
+  content wiped, codes first); when a reminder is due (lead time, once, not after a recent confirmation or move, a new
+  one after a move, only confirmed); when a "not completed" notice is due.
+- **Application:** queueing for the current client and waking the worker; sending codes first with the idempotency
+  key; a failed email sent on a later run; a provider error that throws not stopping the queue; emails too late not
+  sent; the warning once per UTC day to each super-admin; the summary; the code email's kind, deadline, and sender
+  name; reminders (the branch's name and address, a working link, once, after a move, suspended without a link,
+  cancelled none); "not completed" notices (once, with the booking link, only the latest request, not for a
+  suspended business); old outbox records deleted after 30 days.
+- **Real PostgreSQL:** the outbox order; four workers sending 20 emails with none sent twice; a crash mid-send leaving
+  the email for the next try; cleanup; the check refusing content on a finished email; the app role refused the
+  outbox; the reminder and notice searches (one client only, the reminder link found, the time window); the
+  cross-client upkeep (expired holds, past appointments completed, a no-show kept, cancelled clients left out).
+- **Resend:** the idempotency header and the sender name in From; 409 treated as "try again".
+- **Pages over HTTP:** all earlier email tests now run through the real outbox table and worker; the job's run for
+  one client (reminder with a link that opens the appointment, no second reminder, no link when suspended); the
+  super-admin home's email box.
+
+### Not there yet
+- **A real inbox.** Locally everything is a file. Delivery, spam placement, and replies (P7-01 to P7-03) need the
+  product domain verified in Resend, so they wait for the dev deploy.
+- **Hard daily limit.** The app warns at 80 but does not stop sending at 100: Resend refuses the rest of the day, the
+  emails wait and retry, and codes that cannot go out within their 10 minutes are dropped. If that happens often,
+  consider a paid Resend plan, or ask for a reserve kept for codes.
+- **The day is UTC** (midnight UTC is 8 in the morning in Manila), to match Resend's own count.
+- **Account emails** (invites, password links, authenticator resets) have no business name as sender: they are the
+  product's own.
+- **Not tried in the running app by Claude**, because your app was running and holding the build output. The
+  automated HTTP tests run the whole app on a freshly migrated database.
+
+### Your to-do
+1. Read the migrations `..._AddEmailOutbox.cs` and `..._AddAppointmentNotices.cs` in
+   `src/EllieAppointment.Migrations/Migrations/` (already applied to your local database).
+2. Restart the app and go through the Phase 7 tests in `docs/test-cases.md`.
+3. Before the real-inbox tests: buy the product domain and verify it in Resend (from the plan's "Before you start").
+
+### Notes for later phases
+- **Send email only with `IEmailOutbox.QueueAsync`**, choosing an `EmailKind` (it sets the priority) and a
+  `sendBefore` when the email goes stale. Customer emails pass the business name as `senderName`.
+- **New background work:** another `PeriodicJob`. Work that must act as one client creates a scope and calls
+  `ClientContext.Initialize(HostResolution.ForClient(...), new ClaimsPrincipal())`, as `AppointmentUpkeepJob` does.
+- **Phase 8:** the reminder and "not completed" emails link to the public pages (`/my-appointment/...`,
+  `/appointment/{branch}/{service}`); keep those addresses when building the designs.
+- **Phase 9:** the outbox and the background job are worth a look in the security review (system access users are
+  listed in `SystemDataAccessTests`).
+- **Phase 10:** with more than one app instance, each wakes only its own worker; the others pick emails up within
+  30 seconds. Persisting Data Protection keys is unrelated to the outbox (it stores no encrypted content).
+
+### Commits
+`07c2b0f` email outbox with retries, codes first, and a daily warning · `1cd273e` every email through the outbox,
+with the business as sender name · `c1f06e8` reminders, request-expired notices, and automatic completion ·
+`67d92c5` email status on the super-admin home page, and outbox cleanup

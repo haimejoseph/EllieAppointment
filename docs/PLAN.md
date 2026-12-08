@@ -311,7 +311,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [x] 4 Availability engine
 - [x] 5 Public guest appointments
 - [x] 6 Appointment management and follow-up
-- [ ] 7 Notifications
+- [x] 7 Notifications
 - [ ] 8 Three designs and branding
 - [ ] 8b Client posts (optional module)
 - [ ] 9 Hardening
