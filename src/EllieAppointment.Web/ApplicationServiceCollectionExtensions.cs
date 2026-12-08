@@ -58,6 +58,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<BranchScheduleHandler>();
         services.AddScoped<StaffScheduleHandler>();
         services.AddHostedService<OverdueClientsJob>();
+        services.AddScoped<RetentionHandler>();
+        services.AddHostedService<RetentionJob>();
         return services;
     }
 }

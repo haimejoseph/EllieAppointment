@@ -78,6 +78,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IScheduleStore, ScheduleStore>();
         services.AddScoped<IAppointmentStore, AppointmentStore>();
         services.AddScoped<IAppointmentQueries, AppointmentQueryStore>();
+        services.AddScoped<IRetentionStore, RetentionStore>();
         services.AddScoped<IAlertRecipients, AlertRecipients>();
         services.AddScoped<IClientSiteLinks, ClientSiteLinks>();
 

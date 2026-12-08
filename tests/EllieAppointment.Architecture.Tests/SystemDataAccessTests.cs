@@ -43,6 +43,9 @@ public sealed class SystemDataAccessTests
         "EllieAppointment.Infrastructure.SuperAdmin.ClientAdministrationStore",
         "EllieAppointment.Infrastructure.SuperAdmin.PaymentStore",
 
+        // The background purge of old unfinished requests, which runs for every client.
+        "EllieAppointment.Infrastructure.Appointments.RetentionStore",
+
         // Writes and reads the audit log, which spans all clients.
         "EllieAppointment.Infrastructure.Audit.AuditLog",
     ];
