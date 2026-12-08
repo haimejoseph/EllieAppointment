@@ -99,6 +99,46 @@ internal static class AppointmentEmails
             .Paragraph(Customer(appointment))
             .ToMessage(recipient, $"Changed: {appointment.ServiceName} now on {AppointmentText.When(appointment.LocalStart)}", appointment.CustomerEmail);
 
+    /// <param name="appointment">The appointment coming up.</param>
+    /// <param name="manageLink">A private link to see, change, or cancel it; null for none (a suspended business).</param>
+    public static EmailMessage Reminder(AppointmentSummary appointment, Uri? manageLink)
+    {
+        var content = new EmailContent()
+            .Paragraph($"Hello {appointment.CustomerName},")
+            .Paragraph($"This is a reminder of your appointment with {appointment.BusinessName}.")
+            .Paragraph(Details(appointment));
+        if (manageLink is not null)
+        {
+            content.Link("See, change, or cancel your appointment", manageLink)
+                .Paragraph(Contact(appointment, "If you cannot come"));
+        }
+        else
+        {
+            content.Paragraph(Contact(appointment, "If you cannot come"));
+        }
+
+        return content.ToMessage(appointment.CustomerEmail, $"Reminder: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail, appointment.BusinessName);
+    }
+
+    /// <summary>To the person who asked for a time but did not enter the code in time.</summary>
+    /// <param name="appointment">The request.</param>
+    /// <param name="bookingLink">The page to choose a time again, or null.</param>
+    public static EmailMessage RequestExpired(AppointmentSummary appointment, Uri? bookingLink)
+    {
+        var content = new EmailContent()
+            .Paragraph($"Hello {appointment.CustomerName},")
+            .Paragraph($"Your appointment request with {appointment.BusinessName} was not completed: the code we emailed was not entered in time, so the time is free again and nothing is booked.")
+            .Paragraph(Details(appointment));
+        if (bookingLink is not null)
+        {
+            content.Link("Choose a time again", bookingLink);
+        }
+
+        return content
+            .Paragraph("If you did not ask for an appointment, you can ignore this email.")
+            .ToMessage(appointment.CustomerEmail, $"Not completed: your request for {appointment.ServiceName}", appointment.BranchEmail, appointment.BusinessName);
+    }
+
     public static EmailMessage NewAppointmentAlert(AppointmentSummary appointment, string recipient) =>
         new EmailContent()
             .Paragraph($"A customer made an appointment online at {appointment.BranchName}.")

@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208123335_AddEmailOutbox";
+    public override string LastMigrationId => "20261208124336_AddAppointmentNotices";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -107,6 +107,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("end_utc");
 
+                b.Property<DateTimeOffset?>("ExpiryNoticeSentUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expiry_notice_sent_utc");
+
                 b.Property<DateTimeOffset?>("HoldExpiresUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("hold_expires_utc");
@@ -124,6 +128,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)")
                     .HasColumnName("notes");
+
+                b.Property<DateTimeOffset?>("ReminderSentUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("reminder_sent_utc");
+
+                b.Property<string>("ReminderTokenHash")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("reminder_token_hash");
 
                 b.Property<Guid>("StaffId")
                     .HasColumnType("uuid")
@@ -173,9 +186,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasAlternateKey("ClientId", "Id")
                     .HasName("ak_appointments_client_id_id");
 
+                b.HasIndex("HoldExpiresUtc")
+                    .HasDatabaseName("ix_appointments_expiry_notice_due")
+                    .HasFilter("status IN ('Unverified', 'Expired') AND expiry_notice_sent_utc IS NULL");
+
                 b.HasIndex("ManageTokenHash")
                     .IsUnique()
                     .HasDatabaseName("ix_appointments_manage_token_hash");
+
+                b.HasIndex("ReminderTokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ix_appointments_reminder_token_hash");
+
+                b.HasIndex("StartUtc")
+                    .HasDatabaseName("ix_appointments_reminder_due")
+                    .HasFilter("status = 'Confirmed' AND reminder_sent_utc IS NULL");
 
                 b.HasIndex("BranchId", "StartUtc")
                     .HasDatabaseName("ix_appointments_branch_id_start_utc");

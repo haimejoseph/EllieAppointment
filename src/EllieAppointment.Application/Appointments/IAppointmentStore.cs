@@ -33,7 +33,7 @@ public interface IAppointmentStore
     /// <returns>A read-only copy with its services, or null.</returns>
     Task<Appointment?> FindAsync(Guid appointmentId, CancellationToken cancellationToken);
 
-    /// <returns>The appointment whose private link has this token hash, or null.</returns>
+    /// <returns>The appointment whose private link (from the confirmation or the reminder) has this token hash, or null.</returns>
     Task<Appointment?> FindByManageTokenHashAsync(string tokenHash, CancellationToken cancellationToken);
 
     /// <summary>
@@ -58,6 +58,16 @@ public interface IAppointmentStore
     Task<CodeOutcome?> EnterCodeAsync(Guid appointmentId, Func<Appointment, Customer, CodeOutcome> enter, CancellationToken cancellationToken);
 
     Task AddInquiryAsync(Inquiry inquiry, CancellationToken cancellationToken);
+
+    /// <summary>Confirmed appointments that may need a reminder (<see cref="Appointment.NeedsReminder"/>).</summary>
+    Task<IReadOnlyList<Guid>> ListDueRemindersAsync(DateTimeOffset now, TimeSpan lead, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Requests whose hold ran out after <paramref name="expiredSince"/> and that may need a notice
+    /// (<see cref="Appointment.NeedsExpiryNotice"/>), leaving out any followed by a newer request with the same
+    /// email address, so a person who tried again hears nothing about the first try.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListDueExpiryNoticesAsync(DateTimeOffset now, DateTimeOffset expiredSince, CancellationToken cancellationToken);
 
     /// <summary>Applies <paramref name="change"/> to the inquiry and saves only if it succeeded.</summary>
     Task<Result> UpdateInquiryAsync(Guid inquiryId, Func<Inquiry, Result> change, CancellationToken cancellationToken);

@@ -38,6 +38,9 @@ public sealed class Appointment : ClientOwnedEntity
     /// <summary>How long the private manage link keeps working after the appointment ends.</summary>
     public static readonly TimeSpan ManageLinkAfterEnd = TimeSpan.FromDays(7);
 
+    /// <summary>A confirmed appointment counts as completed this long after it ends, unless staff mark it otherwise.</summary>
+    public static readonly TimeSpan CompletedAfterEnd = TimeSpan.FromDays(1);
+
     private readonly List<AppointmentService> _services = [];
 
     private Appointment()
@@ -92,6 +95,18 @@ public sealed class Appointment : ClientOwnedEntity
     public DateTimeOffset? CodeSentUtc { get; private set; }
 
     public string? ManageTokenHash { get; private set; }
+
+    /// <summary>
+    /// The private link in the reminder: a second link to the same page, because the confirmation's token is stored
+    /// only as a hash and cannot be sent again. Expires with <see cref="ManageTokenExpiresUtc"/>.
+    /// </summary>
+    public string? ReminderTokenHash { get; private set; }
+
+    /// <summary>When the reminder for the current time was sent; cleared when the appointment moves.</summary>
+    public DateTimeOffset? ReminderSentUtc { get; private set; }
+
+    /// <summary>When the customer was told their request ran out without a code.</summary>
+    public DateTimeOffset? ExpiryNoticeSentUtc { get; private set; }
 
     public DateTimeOffset? ManageTokenExpiresUtc { get; private set; }
 
@@ -330,6 +345,7 @@ public sealed class Appointment : ClientOwnedEntity
         StaffId = staffId;
         SetTimes(start);
         StatusChangedUtc = now.ToUniversalTime();
+        ReminderSentUtc = null;
         return Result.Success;
     }
 
@@ -344,6 +360,69 @@ public sealed class Appointment : ClientOwnedEntity
 
     /// <summary>The customer did not come. Also corrects a completed one. Only once the appointment has started.</summary>
     public Result MarkNoShow(DateTimeOffset now) => MarkAttendance(AppointmentStatus.NoShow, now);
+
+    /// <summary>
+    /// Whether the customer should get a reminder now: the appointment is confirmed, starts within
+    /// <paramref name="lead"/>, and has had no reminder for this time. One confirmed or moved within that period
+    /// gets none: the confirmation or change email just told them. (<see cref="StatusChangedUtc"/> is also set by a
+    /// move, so it is when the appointment last got its time.)
+    /// </summary>
+    public bool NeedsReminder(TimeSpan lead, DateTimeOffset now) =>
+        Status == AppointmentStatus.Confirmed
+        && ReminderSentUtc is null
+        && now < StartUtc
+        && now >= StartUtc - lead
+        && StatusChangedUtc <= StartUtc - lead;
+
+    /// <summary>
+    /// Records the reminder, once per appointment time. <paramref name="reminderToken"/> becomes the private link in
+    /// it; null sends none (a suspended business's site is closed).
+    /// </summary>
+    public Result Remind(string? reminderToken, TimeSpan lead, DateTimeOffset now)
+    {
+        if (!NeedsReminder(lead, now))
+        {
+            return Result.Failure("No reminder is due for this appointment.");
+        }
+
+        ReminderSentUtc = now.ToUniversalTime();
+        if (reminderToken is not null)
+        {
+            ReminderTokenHash = Secrets.Hash(reminderToken);
+            ManageTokenExpiresUtc ??= EndUtc + ManageLinkAfterEnd;
+        }
+
+        return Result.Success;
+    }
+
+    /// <summary>
+    /// Whether to tell the customer their request was not completed: its hold ran out without the right code (not
+    /// after too many wrong codes, which the page already told them), the time asked for is still ahead, and they
+    /// have not been told.
+    /// </summary>
+    public bool NeedsExpiryNotice(DateTimeOffset now) =>
+        Status is AppointmentStatus.Unverified or AppointmentStatus.Expired
+        && HoldExpiresUtc <= now
+        && CodeAttempts < MaxCodeAttempts
+        && ExpiryNoticeSentUtc is null
+        && now < StartUtc;
+
+    /// <summary>Records the notice, and expires the request if it was still waiting.</summary>
+    public Result RecordExpiryNotice(DateTimeOffset now)
+    {
+        if (!NeedsExpiryNotice(now))
+        {
+            return Result.Failure("No notice is due for this request.");
+        }
+
+        if (Status == AppointmentStatus.Unverified)
+        {
+            ChangeStatus(AppointmentStatus.Expired, now);
+        }
+
+        ExpiryNoticeSentUtc = now.ToUniversalTime();
+        return Result.Success;
+    }
 
     public Result RecordFollowUp(FollowUp followUp, DateTimeOffset now)
     {

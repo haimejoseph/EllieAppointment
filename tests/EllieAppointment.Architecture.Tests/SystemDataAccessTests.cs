@@ -47,6 +47,9 @@ public sealed class SystemDataAccessTests
         // The background purge of old unfinished requests, which runs for every client.
         "EllieAppointment.Infrastructure.Appointments.RetentionStore",
 
+        // The background upkeep: expiring holds, completing past appointments, finding clients with reminders due.
+        "EllieAppointment.Infrastructure.Appointments.AppointmentUpkeepStore",
+
         // The email outbox: one queue for every client, holding codes and links the app role must not read.
         "EllieAppointment.Infrastructure.Email.OutboxStore",
 

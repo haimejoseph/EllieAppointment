@@ -74,7 +74,7 @@ internal sealed class AppointmentStore(IDbContextFactory<AppDbContext> dbContext
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await context.Appointments.AsNoTracking().Include(appointment => appointment.Services)
-            .SingleOrDefaultAsync(appointment => appointment.ManageTokenHash == tokenHash, cancellationToken);
+            .SingleOrDefaultAsync(appointment => appointment.ManageTokenHash == tokenHash || appointment.ReminderTokenHash == tokenHash, cancellationToken);
     }
 
     public async Task<Result> UpdateAsync(Guid appointmentId, Func<Appointment, Result> change, CancellationToken cancellationToken)
@@ -172,6 +172,38 @@ internal sealed class AppointmentStore(IDbContextFactory<AppDbContext> dbContext
                 await transaction.RollbackAsync(cancellationToken);
             }
         }
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListDueRemindersAsync(DateTimeOffset now, TimeSpan lead, CancellationToken cancellationToken)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        var latestStart = now + lead;
+        return await context.Appointments
+            .Where(appointment => appointment.Status == AppointmentStatus.Confirmed
+                && appointment.ReminderSentUtc == null
+                && appointment.StartUtc > now
+                && appointment.StartUtc <= latestStart
+                && appointment.StatusChangedUtc <= appointment.StartUtc - lead)
+            .OrderBy(appointment => appointment.StartUtc)
+            .Select(appointment => appointment.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> ListDueExpiryNoticesAsync(DateTimeOffset now, DateTimeOffset expiredSince, CancellationToken cancellationToken)
+    {
+        await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await context.Appointments
+            .Where(appointment => (appointment.Status == AppointmentStatus.Unverified || appointment.Status == AppointmentStatus.Expired)
+                && appointment.HoldExpiresUtc <= now
+                && appointment.HoldExpiresUtc > expiredSince
+                && appointment.CodeAttempts < Appointment.MaxCodeAttempts
+                && appointment.ExpiryNoticeSentUtc == null
+                && appointment.StartUtc > now
+                && !context.Appointments.Any(newer => newer.CreatedUtc > appointment.CreatedUtc
+                    && newer.CustomerEmail.ToLower() == appointment.CustomerEmail.ToLower()))
+            .OrderBy(appointment => appointment.HoldExpiresUtc)
+            .Select(appointment => appointment.Id)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task AddInquiryAsync(Inquiry inquiry, CancellationToken cancellationToken)

@@ -16,11 +16,13 @@ public static class ApplicationServiceCollectionExtensions
     public const string AppointmentsSection = "Appointments";
     public const string RetentionMonthsKey = "Retention:UnfinishedRequestMonths";
     public const string DailyWarningKey = "Email:DailyWarningAt";
+    public const string ReminderHoursKey = "Reminders:HoursBefore";
 
     /// <summary>
     /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
     /// has no dependency-injection package. Scoped: a request or an interactive circuit gets its own.
-    /// Appointment settings come from the <c>Appointments</c> section (<c>HoldMinutes</c>, <c>MaxRequestsPerEmailPerHour</c>).
+    /// Appointment settings come from the <c>Appointments</c> section (<c>HoldMinutes</c>, <c>MaxRequestsPerEmailPerHour</c>),
+    /// reminders from <c>Reminders:HoursBefore</c> (24), and the daily email warning from <c>Email:DailyWarningAt</c> (80).
     /// </summary>
     public static IServiceCollection AddApplicationHandlers(this IServiceCollection services)
     {
@@ -70,6 +72,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddHostedService<OverdueClientsJob>();
         services.AddScoped<RetentionHandler>();
         services.AddHostedService<RetentionJob>();
+        services.AddSingleton(serviceProvider => new NoticeSettings(
+            serviceProvider.GetRequiredService<IConfiguration>().GetValue(ReminderHoursKey, new NoticeSettings().ReminderHoursBefore)));
+        services.AddScoped<AppointmentUpkeepHandler>();
+        services.AddScoped<AppointmentNoticesHandler>();
+        services.AddHostedService<AppointmentUpkeepJob>();
         return services;
     }
 }

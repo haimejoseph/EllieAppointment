@@ -38,6 +38,7 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.Property(appointment => appointment.Notes).HasMaxLength(Appointment.MaxNotesLength);
         builder.Property(appointment => appointment.CodeHash).HasMaxLength(HashLength);
         builder.Property(appointment => appointment.ManageTokenHash).HasMaxLength(HashLength);
+        builder.Property(appointment => appointment.ReminderTokenHash).HasMaxLength(HashLength);
         builder.Property(appointment => appointment.CancelledBy).HasConversion<string>().HasMaxLength(SchemaLimits.EnumLength);
         builder.ComplexProperty(appointment => appointment.FollowUp, MapFollowUp);
         builder.Ignore(appointment => appointment.BlockedTime);
@@ -65,6 +66,15 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
         builder.HasIndex(appointment => new { appointment.StaffId, appointment.StartUtc });
         builder.HasIndex(appointment => new { appointment.BranchId, appointment.StartUtc });
         builder.HasIndex(appointment => appointment.ManageTokenHash).IsUnique();
+        builder.HasIndex(appointment => appointment.ReminderTokenHash).IsUnique();
+
+        // The background upkeep's searches across clients: reminders to send, and requests that ran out.
+        builder.HasIndex(appointment => appointment.StartUtc)
+            .HasFilter("status = 'Confirmed' AND reminder_sent_utc IS NULL")
+            .HasDatabaseName("ix_appointments_reminder_due");
+        builder.HasIndex(appointment => appointment.HoldExpiresUtc)
+            .HasFilter("status IN ('Unverified', 'Expired') AND expiry_notice_sent_utc IS NULL")
+            .HasDatabaseName("ix_appointments_expiry_notice_due");
     }
 
     internal static readonly string FollowUpOutcomeCheck = StatusCheck("follow_up_outcome", Enum.GetNames<FollowUpOutcome>());

@@ -92,7 +92,18 @@ internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentSto
         Task.FromResult(Appointments.SingleOrDefault(appointment => appointment.Id == appointmentId));
 
     public Task<Appointment?> FindByManageTokenHashAsync(string tokenHash, CancellationToken cancellationToken) =>
-        Task.FromResult(Appointments.SingleOrDefault(appointment => appointment.ManageTokenHash == tokenHash));
+        Task.FromResult(Appointments.SingleOrDefault(appointment => appointment.ManageTokenHash == tokenHash || appointment.ReminderTokenHash == tokenHash));
+
+    public Task<IReadOnlyList<Guid>> ListDueRemindersAsync(DateTimeOffset now, TimeSpan lead, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Appointments.Where(appointment => appointment.NeedsReminder(lead, now)).Select(appointment => appointment.Id).ToList());
+
+    public Task<IReadOnlyList<Guid>> ListDueExpiryNoticesAsync(DateTimeOffset now, DateTimeOffset expiredSince, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(Appointments
+            .Where(appointment => appointment.NeedsExpiryNotice(now) && appointment.HoldExpiresUtc > expiredSince)
+            .Where(appointment => !Appointments.Any(newer => newer.CreatedUtc > appointment.CreatedUtc
+                && Customer.NormalizeEmail(newer.CustomerEmail) == Customer.NormalizeEmail(appointment.CustomerEmail)))
+            .Select(appointment => appointment.Id)
+            .ToList());
 
     public Task<Result> UpdateAsync(Guid appointmentId, Func<Appointment, Result> change, CancellationToken cancellationToken) =>
         Task.FromResult(Appointments.SingleOrDefault(appointment => appointment.Id == appointmentId) is { } appointment

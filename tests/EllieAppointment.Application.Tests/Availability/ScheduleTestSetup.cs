@@ -93,6 +93,8 @@ internal sealed class ScheduleTestSetup
 
     public ManageAppointmentHandler ManageHandler() => new(Slots(), Appointments, Catalog, Schedule, Alerts, Emails, Clock);
 
+    public AppointmentNoticesHandler NoticesHandler() => new(Appointments, Catalog, SiteLinks, Emails, new NoticeSettings(), Clock);
+
     public CustomersHandler CustomersHandler() => new(Appointments, Catalog, new BranchAccess(CurrentAdmin, Catalog), Clock);
 
     public StaffScheduleHandler StaffHandler() =>
