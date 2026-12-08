@@ -209,6 +209,24 @@ public sealed class AppointmentFlowTests(WebAppFactory app)
     }
 
     [Fact]
+    public async Task A_suspended_clients_site_takes_no_appointments_even_from_a_form_opened_before()
+    {
+        var site = await TestSites.CreateAsync(app, "Bella Salon", _cancellationToken);
+        using var browser = new AdminBrowser(app, site.Hostname);
+        var email = NewEmail();
+        var detailsPath = TestSites.DetailsLinks(await browser.GetPageAsync(TestSites.TimesPath(site, site.AnaId)))[0];
+        var form = await browser.GetPageAsync(detailsPath);
+
+        await TestAccounts.SetClientStatusAsync(app, site.Test.Client.Id, "Suspended", _cancellationToken);
+        using var posted = await browser.SubmitLoadedAsync(detailsPath, "appointment-details", TestSites.Details(email), form);
+        using var opened = await browser.GetAsync("/appointment");
+
+        posted.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        opened.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
+        app.Emails.To(email).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task With_several_branches_the_customer_chooses_one_first()
     {
         var site = await TestSites.CreateAsync(app, "Bella Salon", _cancellationToken);
