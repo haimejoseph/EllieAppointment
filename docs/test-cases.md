@@ -3,8 +3,8 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 5 are built.** Their tests have exact steps and expected results.
-- **Phases 6 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
+- **Phases 0 to 6 are built.** Their tests have exact steps and expected results.
+- **Phases 7 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
   when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
@@ -603,7 +603,7 @@ your own for each customer, such as `juan1@example.com`; "open the code email" m
 | P5-APT-13 | Enter a wrong code. | "That code is not right. You can try 4 more times." | |
 | P5-APT-14 | Click "send a new code" straight away. | "We just sent a code. Please wait a minute...". After a minute it works: a new email, and the first code no longer works. | |
 | P5-APT-15 | Enter the newest code. | "Your appointment" with "Your appointment is confirmed. We emailed you...", Confirmed, the details, your name, email, and mobile. | |
-| P5-APT-16 | Open the confirmation email and click "See your appointment". | The same page. Copy its address for P5-LNK. | |
+| P5-APT-16 | Open the confirmation email and click "See, change, or cancel your appointment". | The same page. Copy its address for P5-LNK. | |
 | P5-APT-17 | Look at the emails to Bella's people. | "New appointment: Haircut ..." to the **owner** (Main has no manager), with the customer's details. | |
 
 ### Second branch and alerts
@@ -676,20 +676,92 @@ do not overlap, the honeypot field, and another business's service or staff ID i
 
 ---
 
-## Phase 6: Appointment management and follow-up (not built yet)
+## Phase 6: Appointment management and follow-up
 
-| ID | Must be true | Result |
-|---|---|---|
-| P6-01 | Day and week calendar, per-staff view, and list filters work. Managers see only their branches. | |
-| P6-02 | Cancel, reschedule, reassign within the branch, mark completed or no-show, and add a manual appointment all work. | |
-| P6-03 | Rescheduling or reassigning can never double-book. | |
-| P6-04 | Deactivating or moving staff, or deactivating a branch, is blocked while there are future appointments. | |
-| P6-05 | The customer list shows appointment history, for the manager's own branches only. | |
-| P6-06 | The private link cancels and reschedules before the cutoff and refuses after it. | |
-| P6-07 | Blocked time over appointments is refused and lists them; the customer's email suggests new times. | |
-| P6-08 | The follow-up report has the right people, filters, contacted flag, outcome, notes, and CSV; completed appointments are not in it. | |
-| P6-09 | Unfinished requests and inquiries older than 12 months are removed. | |
-| P6-10 | Only the super-admin can export a client's data, and the file holds that client only. | |
+Admin side at `http://admin.localhost:5000` as **Bella's owner**, unless a test says otherwise. Bella Salon has Main
+(Ana, Haircut) and a second branch (Ben, with Bella's manager), with the appointments from Phase 5. "The customer's
+email" means the newest file for that address in `App_Data/emails/`.
+
+### Calendar and list
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-CAL-01 | Open Calendar. | Main's day for today: a column per active staff member, the hours down the side, open hours white and the rest grey. | |
+| P6-CAL-02 | Go to the date of a Phase 5 appointment with the arrows. | The appointment in Ana's column at its time: time, customer, and service. | |
+| P6-CAL-03 | Switch to Week and choose Ana in Staff. | Seven days from Monday; only Ana's appointments, each with her name. | |
+| P6-CAL-04 | Click an appointment. | The appointment window: when, service, staff, branch, customer, status, and its buttons. | |
+| P6-LST-01 | Open Appointments. | Last week to 30 days ahead, soonest first, with status chips. | |
+| P6-LST-02 | Try each filter: branch, staff, status, the dates, a part of a customer's name, and "Upcoming only". | The list follows each one. | |
+
+### Changes by the business
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-NEW-01 | New appointment at Main: Haircut, Ana, a date, then click a free time. | The time chip is highlighted and fills the time. | |
+| P6-NEW-02 | Leave the email empty and save. | "Enter a valid email address." | |
+| P6-NEW-03 | Fill in the customer and save. | "The appointment was added..."; Confirmed in the list. The customer's email: "Confirmed: Haircut ..." with the private link. | |
+| P6-NEW-04 | Another one with Ana at the same time, or before opening time. | "Ana has another appointment then..." or "Ana is not working then...". | |
+| P6-NEW-05 | One for today, 10 minutes from now, typed by hand (for example 14:07). | Saved: no minimum notice or start-time step for the business. | |
+| P6-MOV-01 | Open an appointment, "Change time or staff", pick another free time, save. | "The appointment was changed..."; the customer's email "Changed: ..." names the old time. | |
+| P6-MOV-02 | Change it to someone at the branch who does not do the service. | They are not in the Staff list. | |
+| P6-CAN-01 | Cancel an appointment with "Suggest new times" ticked. | "Cancelled by the business"; the customer's email lists up to 5 free times and "Choose a new time". | |
+| P6-CAN-02 | Cancel another with it unticked. | The email has no times. | |
+| P6-MRK-01 | Open an appointment that has started (a manual one from earlier today). | "No-show" and "Completed"; mark Completed, then No-show: the status follows. | |
+| P6-MRK-02 | Open a future appointment. | No "Completed" or "No-show" buttons. | |
+| P6-DEA-01 | On Staff, deactivate Ana while she has upcoming appointments. | Refused, with "See upcoming appointments", which opens the list filtered to Ana. | |
+
+### Customers
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-CUS-01 | Open Customers. | Everyone who confirmed (or was added), with their number of appointments and latest date. | |
+| P6-CUS-02 | Search part of a mobile number, then click a customer. | Their appointments, latest first; clicking one opens the appointment window. | |
+
+### Private link (customer side, private window)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-LNK-01 | Open the private link of an appointment more than a day away. | "You can change the time or cancel online until ..." with both buttons. | |
+| P6-LNK-02 | "Change the time", pick another date and time, then "Change to this time". | "Your appointment is changed..."; the email "Changed: ..." to the customer and an alert to the owner (Main) or the manager (other branch). | |
+| P6-LNK-03 | "Cancel the appointment", then "Keep my appointment". | Back on the page, still Confirmed. | |
+| P6-LNK-04 | "Cancel the appointment", then "Yes, cancel it". | "Your appointment is cancelled..."; Cancelled, no buttons. In the admin: "Cancelled by the customer". | |
+| P6-LNK-05 | As owner, make an appointment for tomorrow morning (inside the 24-hour cutoff) and open its link. | "Online changes close 24 hours before the start." and the branch's contact. `.../change` says it cannot be changed online. | |
+
+### Blocked time over appointments
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-BLK-01 | On Hours, block time over a confirmed appointment. | Not saved: the window lists the appointment with Change and Cancel. | |
+| P6-BLK-02 | Cancel it from that list. | The list empties; the customer's email suggests times outside the blocked period. Save: the block is saved. | |
+| P6-BLK-03 | Add a closed day on a date with an appointment, with all branches selected. | Refused with the list, as in P6-BLK-01. | |
+| P6-BLK-04 | Add time off for Ana over her appointment, then for someone else at the same time. | Ana's is refused with the list; the other is saved. | |
+
+### Follow-ups
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-FUP-01 | On the site, request a time and do not enter the code. After 10 minutes, open Follow-ups. | The request as "Not verified" with the service, person, and time asked for. | |
+| P6-FUP-02 | Look for P6-CAN-01, P6-LNK-04, and a Phase 5 contact message. | "Cancelled by the business", "Cancelled by the customer", "Contact message". Confirmed and completed appointments are not listed. | |
+| P6-FUP-03 | Click an entry, tick Contacted, choose an outcome, write a note, save. | The row shows "Contacted" and the outcome. | |
+| P6-FUP-04 | Filter by kind and by "Not yet". | The list follows. | |
+| P6-FUP-05 | Export CSV and open it in Excel. | The same rows, names with ñ shown right, your note in "Follow-up notes". | |
+| P6-FUP-06 | As Bella's manager, open Follow-ups and Customers. | Only the manager's branch: no Main entries or Main-only customers. | |
+
+### Super-admin
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P6-EXP-01 | As super-admin, open Bella on Clients and click "Export data". | A zip with `branches.csv`, `customers.csv`, and `appointments.csv`, only Bella's, times on Manila's clock. | |
+| P6-EXP-02 | As Bella's owner, open `/super/clients/{Bella's ID}/export.zip`. | Access denied. | |
+| P6-AUD-01 | As super-admin, open Bella's audit log. | Entries for the changes above, with no customer names. | |
+
+### Not practical by hand
+Covered by automated tests: two changes to the same time at the very same moment (exactly one wins, the other keeps
+its old time), a reassign racing a customer's hold, a customer's move losing a race (nothing sent), the 12-month purge
+(it runs every six hours on data older than a year), another branch's or business's appointment by ID, and a held
+request counting as an appointment for blocked time until its 10 minutes run out.
+
+---
 
 ## Phase 7: Notifications (not built yet)
 

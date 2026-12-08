@@ -764,3 +764,162 @@ constraint needs.
 double-booking constraint · `db4c207` hold, code, and confirm appointments in the Application layer · `eed3499` rate
 limits on client sites · `8a9500a` public appointment pages · `2b8f2eb` client home page with the contact form ·
 `d28f450` suspended-site test
+
+---
+
+## Phase 6: Appointment management, follow-up report, and customers (admin)
+
+**Finished:** 2026-12-08, on `develop`.
+
+### In short
+Owners and branch managers can now **run the day from the admin area**: a calendar and a list of appointments, adding
+walk-in and phone appointments, changing the time or the person, cancelling (with suggested new times for the
+customer), and marking appointments completed or missed. There is a customer list with each person's history, and a
+**follow-up list** of people who did not get or keep an appointment, with notes and a CSV download. Customers can
+**cancel or move their own appointment** from the private link until the branch's cutoff. Blocked time, closed days,
+and time off can no longer be saved over appointments. Old unfinished requests are deleted after 12 months, and the
+super-admin can download all of one client's data.
+
+### What you can do now
+**1. Restart the app.** The new migration `AddAppointmentManagement` is already applied to your local database.
+
+**2. In the admin area** (`http://admin.localhost:5000`, as an owner or a branch manager), four new menu items:
+
+| Page | Address | What it does |
+|---|---|---|
+| Calendar | `/admin/calendar` | One branch, **Day** (a column per staff member) or **Week** (a column per day, with a staff filter). White is open, grey is closed. Click an appointment to see it and act on it. `?date=2026-12-08&view=week` opens a given day or week |
+| Appointments | `/admin/appointments` | A list with filters: branch, staff, status, dates, a customer search, and "Upcoming only". Click a row for the details |
+| Customers | `/admin/customers` | Everyone who confirmed an appointment (or was added by the business), searchable, with their history |
+| Follow-ups | `/admin/follow-ups` | Not verified, cancelled, no-show, "time was taken", and contact messages, with filters and **Export CSV** |
+
+**The appointment window** (from the calendar, list, or customer history) shows the details and, depending on the
+status:
+- **Change time or staff:** any active person at the branch who performs the service, at a time in their working
+  hours that is free. Free times for the chosen date are shown as shortcuts, but any minute can be typed.
+- **Cancel appointment:** with "Suggest new times in the email" ticked, the customer gets up to 5 free times (the
+  first free time on each day over the next two weeks) and a link to choose a new time.
+- **Completed** and **No-show:** once the appointment has started; they can be switched back and forth to correct a
+  mistake.
+
+**New appointment** (on the calendar and the list) is for walk-ins and phone calls: it is confirmed at once, without a
+code. The customer's **email is required** (for the record, the customer list, and the private link), as is the mobile
+number. The time must be **inside working hours**: branch and staff hours, closed days, blocked time, time off, and
+other appointments all count, but the customer rules do not (no minimum notice, no "days ahead" limit, any minute, and
+earlier today is fine). The customer gets the usual confirmation email with their private link.
+
+**3. On a business's site,** the private link page now says until when the appointment can be changed online, with
+**Change the time** (a calendar of the same person's free times, then "Change to this time") and **Cancel the
+appointment** (after a "Yes, cancel it" step). After the cutoff (the branch's "cancellation cutoff" from the Hours
+page) it says to contact the branch instead.
+
+**4. Blocked time over appointments.** On Hours (blocked time, closed days) and a staff member's hours (time off),
+saving over an appointment is refused. The window lists the appointments in the way, each with **Change** and
+**Cancel**; once they are cleared, save again. A customer cancelled this way is emailed free times outside the
+blocked period.
+
+**5. Deactivating someone with upcoming appointments** (Staff or Branches) is still refused, and the message now has
+**See upcoming appointments**, which opens the list filtered to that person or branch.
+
+**6. As super-admin,** a client's page has **Export data**: a zip with `branches.csv`, `customers.csv`, and
+`appointments.csv`.
+
+### What exists in the app
+**Changing a time is guarded like making one.** Think of the per-person queue from Phase 5 as a single ticket
+counter for each staff member: a change of time or person first takes that person's ticket, then locks the
+appointment, then saves. The database's double-booking rule still has the last word: if another request won the
+time a moment earlier, the change is refused with "Sorry, that time was just taken" and the appointment keeps its old
+time. A move keeps the length and buffers it was booked with, even if the service's length changed since.
+
+**Who sees what.** Every screen and action checks the branch: a branch manager sees and changes only their branches'
+appointments, customers, and follow-ups (the CSV too). Customers appear for a manager only if they have an
+appointment at one of the manager's branches, and only those appointments show.
+
+**Emails** (sent straight away; the outbox is Phase 7):
+- Customer: confirmation for a manual appointment; "Changed" when the business or the customer moves it; "Cancelled"
+  when the business cancels (with or without suggested times) or the customer cancels.
+- Branch managers (or the owner when the branch has none): an alert when a customer moves or cancels online.
+- The confirmation's link now reads "See, change, or cancel your appointment".
+
+**The audit log** records every admin action (added, changed, cancelled, completed, no-show, follow-up recorded, CSV
+exported, client data exported). The summaries never contain customer names or contact details: "Haircut on 8 Dec
+2026 10:00 with Ana at Makati".
+
+**Follow-up list.** An appointment request whose code was never entered joins the list once its hold has run out.
+Cancelled and no-show appointments are on it too, plus the inquiries from Phase 5. Completed and confirmed
+appointments are not. The date filter is the date the request or message **came in** (default: the last 30 days).
+For each entry the business records "contacted", an outcome (made an appointment, not interested, no reply, other),
+and notes (up to 1,000 characters, only for the team). The CSV has the same filters, starts with a byte-order mark
+so Excel reads names like "Peña" correctly, and defuses cells that look like formulas.
+
+**Retention.** A background job (every six hours) deletes appointment requests that never got their code (Unverified
+or Expired) and inquiries older than `Retention:UnfinishedRequestMonths` (12). Confirmed, completed, cancelled, and
+missed appointments are history and stay. It works across all clients, so it uses system access (listed in
+`SystemDataAccessTests`, with the super-admin export). The overdue check and the purge now share one small
+`PeriodicJob` base; `Jobs:Enabled = false` still turns both off.
+
+**Database.** One migration, `AddAppointmentManagement`: who cancelled an appointment (`cancelled_by`, customer or
+business; existing cancelled rows became "business"), and the follow-up columns (`follow_up_contacted`,
+`follow_up_outcome`, `follow_up_notes`, `follow_up_updated_utc`) on `appointments` and `inquiries`. Check constraints
+keep "cancelled by" filled exactly when an appointment is cancelled, and the outcome to the known values.
+
+**Public pages.** The month calendar of free times is now one shared piece (`SlotCalendar`) used by both the
+appointment flow and "Change the time". Still no script.
+
+**No packages added.** The zip uses .NET's built-in `System.IO.Compression`.
+
+### How it is checked
+886 tests in total (up from 801 at the end of Phase 5).
+- **Domain:** cancelling (business and customer, the cutoff), moving (same time refused, booked length kept),
+  completed and no-show (only once started, correctable), follow-up notes, and the slot engine's "who is free at
+  exactly this minute".
+- **Application:** manual appointments (email and mobile required, working hours, other appointments, earlier today,
+  "Anyone free", branch managers limited to their branches), moving and reassigning, cancelling with suggested times,
+  marking, the calendar and list filters, customers and history per branch, the customer's own cancel and move (the
+  cutoff, the customer rules, the booked length, a lost race keeping the old time and sending nothing), blocked time,
+  closed days, and time off over appointments (holds count until they expire; managers see only their branches),
+  the follow-up list, its notes, and CSV, the retention cut-off, and the client export.
+- **Real PostgreSQL:** manual appointments and customer linking (also two at once for a new customer); parallel moves
+  to the same time give exactly one success; a reassign racing a hold; cancel freeing the time; follow-up notes; the
+  list queries per branch; the purge deleting only old unfinished requests and inquiries of every client; the export
+  reading one client only.
+- **Pages over HTTP:** the calendar, list, customers, and follow-ups for the owner and for a manager (only their
+  branches); the follow-up CSV (signed-in admins only, branch-limited); the customer's change and cancel through the
+  private link, with the emails; unknown links; the super-admin's export (owners are refused).
+
+### Not there yet
+- **Automatic "Completed"** a day after an appointment ends is the Phase 7 background work; for now staff mark it.
+- **Emails** go out straight away, without retries, until the Phase 7 outbox.
+- **Calendar extras:** no drag and drop, and clicking an empty time does not start a new appointment (use "New
+  appointment").
+- **A small race with blocked time:** the check for appointments runs just before the blocked time is saved, not in
+  the same database transaction as new appointments. A customer confirming in that same moment can still land in
+  the new blocked time; it then shows on the calendar for the business to handle.
+- **The privacy notice** says "12 months" as fixed text. If you change `Retention:UnfinishedRequestMonths`, change the
+  notice too.
+- **Not tried in the running app by Claude**, because your app was running and holding the build output. The
+  automated HTTP tests run the whole app on a freshly migrated database.
+
+### Your to-do
+1. Read the migration `20261208073334_AddAppointmentManagement.cs` in `src/EllieAppointment.Migrations/Migrations/`
+   (already applied to your local database).
+2. Restart the app and go through the Phase 6 tests in `docs/test-cases.md`.
+
+### Notes for later phases
+- **Changes of time** go only through `IAppointmentStore.ChangeTimeAsync` (staff turn, then row lock, then the
+  constraint turned into `IAppointmentStore.TimeTaken`). Business-made appointments go through `AddBookedAsync`.
+  Check a business time with `SlotFinder.FreeStaffAtAsync` (working hours, no customer rules) and a customer time with
+  `SlotFinder.ChooseAsync` (customer rules; pass `OwnBooking` when moving their own appointment).
+- **Phase 7:** move the new emails (`AppointmentEmails.CancelledByBusiness`, `CancelledByCustomer`,
+  `CancellationAlert`, `Moved`, `MovedAlert`, and the manual confirmation) into the outbox. The auto-completion job
+  can be another `PeriodicJob` and use `Appointment.MarkCompleted` through `IAppointmentStore.UpdateAsync`.
+- **Phase 8:** the designs must style the new public pieces: `SlotCalendar`, `.site-actions`,
+  `.site-button-secondary`, and `.site-button-danger` in `wwwroot/site.css`.
+- **Phase 9:** the follow-up CSV and the client export hold personal data; both are audited and served only after the
+  right policy. Consider a download limit, and reading the privacy notice's months from `RetentionSettings`.
+
+### Commits
+`9e01270` cancel, move, and mark appointments, and follow-up notes, in the domain · `2d1932d` book, move, and list
+appointments through the store · `f495a0d` admin appointment handler · `2c31d78` admin calendar, list, and
+appointment windows · `7501e0c` customer list with history · `0cf563c` customers cancel or move through the private
+link · `62ac25c` blocked time, closed days, and time off refused over appointments · `1b32b91` follow-up list and CSV
+· `6f69f93` retention purge · `9946493` super-admin client export

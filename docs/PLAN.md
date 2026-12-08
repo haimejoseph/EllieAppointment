@@ -205,7 +205,7 @@ Tips:
 **Goal:** owners and branch managers run the business day to day and know who to follow up with.
 
 - 6.1 Admin calendar (day and week), with a view per staff member, and an appointments list with filters, including by branch. Managers see only their branches.
-- 6.2 Actions: cancel, reschedule, reassign staff (within the branch), mark completed or no-show, add a manual appointment (walk-ins, phone calls; Confirmed without a code).
+- 6.2 Actions: cancel, reschedule, reassign staff (within the branch), mark completed or no-show, add a manual appointment (walk-ins, phone calls; Confirmed without a code). A manual appointment needs the customer's email (for the record, the customer list, and the private link) and mobile number. Times the business enters or moves must be inside working hours (branch and staff hours, closed days, blocked time, time off, and other appointments), but the customer rules (minimum notice, days ahead, start-time step) do not apply, so any minute from today on works.
 - 6.3 Deactivation flows: reassign, reschedule, or cancel future appointments before deactivating or moving a staff member, or closing a branch.
 - 6.4 Customer list with appointment history.
 - 6.5 Customer self-service: cancel or reschedule through the private link, respecting the cancellation cutoff.
@@ -310,7 +310,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [x] 3 Services and staff
 - [x] 4 Availability engine
 - [x] 5 Public guest appointments
-- [ ] 6 Appointment management and follow-up
+- [x] 6 Appointment management and follow-up
 - [ ] 7 Notifications
 - [ ] 8 Three designs and branding
 - [ ] 8b Client posts (optional module)
