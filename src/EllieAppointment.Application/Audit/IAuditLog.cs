@@ -73,4 +73,12 @@ public static class AuditActions
     public const string ClosureRemoved = "schedule.closure_removed";
     public const string TimeBlocked = "schedule.time_blocked";
     public const string BlockedTimeRemoved = "schedule.blocked_time_removed";
+    public const string AppointmentBooked = "appointment.booked";
+    public const string AppointmentMoved = "appointment.moved";
+    public const string AppointmentCancelled = "appointment.cancelled";
+    public const string AppointmentCompleted = "appointment.completed";
+    public const string AppointmentNoShow = "appointment.no_show";
+    public const string FollowUpRecorded = "follow_up.recorded";
+    public const string FollowUpsExported = "follow_up.exported";
+    public const string ClientDataExported = "client.data_exported";
 }

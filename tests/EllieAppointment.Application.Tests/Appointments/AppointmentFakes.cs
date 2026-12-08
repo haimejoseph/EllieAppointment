@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Email;
+using EllieAppointment.Application.Hosting;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Appointments;
 
@@ -186,6 +187,13 @@ internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentSto
     }
 }
 
+internal sealed class FakeSiteLinks : IClientSiteLinks
+{
+    public Uri? SiteUrl { get; set; } = new("https://bella.example/");
+
+    public Task<Uri?> SiteUrlAsync(CancellationToken cancellationToken) => Task.FromResult(SiteUrl);
+}
+
 internal sealed class FakeAlertRecipients : IAlertRecipients
 {
     public const string Owner = "owner@bella.example";
@@ -203,6 +211,8 @@ internal sealed partial class RecordingEmailSender : IEmailSender
     public bool Fail { get; set; }
 
     public IReadOnlyList<EmailMessage> Sent => [.. _sent];
+
+    public void Clear() => _sent.Clear();
 
     public Task<EmailSendResult> SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {

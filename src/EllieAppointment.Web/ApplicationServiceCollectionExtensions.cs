@@ -44,6 +44,7 @@ public static class ApplicationServiceCollectionExtensions
                 section.GetValue(nameof(AppointmentSettings.MaxRequestsPerEmailPerHour), defaults.MaxRequestsPerEmailPerHour));
         });
         services.AddScoped<AppointmentRequestHandler>();
+        services.AddScoped<AppointmentsHandler>();
         services.AddScoped<SiteDirectory>();
         services.AddScoped<ContactHandler>();
         services.AddScoped<Site.CurrentSite>();

@@ -19,27 +19,91 @@ internal static class AppointmentEmails
                 + "If you did not ask for this, you can ignore this email: nothing is booked without the code.")
             .ToMessage(appointment.CustomerEmail, $"{code} is your code for {appointment.BusinessName}", appointment.BranchEmail);
 
-    public static EmailMessage Confirmation(AppointmentSummary appointment, Uri manageLink) =>
-        new EmailContent()
+    /// <param name="appointment">The confirmed appointment.</param>
+    /// <param name="manageLink">The private link; null when the site's address is not known (no link is sent then).</param>
+    public static EmailMessage Confirmation(AppointmentSummary appointment, Uri? manageLink)
+    {
+        var content = new EmailContent()
             .Paragraph($"Hello {appointment.CustomerName},")
             .Paragraph($"Your appointment with {appointment.BusinessName} is confirmed.")
             .Paragraph(Details(appointment))
+            .Paragraph(Contact(appointment));
+        if (manageLink is not null)
+        {
+            content.Link("See, change, or cancel your appointment", manageLink)
+                .Paragraph("Keep this email: the link is private to you.");
+        }
+
+        return content.ToMessage(appointment.CustomerEmail, $"Confirmed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+    }
+
+    /// <param name="appointment">The cancelled appointment.</param>
+    /// <param name="suggestions">Free times to offer instead, on the client's clock; may be empty.</param>
+    /// <param name="bookingLink">The page to choose a new time for the same service, or null.</param>
+    public static EmailMessage CancelledByBusiness(AppointmentSummary appointment, IReadOnlyList<DateTime> suggestions, Uri? bookingLink)
+    {
+        var content = new EmailContent()
+            .Paragraph($"Hello {appointment.CustomerName},")
+            .Paragraph($"We are sorry: {appointment.BusinessName} had to cancel your appointment.")
+            .Paragraph(Details(appointment));
+        if (suggestions.Count > 0)
+        {
+            content.Paragraph($"These times are still free for {appointment.ServiceName}:\n{string.Join("\n", suggestions.Select(AppointmentText.When))}");
+        }
+
+        if (bookingLink is not null)
+        {
+            content.Link("Choose a new time", bookingLink);
+        }
+
+        return content
+            .Paragraph(Contact(appointment, "To make a new appointment"))
+            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+    }
+
+    public static EmailMessage CancelledByCustomer(AppointmentSummary appointment) =>
+        new EmailContent()
+            .Paragraph($"Hello {appointment.CustomerName},")
+            .Paragraph($"Your appointment with {appointment.BusinessName} is cancelled, as you asked.")
+            .Paragraph(Details(appointment))
+            .Paragraph(Contact(appointment, "To make a new appointment"))
+            .ToMessage(appointment.CustomerEmail, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+
+    /// <summary>To the branch's managers (or the owner) when a customer cancels through their private link.</summary>
+    public static EmailMessage CancellationAlert(AppointmentSummary appointment, string recipient) =>
+        new EmailContent()
+            .Paragraph($"A customer cancelled their appointment at {appointment.BranchName} online.")
+            .Paragraph(Details(appointment))
+            .Paragraph(Customer(appointment))
+            .ToMessage(recipient, $"Cancelled: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.CustomerEmail);
+
+    /// <param name="appointment">The appointment at its new time or with its new staff member.</param>
+    /// <param name="previousStart">Its start before the change, on the client's clock.</param>
+    /// <param name="byCustomer">Whether the customer changed it through their private link.</param>
+    public static EmailMessage Moved(AppointmentSummary appointment, DateTime previousStart, bool byCustomer) =>
+        new EmailContent()
+            .Paragraph($"Hello {appointment.CustomerName},")
+            .Paragraph(byCustomer
+                ? $"Your appointment with {appointment.BusinessName} is changed, as you asked. It was on {AppointmentText.When(previousStart)}; here are the new details."
+                : $"{appointment.BusinessName} changed your appointment of {AppointmentText.When(previousStart)}. Here are the new details.")
+            .Paragraph(Details(appointment))
+            .Paragraph("The link in your confirmation email still shows your appointment.")
             .Paragraph(Contact(appointment))
-            .Link("See your appointment", manageLink)
-            .Paragraph("Keep this email: the link is private to you.")
-            .ToMessage(appointment.CustomerEmail, $"Confirmed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+            .ToMessage(appointment.CustomerEmail, $"Changed: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.BranchEmail);
+
+    /// <summary>To the branch's managers (or the owner) when a customer moves their appointment online.</summary>
+    public static EmailMessage MovedAlert(AppointmentSummary appointment, DateTime previousStart, string recipient) =>
+        new EmailContent()
+            .Paragraph($"A customer moved their appointment at {appointment.BranchName} online, from {AppointmentText.When(previousStart)} to:")
+            .Paragraph(Details(appointment))
+            .Paragraph(Customer(appointment))
+            .ToMessage(recipient, $"Changed: {appointment.ServiceName} now on {AppointmentText.When(appointment.LocalStart)}", appointment.CustomerEmail);
 
     public static EmailMessage NewAppointmentAlert(AppointmentSummary appointment, string recipient) =>
         new EmailContent()
             .Paragraph($"A customer made an appointment online at {appointment.BranchName}.")
             .Paragraph(Details(appointment))
-            .Paragraph(string.Join("\n",
-            [
-                $"Customer: {appointment.CustomerName}",
-                $"Email: {appointment.CustomerEmail}",
-                $"Mobile: {appointment.CustomerMobile}",
-                .. appointment.Notes is { } notes ? [$"Notes: {notes}"] : Array.Empty<string>(),
-            ]))
+            .Paragraph(Customer(appointment))
             .ToMessage(recipient, $"New appointment: {appointment.ServiceName} on {AppointmentText.When(appointment.LocalStart)}", appointment.CustomerEmail);
 
     private static string Details(AppointmentSummary appointment) => string.Join("\n",
@@ -51,12 +115,20 @@ internal static class AppointmentEmails
         .. appointment.Price is { } price ? [$"Price: {price}"] : Array.Empty<string>(),
     ]);
 
-    private static string Contact(AppointmentSummary appointment) =>
+    private static string Customer(AppointmentSummary appointment) => string.Join("\n",
+    [
+        $"Customer: {appointment.CustomerName}",
+        $"Email: {appointment.CustomerEmail}",
+        $"Mobile: {appointment.CustomerMobile}",
+        .. appointment.Notes is { } notes ? [$"Notes: {notes}"] : Array.Empty<string>(),
+    ]);
+
+    private static string Contact(AppointmentSummary appointment, string purpose = "To change or cancel it") =>
         (appointment.BranchPhone, appointment.BranchEmail) switch
         {
-            ({ } phone, { } email) => $"To change or cancel it, call {phone} or email {email}.",
-            ({ } phone, null) => $"To change or cancel it, call {phone}.",
-            (null, { } email) => $"To change or cancel it, email {email}.",
-            _ => "To change or cancel it, please contact us.",
+            ({ } phone, { } email) => $"{purpose}, call {phone} or email {email}.",
+            ({ } phone, null) => $"{purpose}, call {phone}.",
+            (null, { } email) => $"{purpose}, email {email}.",
+            _ => $"{purpose}, please contact us.",
         };
 }
