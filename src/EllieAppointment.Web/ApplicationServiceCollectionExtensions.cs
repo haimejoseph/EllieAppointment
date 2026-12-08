@@ -46,6 +46,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<AppointmentRequestHandler>();
         services.AddScoped<SiteDirectory>();
         services.AddScoped<ContactHandler>();
+        services.AddScoped<Site.CurrentSite>();
         services.AddScoped<BranchScheduleHandler>();
         services.AddScoped<StaffScheduleHandler>();
         services.AddHostedService<OverdueClientsJob>();

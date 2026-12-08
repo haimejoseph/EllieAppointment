@@ -1,6 +1,7 @@
 using EllieAppointment.Api;
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Web.Accounts;
+using EllieAppointment.Web.Site;
 using Microsoft.AspNetCore.Diagnostics;
 
 namespace EllieAppointment.Web.Clients;
@@ -8,7 +9,8 @@ namespace EllieAppointment.Web.Clients;
 /// <summary>
 /// Sets the request's <see cref="ClientContext"/> from its host and answers 404 for hosts that are not ours.
 /// <c>/health</c> works on any host, because uptime monitors and load balancers may call it by IP address.
-/// Admin and sign-in pages answer only on the admin address, whose root goes to the client admin area.
+/// Admin and sign-in pages answer only on the admin address, whose root goes to the client admin area; the public
+/// appointment pages answer only on a client's site.
 /// A suspended or cancelled client's site answers every page with "temporarily unavailable".
 /// Must run after authentication, so the admin address can read the signed-in user's client.
 /// </summary>
@@ -46,6 +48,12 @@ public sealed class ClientResolutionMiddleware(RequestDelegate next)
 
         // Sign-in and admin pages exist only on the admin address, so a client's site never shows them.
         if (!isAdminHost && AdminAreas.IsAdminAddressPath(context.Request.Path) && !isRenderingErrorPage)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        if (clientContext.HostKind != HostKind.Client && SiteAreas.IsSitePath(context.Request.Path) && !isRenderingErrorPage)
         {
             context.Response.StatusCode = StatusCodes.Status404NotFound;
             return;

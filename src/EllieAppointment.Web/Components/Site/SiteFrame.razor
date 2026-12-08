@@ -1,0 +1,23 @@
+<div class="site">
+    <header class="site-header">
+        <div class="site-container site-header-row">
+            <a class="site-brand" href="/">@BusinessName</a>
+            @if (ShowAppointmentLink)
+            {
+                <a class="site-header-link" href="@SiteAreas.Appointment">Make an appointment</a>
+            }
+        </div>
+    </header>
+
+    <main class="site-main">
+        <div class="@(Wide ? "site-container-wide" : "site-container")">
+            @ChildContent
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-container">
+            <p>&copy; @Year @BusinessName</p>
+        </div>
+    </footer>
+</div>

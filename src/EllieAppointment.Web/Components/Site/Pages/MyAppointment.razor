@@ -1,0 +1,69 @@
+@page "/my-appointment/{Token}"
+@inherits SitePage
+
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+@if (_site is not null && _appointment is not null)
+{
+    <PageTitle>Your appointment | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName">
+        @if (IsNew)
+        {
+            <p class="site-alert site-alert-success" role="status">
+                Your appointment is confirmed.
+                @(ConfirmationNotSent ? "We could not email the confirmation just now, so keep this page's address to see it again." : "We emailed you the details and a link to this page.")
+            </p>
+        }
+
+        <h1>Your appointment</h1>
+        <p class="site-status">@StatusText</p>
+
+        <dl class="site-summary">
+            <dt>Service</dt>
+            <dd>@_appointment.ServiceName · @AppointmentText.Duration(_appointment.DurationMinutes)@(_appointment.Price is null ? "" : $" · {_appointment.Price}")</dd>
+            <dt>With</dt>
+            <dd>@_appointment.StaffName</dd>
+            <dt>When</dt>
+            <dd>@AppointmentText.When(_appointment.LocalStart) to @AppointmentText.Time(_appointment.LocalEnd)</dd>
+            <dt>Where</dt>
+            <dd>
+                @_appointment.BusinessName@(_site.Branches.Count > 1 ? $", {_appointment.BranchName}" : "")
+                @if (_appointment.BranchAddress is not null)
+                {
+                    <br />@_appointment.BranchAddress
+                }
+            </dd>
+            <dt>Name</dt>
+            <dd>@_appointment.CustomerName</dd>
+            <dt>Contact</dt>
+            <dd>@_appointment.CustomerEmail<br />@_appointment.CustomerMobile</dd>
+            @if (_appointment.Notes is not null)
+            {
+                <dt>Notes</dt>
+                <dd class="site-pre">@_appointment.Notes</dd>
+            }
+        </dl>
+
+        @if (_appointment.BranchPhone is not null || _appointment.BranchEmail is not null)
+        {
+            <p>
+                To change or cancel, contact us:
+                @if (_appointment.BranchPhone is not null)
+                {
+                    <a href="tel:@_appointment.BranchPhone">@_appointment.BranchPhone</a>
+                }
+                @if (_appointment.BranchPhone is not null && _appointment.BranchEmail is not null)
+                {
+                    <span> or </span>
+                }
+                @if (_appointment.BranchEmail is not null)
+                {
+                    <a href="mailto:@_appointment.BranchEmail">@_appointment.BranchEmail</a>
+                }
+            </p>
+        }
+    </SiteFrame>
+}

@@ -17,6 +17,8 @@ public partial class App
 
     private bool IsAdminAddress => ClientContext.HostKind == HostKind.Admin;
 
+    private bool IsClientSite => ClientContext.HostKind == HostKind.Client;
+
     /// <summary>
     /// The admin areas run as Interactive Server; their sign-in pages opt out with
     /// <c>[ExcludeFromInteractiveRouting]</c>, because signing in sets a cookie, which needs a normal request.

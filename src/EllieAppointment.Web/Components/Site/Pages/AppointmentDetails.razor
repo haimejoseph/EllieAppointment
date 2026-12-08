@@ -1,0 +1,69 @@
+@page "/appointment/{BranchSlug}/{ServiceId:guid}/{StaffKey}/details"
+@inherits SitePage
+
+@if (_site is not null && _branch is not null && _service is not null && _localStart is { } localStart)
+{
+    <PageTitle>Your details | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <StepHeader Title="Your details" Step="@_step.Step" Steps="@_step.Steps" BackHref="@TimesHref" BackText="Times" />
+
+        <dl class="site-summary">
+            <dt>Service</dt>
+            <dd>@_service.Name · @_service.Duration@(_service.Price is null ? "" : $" · {_service.Price}")</dd>
+            <dt>With</dt>
+            <dd>@(_staff?.Name ?? "Any available")</dd>
+            <dt>When</dt>
+            <dd>@AppointmentText.When(localStart)</dd>
+            @if (_site.Branches.Count > 1)
+            {
+                <dt>Branch</dt>
+                <dd>@_branch.Name</dd>
+            }
+        </dl>
+
+        @if (_error is not null)
+        {
+            <p class="site-alert site-alert-error" role="alert">@_error</p>
+            @if (_slotTaken)
+            {
+                <p><a class="site-button" href="@TimesHref">Choose another time</a></p>
+            }
+        }
+        else if (!_isFree)
+        {
+            <p class="site-alert site-alert-error" role="alert">Sorry, that time is no longer free. Please choose another time.</p>
+            <p><a class="site-button" href="@TimesHref">Choose another time</a></p>
+        }
+
+        @if (_isFree && !_slotTaken)
+        {
+            <EditForm Model="Input" method="post" OnSubmit="HoldAsync" FormName="appointment-details" class="site-form">
+                <label class="site-field">
+                    <span>Name</span>
+                    <InputText @bind-Value="Input.Name" autocomplete="name" maxlength="200" required />
+                </label>
+                <label class="site-field">
+                    <span>Email</span>
+                    <InputText @bind-Value="Input.Email" type="email" autocomplete="email" maxlength="254" required />
+                    <small>We send a code to this address to confirm the appointment.</small>
+                </label>
+                <label class="site-field">
+                    <span>Mobile number</span>
+                    <InputText @bind-Value="Input.Mobile" type="tel" autocomplete="tel" maxlength="40" required />
+                </label>
+                <label class="site-field">
+                    <span>Notes <small>(optional)</small></span>
+                    <InputTextArea @bind-Value="Input.Notes" rows="3" maxlength="1000" />
+                </label>
+                <Honeypot FieldName="Input.Website" />
+                <PrivacyNotice BusinessName="@_site.BusinessName" Purpose="appointment request" />
+                <label class="site-check">
+                    <InputCheckbox @bind-Value="Input.AcceptPrivacy" />
+                    <span>I have read the privacy notice and agree to it.</span>
+                </label>
+                <button class="site-button" type="submit">Send me a code</button>
+                <p class="site-hint">We hold this time for @HoldMinutes minutes while you enter the code.</p>
+            </EditForm>
+        }
+    </SiteFrame>
+}

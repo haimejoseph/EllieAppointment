@@ -1,0 +1,42 @@
+@page "/appointment/{BranchSlug}/{ServiceId:guid}"
+@inherits SitePage
+
+@if (_site is not null && _branch is not null && _service is not null)
+{
+    <PageTitle>Choose who | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <StepHeader Title="Choose who" Step="@_step.Step" Steps="@_step.Steps" BackHref="@SiteAreas.Branch(_branch.Slug)" BackText="Services" />
+        <p class="site-context">@_service.Name · @_service.Duration@(_site.Branches.Count > 1 ? $" · {_branch.Name}" : "")</p>
+
+        <ul class="site-choices">
+            <li>
+                <a class="site-choice" href="@SiteAreas.Times(_branch.Slug, _service.Id, null)">
+                    <span class="site-choice-title">Any available</span>
+                    <span class="site-choice-detail">The most free times</span>
+                </a>
+            </li>
+            @foreach (var member in _service.Staff)
+            {
+                <li>
+                    <a class="site-choice site-choice-person" href="@SiteAreas.Times(_branch.Slug, _service.Id, member.Id)">
+                        @if (member.PhotoVersion is not null)
+                        {
+                            <img class="site-photo" src="@StaffPhotos.Url(member.Id, member.PhotoVersion)" alt="" width="56" height="56" loading="lazy" />
+                        }
+                        else
+                        {
+                            <span class="site-photo site-photo-empty" aria-hidden="true">@member.Name[..1]</span>
+                        }
+                        <span>
+                            <span class="site-choice-title">@member.Name</span>
+                            @if (member.Bio is not null)
+                            {
+                                <span class="site-choice-text">@member.Bio</span>
+                            }
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </SiteFrame>
+}

@@ -1,0 +1,66 @@
+@page "/confirm/{AppointmentId:guid}"
+@inherits SitePage
+
+<HeadContent>
+    <meta name="robots" content="noindex" />
+</HeadContent>
+
+@if (_site is not null && _pending is not null)
+{
+    <PageTitle>Enter your code | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <StepHeader Title="Enter your code" Step="@_step.Step" Steps="@_step.Steps" />
+
+        <dl class="site-summary">
+            <dt>Service</dt>
+            <dd>@_pending.ServiceName</dd>
+            <dt>With</dt>
+            <dd>@_pending.StaffName</dd>
+            <dt>When</dt>
+            <dd>@AppointmentText.When(_pending.LocalStart)</dd>
+            @if (_site.Branches.Count > 1)
+            {
+                <dt>Branch</dt>
+                <dd>@_pending.BranchName</dd>
+            }
+        </dl>
+
+        @if (_message is not null)
+        {
+            <p class="site-alert site-alert-success" role="status">@_message</p>
+        }
+        @if (_error is not null)
+        {
+            <p class="site-alert site-alert-error" role="alert">@_error</p>
+        }
+
+        @if (_pending.IsHolding)
+        {
+            <p>
+                We sent a @CodeLength-digit code to <strong>@_pending.MaskedEmail</strong>.
+                @if (_pending.LocalHoldExpires is { } expires)
+                {
+                    <span>We hold this time until @AppointmentText.Time(expires).</span>
+                }
+            </p>
+
+            <EditForm Model="Input" method="post" OnSubmit="ConfirmAsync" FormName="code" class="site-form">
+                <label class="site-field">
+                    <span>Code</span>
+                    <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" class="site-code" required />
+                </label>
+                <button class="site-button" type="submit">Confirm the appointment</button>
+            </EditForm>
+
+            <form method="post" @formname="resend" @onsubmit="ResendAsync" class="site-form-inline">
+                <AntiforgeryToken />
+                <span>No email? Check your spam folder, or</span>
+                <button class="site-link-button" type="submit">send a new code</button>
+            </form>
+        }
+        else if (_pending.Status != Domain.Appointments.AppointmentStatus.Confirmed)
+        {
+            <p><a class="site-button" href="@SiteAreas.Branch(_pending.BranchSlug)">Choose a time again</a></p>
+        }
+    </SiteFrame>
+}

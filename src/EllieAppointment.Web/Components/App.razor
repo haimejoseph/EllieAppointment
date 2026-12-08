@@ -11,6 +11,10 @@
         <link rel="stylesheet" href="@Assets["_content/MudBlazor/MudBlazor.min.css"]" />
     }
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    @if (IsClientSite)
+    {
+        <link rel="stylesheet" href="@Assets["site.css"]" />
+    }
     <link rel="stylesheet" href="@Assets["EllieAppointment.Web.styles.css"]" />
     <ImportMap />
     <HeadOutlet @rendermode="PageRenderMode" />

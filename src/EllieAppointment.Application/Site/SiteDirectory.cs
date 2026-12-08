@@ -6,9 +6,10 @@ using EllieAppointment.Domain.Catalog;
 namespace EllieAppointment.Application.Site;
 
 /// <param name="BusinessName">The client's name.</param>
+/// <param name="TimeZone">The client's IANA time zone; times on the site are in it.</param>
 /// <param name="Branches">Active branches, by name.</param>
 /// <param name="Services">Every service customers can book at some branch, by name, without staff.</param>
-public sealed record SiteOverview(string BusinessName, IReadOnlyList<SiteBranch> Branches, IReadOnlyList<SiteService> Services)
+public sealed record SiteOverview(string BusinessName, string TimeZone, IReadOnlyList<SiteBranch> Branches, IReadOnlyList<SiteService> Services)
 {
     public SiteBranch? FindBranch(string? slug) => Branches.SingleOrDefault(branch => branch.Slug == slug);
 }
@@ -75,7 +76,7 @@ public sealed class SiteDirectory(ICatalogStore catalogStore)
             .OrderBy(service => service.Name)
             .Select(service => service with { Staff = [] })
             .ToList();
-        return new SiteOverview(loaded.BusinessName, branches, services);
+        return new SiteOverview(loaded.BusinessName, loaded.TimeZone, branches, services);
     }
 
     private static SiteService ToSite(Service service, string currency, IEnumerable<Staff> staff) =>

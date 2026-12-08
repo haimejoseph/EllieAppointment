@@ -29,9 +29,12 @@ internal sealed partial class AdminBrowser(WebApplicationFactory<Program> app, s
     }
 
     /// <summary>Opens the page at <paramref name="path"/> and submits its form named <paramref name="formName"/>.</summary>
-    public async Task<HttpResponseMessage> SubmitAsync(string path, string formName, IReadOnlyDictionary<string, string> fields)
+    public async Task<HttpResponseMessage> SubmitAsync(string path, string formName, IReadOnlyDictionary<string, string> fields) =>
+        await SubmitLoadedAsync(path, formName, fields, await GetPageAsync(path));
+
+    /// <summary>Submits the form of a page opened earlier, as a browser tab left open does.</summary>
+    public async Task<HttpResponseMessage> SubmitLoadedAsync(string path, string formName, IReadOnlyDictionary<string, string> fields, string page)
     {
-        var page = await GetPageAsync(path);
         var fieldsWithToken = new Dictionary<string, string>(fields)
         {
             ["_handler"] = formName,

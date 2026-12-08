@@ -1,0 +1,32 @@
+@page "/appointment"
+@inherits SitePage
+
+@if (_site is not null)
+{
+    <PageTitle>Make an appointment | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        @if (_site.Branches.Count == 0)
+        {
+            <h1>Make an appointment</h1>
+            <p>Online appointments are not open yet. Please contact us directly.</p>
+        }
+        else
+        {
+            <StepHeader Title="Choose a branch" Step="1" Steps="6" BackHref="/" BackText="Home" />
+            <ul class="site-choices">
+                @foreach (var branch in _site.Branches)
+                {
+                    <li>
+                        <a class="site-choice" href="@SiteAreas.Branch(branch.Slug)">
+                            <span class="site-choice-title">@branch.Name</span>
+                            @if (branch.Address is not null)
+                            {
+                                <span class="site-choice-detail">@branch.Address</span>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </SiteFrame>
+}

@@ -1,0 +1,39 @@
+@page "/appointment/{BranchSlug}"
+@inherits SitePage
+
+@if (_site is not null && _branch is not null)
+{
+    <PageTitle>Choose a service | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <StepHeader Title="Choose a service" Step="@_step.Step" Steps="@_step.Steps"
+                    BackHref="@(_site.Branches.Count > 1 ? SiteAreas.Appointment : "/")"
+                    BackText="@(_site.Branches.Count > 1 ? "Branches" : "Home")" />
+        @if (_site.Branches.Count > 1)
+        {
+            <p class="site-context">@_branch.Name</p>
+        }
+
+        @if (_branch.Services.Count == 0)
+        {
+            <p>This branch does not take online appointments yet. Please contact us directly.</p>
+        }
+        else
+        {
+            <ul class="site-choices">
+                @foreach (var service in _branch.Services)
+                {
+                    <li>
+                        <a class="site-choice" href="@SiteAreas.Service(_branch.Slug, service.Id)">
+                            <span class="site-choice-title">@service.Name</span>
+                            <span class="site-choice-detail">@service.Duration@(service.Price is null ? "" : $" · {service.Price}")</span>
+                            @if (service.Description is not null)
+                            {
+                                <span class="site-choice-text">@service.Description</span>
+                            }
+                        </a>
+                    </li>
+                }
+            </ul>
+        }
+    </SiteFrame>
+}
