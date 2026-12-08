@@ -41,6 +41,9 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<PaymentsHandler>();
         services.AddScoped<PaymentsExport>();
         services.AddScoped<ClientDataExport>();
+        services.AddScoped<BrandingHandler>();
+        services.AddMemoryCache();
+        services.AddSingleton<Branding.BrandingPreviews>();
         services.AddScoped<BranchAccess>();
         services.AddScoped<BranchesHandler>();
         services.AddScoped<BranchManagersHandler>();

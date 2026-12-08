@@ -68,6 +68,11 @@ else if (_client is { } client)
                     Overdue after @client.GraceDays grace days; you decide whether to suspend.
                 </MudText>
             </MudPaper>
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Website design</MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">The design, colors, pictures, text, and contact details of the client's public site. Clients cannot change them.</MudText>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Palette" Href="@($"/super/clients/{client.Id}/design")">Edit the website design</MudButton>
+            </MudPaper>
             <MudPaper Class="pa-4" Elevation="1">
                 <MudText Typo="Typo.h6" Class="mb-2">Branches (@client.Branches.Count(branch => branch.IsActive) active of @client.BranchLimit)</MudText>
                 <MudList T="string" Dense="true">

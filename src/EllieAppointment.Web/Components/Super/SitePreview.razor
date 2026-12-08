@@ -1,0 +1,51 @@
+@using EllieAppointment.Web.Components.Site
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Preview: @Site.BusinessName</title>
+    <link rel="stylesheet" href="/site.css" />
+    <link rel="stylesheet" href="@Media.Stylesheet" />
+</head>
+<body class="site-preview-document">
+    <SiteFrame Site="Site" Pictures="Media" IsHome="true">
+        <HomeContent Site="Site" Media="Media">
+            <ContactForm>
+                <div class="site-form">
+                    <label class="site-field">
+                        <span>Name</span>
+                        <input type="text" readonly />
+                    </label>
+                    <label class="site-field">
+                        <span>Email</span>
+                        <input type="email" readonly />
+                    </label>
+                    <label class="site-field">
+                        <span>Message</span>
+                        <textarea rows="4" readonly></textarea>
+                    </label>
+                    <button class="site-button" type="button">Send the message</button>
+                </div>
+            </ContactForm>
+        </HomeContent>
+        <section class="site-band site-preview-step" aria-label="Sample appointment step">
+            <div class="site-container">
+                <p class="site-eyebrow">The appointment pages look like this</p>
+                <StepHeader Title="Choose a time" Step="3" Steps="5" BackHref="#" BackText="Staff" />
+                <ul class="site-time-list">
+                    <li><a class="site-time" href="#">9:00 AM</a></li>
+                    <li><a class="site-time" href="#">9:30 AM</a></li>
+                    <li><a class="site-time" href="#">10:00 AM</a></li>
+                    <li><a class="site-time" href="#">11:30 AM</a></li>
+                </ul>
+                <div class="site-actions">
+                    <a class="site-button" href="#">Continue</a>
+                    <a class="site-button site-button-secondary" href="#">Change the service</a>
+                </div>
+            </div>
+        </section>
+    </SiteFrame>
+</body>
+</html>

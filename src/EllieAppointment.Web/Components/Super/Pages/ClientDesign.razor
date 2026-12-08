@@ -1,0 +1,127 @@
+@page "/super/clients/{ClientId:guid}/design"
+@attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
+@layout SuperLayout
+@using EllieAppointment.Application.SuperAdmin
+@using EllieAppointment.Domain.Branding
+
+<PageTitle>Website design</PageTitle>
+
+@if (_notFound)
+{
+    <MudAlert Severity="Severity.Warning">This client does not exist. <MudLink Href="/super/clients">Back to clients</MudLink></MudAlert>
+}
+else if (_details is not null)
+{
+    <MudButton Href="@($"/super/clients/{ClientId}")" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack" Class="mb-2">Back to @_details.ClientName</MudButton>
+    <MudText Typo="Typo.h4" Class="mb-1">Website design</MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">Changes show in the preview right away. The live site changes only when you save.</MudText>
+
+    <MudGrid>
+        <MudItem xs="12" lg="5">
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+            }
+
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Design</MudText>
+                <MudRadioGroup T="SiteDesign" Value="_design" ValueChanged="DesignChanged">
+                    @foreach (var design in Enum.GetValues<SiteDesign>())
+                    {
+                        <MudRadio T="SiteDesign" Value="design" Label="@SuperAdminDisplay.Design(design)" Dense="true" />
+                    }
+                </MudRadioGroup>
+                <MudText Typo="Typo.body2" Class="mt-2">Switching keeps the colors, pictures, and text.</MudText>
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Colors</MudText>
+                @foreach (var color in _colorFields)
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                        <input type="color" aria-label="@($"Pick the {color.Label.ToLowerInvariant()}")" value="@color.Swatch()"
+                               @onchange="args => ColorChanged(color, args.Value as string)" style="width:48px;height:40px;padding:0;border:0;background:none" />
+                        <MudTextField T="string" Value="color.Get()" ValueChanged="value => ColorChanged(color, value)" Label="@color.Label"
+                                      HelperText="@color.Help" MaxLength="7" />
+                    </MudStack>
+                }
+                @if (_colorProblem is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@_colorProblem</MudAlert>
+                }
+                <MudButton Variant="Variant.Text" OnClick="UseDefaultColors">Use the @_design design's colors</MudButton>
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Pictures</MudText>
+                <MudText Typo="Typo.body2" Class="mb-3">JPG, PNG, or WebP, up to @(BrandingHandler.MaxImageBytes / 1024 / 1024) MB. Large pictures are made smaller.</MudText>
+                @foreach (var image in Enum.GetValues<BrandingImage>())
+                {
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-3">
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.subtitle2">@PictureLabel(image)</MudText>
+                            <MudText Typo="Typo.body2">@PictureState(image)</MudText>
+                        </MudStack>
+                        <MudStack Row="true" Spacing="1">
+                            <MudFileUpload T="IBrowserFile" FilesChanged="file => PictureChosenAsync(image, file)" Accept=".jpg,.jpeg,.png,.webp">
+                                <CustomContent Context="upload">
+                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Filled.Upload" OnClick="upload.OpenFilePickerAsync">Choose</MudButton>
+                                </CustomContent>
+                                <SelectedTemplate Context="file"></SelectedTemplate>
+                            </MudFileUpload>
+                            @if (_pictures.ContainsKey(image))
+                            {
+                                <MudButton Variant="Variant.Text" Size="Size.Small" Color="Color.Error" OnClick="() => RemovePicture(image)">Remove</MudButton>
+                            }
+                        </MudStack>
+                    </MudStack>
+                }
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Text</MudText>
+                <MudTextField @bind-Value="_heroHeading" @bind-Value:after="Refresh" Label="Hero heading" MaxLength="ThemeTexts.MaxHeadingLength"
+                              HelperText="Empty shows the business name." Class="mb-2" />
+                <MudTextField @bind-Value="_heroText" @bind-Value:after="Refresh" Label="Hero text" Lines="2" Sizing="InputSizing.Auto" MaxLength="ThemeTexts.MaxHeroTextLength"
+                              HelperText="Empty shows a short line about making an appointment." Class="mb-2" />
+                <MudTextField @bind-Value="_aboutHeading" @bind-Value:after="Refresh" Label="About heading" MaxLength="ThemeTexts.MaxHeadingLength"
+                              HelperText="Empty shows &quot;About us&quot;." Class="mb-2" />
+                <MudTextField @bind-Value="_aboutText" @bind-Value:after="Refresh" Label="About text" Lines="4" Sizing="InputSizing.Auto" MaxLength="ThemeTexts.MaxAboutTextLength"
+                              HelperText="Plain text; line breaks are kept." />
+            </MudPaper>
+
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                <MudText Typo="Typo.h6" Class="mb-2">Contact details</MudText>
+                <MudText Typo="Typo.body2" Class="mb-2">The business's main contacts, next to the contact form. Each branch shows its own too.</MudText>
+                <MudTextField @bind-Value="_phone" @bind-Value:after="Refresh" Label="Phone" MaxLength="ThemeContact.MaxPhoneLength" Class="mb-2" />
+                <MudTextField @bind-Value="_email" @bind-Value:after="Refresh" Label="Email" InputType="InputType.Email" MaxLength="ThemeContact.MaxEmailLength" Class="mb-2" />
+                <MudTextField @bind-Value="_facebookUrl" @bind-Value:after="Refresh" Label="Facebook page" Placeholder="https://facebook.com/yourpage" MaxLength="ThemeContact.MaxUrlLength" Class="mb-2" />
+                <MudTextField @bind-Value="_instagramUrl" @bind-Value:after="Refresh" Label="Instagram" Placeholder="https://instagram.com/yourpage" MaxLength="ThemeContact.MaxUrlLength" />
+            </MudPaper>
+
+            <MudStack Row="true" Spacing="2" Class="mb-6">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_saving" OnClick="SaveAsync">Save and publish</MudButton>
+                <MudButton Variant="Variant.Text" Disabled="_saving" OnClick="ResetAsync">Undo changes</MudButton>
+            </MudStack>
+        </MudItem>
+
+        <MudItem xs="12" lg="7">
+            <MudPaper Class="pa-2" Elevation="1" Style="position:sticky;top:72px">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="px-2 pb-2">
+                    <MudText Typo="Typo.subtitle1">Preview</MudText>
+                    <MudToggleGroup T="bool" @bind-Value="_phoneWidth" Size="Size.Small">
+                        <MudToggleItem Value="false" Text="Desktop" />
+                        <MudToggleItem Value="true" Text="Phone" />
+                    </MudToggleGroup>
+                </MudStack>
+                @if (_previewUrl is not null)
+                {
+                    <div style="display:flex;justify-content:center;background:#eceff1">
+                        <iframe src="@_previewUrl" title="Preview of the client's site" loading="lazy"
+                                style="@($"width:{(_phoneWidth ? "390px" : "100%")};height:75vh;border:0;background:#ffffff")"></iframe>
+                    </div>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+}

@@ -364,3 +364,7 @@ body { margin: 0; background: var(--site-color-background); }
 @media (min-width: 1000px) {
     .site[data-layout="fresh"] .site-branch-list { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* The super-admin's preview: the page is only for looking. */
+.site-preview-document a, .site-preview-document button { pointer-events: none; }
+.site-preview-step { border-top: 1px dashed var(--site-color-border); }

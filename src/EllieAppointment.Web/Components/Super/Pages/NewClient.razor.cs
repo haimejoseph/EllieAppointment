@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Clients;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
@@ -30,6 +31,7 @@ public partial class NewClient
     private string _firstBranchName = "Main";
     private string? _ownerName;
     private string? _ownerEmail;
+    private SiteDesign _design = SiteDesign.Fresh;
     private string? _error;
     private bool _saving;
 
@@ -49,7 +51,7 @@ public partial class NewClient
         _saving = true;
         _error = null;
         var result = await Handler.HandleAsync(
-            new CreateClientRequest(_name, _slug, _timeZone ?? "", _currency, _branchLimit, _firstBranchName, _ownerName, _ownerEmail),
+            new CreateClientRequest(_name, _slug, _timeZone ?? "", _currency, _branchLimit, _firstBranchName, _ownerName, _ownerEmail, _design),
             CancellationToken.None);
         _saving = false;
 

@@ -1,6 +1,7 @@
 @page "/super/clients/new"
 @attribute [Authorize(Policy = AdminPolicies.SuperAdmin)]
 @layout SuperLayout
+@using EllieAppointment.Domain.Branding
 @using EllieAppointment.Domain.Clients
 
 <PageTitle>Add client</PageTitle>
@@ -22,7 +23,14 @@
         <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" Style="max-width:120px" />
         <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" Style="max-width:140px" />
     </MudStack>
-    <MudTextField @bind-Value="_firstBranchName" Label="First branch name" Required="true" MaxLength="200" Class="mb-6" />
+    <MudTextField @bind-Value="_firstBranchName" Label="First branch name" Required="true" MaxLength="200" Class="mb-2" />
+    <MudSelect T="SiteDesign" @bind-Value="_design" Label="Website design" Class="mb-6"
+               HelperText="You can switch it, and set the colors, pictures, and text, from the client's page later.">
+        @foreach (var design in Enum.GetValues<SiteDesign>())
+        {
+            <MudSelectItem Value="design">@SuperAdminDisplay.Design(design)</MudSelectItem>
+        }
+    </MudSelect>
 
     <MudText Typo="Typo.h6">Owner</MudText>
     <MudText Typo="Typo.body2" Class="mb-2">The owner gets an email to set a password. Leave both empty to invite later.</MudText>

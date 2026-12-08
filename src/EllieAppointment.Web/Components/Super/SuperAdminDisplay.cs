@@ -1,3 +1,4 @@
+using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Clients;
 
 namespace EllieAppointment.Web.Components.Super;
@@ -15,6 +16,14 @@ public static class SuperAdminDisplay
         .Distinct()
         .Order(StringComparer.Ordinal)
         .ToList();
+
+    /// <summary>The design's name with a short description, for choosing one.</summary>
+    public static string Design(SiteDesign design) => design switch
+    {
+        SiteDesign.Bold => "Bold: dark bands, a full-width photo, square corners",
+        SiteDesign.Elegant => "Elegant: serif headings, an arched photo, thin lines",
+        _ => "Fresh: light and rounded, a centered hero, service cards",
+    };
 
     public static string Date(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, _homeZone).ToString("yyyy-MM-dd");
 

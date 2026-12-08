@@ -6,6 +6,7 @@ using EllieAppointment.Migrations;
 using EllieAppointment.Web;
 using EllieAppointment.Web.Accounts;
 using EllieAppointment.Web.Appointments;
+using EllieAppointment.Web.Branding;
 using EllieAppointment.Web.Catalog;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
@@ -72,6 +73,7 @@ app.MapAccountEndpoints();
 app.MapSuperAdminEndpoints();
 app.MapStaffPhotos();
 app.MapThemeAssets();
+app.MapBrandingPreview();
 app.MapFollowUpExport();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
