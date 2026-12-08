@@ -7,7 +7,8 @@ namespace EllieAppointment.Application.Appointments;
 /// <summary>
 /// The current client's appointments, customers, and inquiries, through the client's own data access (query
 /// filters and row-level security). The database's double-booking guard is the last word on whether a time is
-/// free: <see cref="AddHoldAsync"/> reports when it refuses a hold.
+/// free: <see cref="AddHoldAsync"/>, <see cref="AddBookedAsync"/>, and <see cref="ChangeTimeAsync"/> report when it
+/// refuses one. Every write that adds or moves an appointment goes through those three.
 /// </summary>
 public interface IAppointmentStore
 {
@@ -20,6 +21,12 @@ public interface IAppointmentStore
     /// <summary>Marks the client's expired holds <see cref="AppointmentStatus.Expired"/>, then saves the new hold.</summary>
     Task<HoldOutcome> AddHoldAsync(Appointment hold, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Saves an appointment the business entered (<see cref="Appointment.Book"/>), linked to the customer with its
+    /// email address: the existing record, updated to the newest name and mobile, or a new one.
+    /// </summary>
+    Task<HoldOutcome> AddBookedAsync(Appointment appointment, CancellationToken cancellationToken);
+
     /// <summary>Requests (held appointments) made with this email address since <paramref name="since"/>, whatever their letter case.</summary>
     Task<int> CountRequestsAsync(string email, DateTimeOffset since, CancellationToken cancellationToken);
 
@@ -31,9 +38,16 @@ public interface IAppointmentStore
 
     /// <summary>
     /// Locks the appointment, applies <paramref name="change"/>, and saves only if it succeeded, so two requests
-    /// for the same appointment never interleave.
+    /// for the same appointment never interleave. Not for changes of time or staff: use <see cref="ChangeTimeAsync"/>.
     /// </summary>
     Task<Result> UpdateAsync(Guid appointmentId, Func<Appointment, Result> change, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="UpdateAsync"/>, for a change that moves the appointment to a time of <paramref name="staffId"/>
+    /// (its own staff member, or the one it is reassigned to): first takes that person's turn, as new holds do, so a
+    /// lost race is <see cref="TimeTaken"/> rather than an error.
+    /// </summary>
+    Task<Result> ChangeTimeAsync(Guid appointmentId, Guid staffId, Func<Appointment, Result> change, CancellationToken cancellationToken);
 
     /// <summary>
     /// Locks the appointment and hands <paramref name="enter"/> the customer with its email address: the existing
@@ -44,12 +58,21 @@ public interface IAppointmentStore
     Task<CodeOutcome?> EnterCodeAsync(Guid appointmentId, Func<Appointment, Customer, CodeOutcome> enter, CancellationToken cancellationToken);
 
     Task AddInquiryAsync(Inquiry inquiry, CancellationToken cancellationToken);
+
+    /// <summary>Applies <paramref name="change"/> to the inquiry and saves only if it succeeded.</summary>
+    Task<Result> UpdateInquiryAsync(Guid inquiryId, Func<Inquiry, Result> change, CancellationToken cancellationToken);
+
+    /// <summary>When the database refused a new time because the staff member's time is taken.</summary>
+    public const string TimeTaken = "Sorry, that time was just taken. Please choose another time.";
+
+    public const string NotFound = "That appointment no longer exists. Refresh the page.";
 }
 
+/// <param name="AppointmentId">The appointment, so a change of time can leave its own time out.</param>
 /// <param name="StaffId">Who.</param>
 /// <param name="StartUtc">When the appointment starts, for counting each person's appointments on a date.</param>
 /// <param name="BlockedTime">The time taken, buffers included.</param>
-public sealed record StaffBooking(Guid StaffId, DateTimeOffset StartUtc, InstantRange BlockedTime);
+public sealed record StaffBooking(Guid AppointmentId, Guid StaffId, DateTimeOffset StartUtc, InstantRange BlockedTime);
 
 public enum HoldOutcome
 {

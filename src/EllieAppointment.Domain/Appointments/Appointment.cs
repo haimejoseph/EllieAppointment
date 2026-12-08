@@ -279,14 +279,12 @@ public sealed class Appointment : ClientOwnedEntity
         return CodeOutcome.Confirmed;
     }
 
-    /// <summary>The customer of a booked appointment: the existing record with its email address, or a new one.</summary>
+    /// <summary>
+    /// The customer of a booked appointment: the existing record with its email address, or a new one. A retried save
+    /// links again, to the record another request created meanwhile.
+    /// </summary>
     public void LinkCustomer(Customer customer)
     {
-        if (CustomerId is not null)
-        {
-            throw new InvalidOperationException("The appointment already has its customer.");
-        }
-
         if (customer.NormalizedEmail != Customer.NormalizeEmail(CustomerEmail))
         {
             throw new ArgumentException("The customer must have the appointment's email address.", nameof(customer));

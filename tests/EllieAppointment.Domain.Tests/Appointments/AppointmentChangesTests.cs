@@ -48,8 +48,6 @@ public sealed class AppointmentChangesTests
         customer.Mobile.Should().Be("0917 123 4567");
         var other = () => Book().LinkCustomer(new Customer("Maria", "maria@example.com", "0917 123 4567", _now));
         other.Should().Throw<ArgumentException>();
-        var twice = () => appointment.LinkCustomer(customer);
-        twice.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]

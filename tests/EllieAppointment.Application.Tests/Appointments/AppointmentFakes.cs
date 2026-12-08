@@ -16,11 +16,11 @@ internal sealed class ManualClock(DateTimeOffset utcNow) : TimeProvider
 }
 
 /// <summary>
-/// One client's appointments in memory. Like the database's exclusion constraint, a hold whose taken time overlaps
-/// another of the same staff member that still keeps its time is refused. <see cref="RaceLostFor"/> simulates
-/// someone else holding a person's time between the check and the insert.
+/// One client's appointments in memory. Like the database's exclusion constraint, a new or moved appointment whose
+/// taken time overlaps another of the same staff member that still keeps its time is refused. <see cref="RaceLostFor"/>
+/// simulates someone else taking a person's time between the check and the save.
 /// </summary>
-internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentStore
+internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentStore, IAppointmentQueries
 {
     public List<Appointment> Appointments { get; } = [];
 
@@ -34,20 +34,56 @@ internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentSto
         Task.FromResult<IReadOnlyList<StaffBooking>>(Appointments
             .Where(appointment => staffIds.Contains(appointment.StaffId) && appointment.HoldsTime(clock.GetUtcNow()))
             .Where(appointment => appointment.BlockedStartUtc < to && appointment.BlockedEndUtc > from)
-            .Select(appointment => new StaffBooking(appointment.StaffId, appointment.StartUtc, appointment.BlockedTime))
+            .Select(appointment => new StaffBooking(appointment.Id, appointment.StaffId, appointment.StartUtc, appointment.BlockedTime))
             .ToList());
 
     public Task<HoldOutcome> AddHoldAsync(Appointment hold, CancellationToken cancellationToken)
     {
-        var taken = RaceLostFor.Contains(hold.StaffId) || Appointments.Any(existing =>
-            existing.StaffId == hold.StaffId && existing.HoldsTime(clock.GetUtcNow()) && existing.BlockedTime.Overlaps(hold.BlockedTime));
-        if (taken)
+        if (IsTaken(hold))
         {
             return Task.FromResult(HoldOutcome.SlotTaken);
         }
 
         Appointments.Add(hold);
         return Task.FromResult(HoldOutcome.Held);
+    }
+
+    public Task<HoldOutcome> AddBookedAsync(Appointment appointment, CancellationToken cancellationToken)
+    {
+        if (IsTaken(appointment))
+        {
+            return Task.FromResult(HoldOutcome.SlotTaken);
+        }
+
+        var customer = Customers.SingleOrDefault(existing => existing.NormalizedEmail == Customer.NormalizeEmail(appointment.CustomerEmail));
+        if (customer is null)
+        {
+            customer = new Customer(appointment.CustomerName, appointment.CustomerEmail, appointment.CustomerMobile, clock.GetUtcNow());
+            Customers.Add(customer);
+        }
+
+        appointment.LinkCustomer(customer);
+        Appointments.Add(appointment);
+        return Task.FromResult(HoldOutcome.Held);
+    }
+
+    public Task<Result> ChangeTimeAsync(Guid appointmentId, Guid staffId, Func<Appointment, Result> change, CancellationToken cancellationToken)
+    {
+        if (Appointments.SingleOrDefault(appointment => appointment.Id == appointmentId) is not { } appointment)
+        {
+            return Task.FromResult(Result.Failure(IAppointmentStore.NotFound));
+        }
+
+        var (staff, start, end, blockedStart, blockedEnd) = (appointment.StaffId, appointment.StartUtc, appointment.EndUtc, appointment.BlockedStartUtc, appointment.BlockedEndUtc);
+        var result = change(appointment);
+        if (result.Succeeded && IsTaken(appointment))
+        {
+            // Like a rolled-back transaction: the appointment keeps its old time.
+            Restore(appointment, staff, start, end, blockedStart, blockedEnd);
+            return Task.FromResult(Result.Failure(IAppointmentStore.TimeTaken));
+        }
+
+        return Task.FromResult(result);
     }
 
     public Task<int> CountRequestsAsync(string email, DateTimeOffset since, CancellationToken cancellationToken) =>
@@ -87,6 +123,66 @@ internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentSto
     {
         Inquiries.Add(inquiry);
         return Task.CompletedTask;
+    }
+
+    public Task<Result> UpdateInquiryAsync(Guid inquiryId, Func<Inquiry, Result> change, CancellationToken cancellationToken) =>
+        Task.FromResult(Inquiries.SingleOrDefault(inquiry => inquiry.Id == inquiryId) is { } inquiry
+            ? change(inquiry)
+            : Result.Failure("That message no longer exists."));
+
+    public Task<IReadOnlyList<Appointment>> ListAsync(AppointmentFilter filter, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Appointment>>(Appointments
+            .Where(appointment => filter.BranchIds.Contains(appointment.BranchId))
+            .Where(appointment => filter.StartFrom is not { } from || appointment.StartUtc >= from)
+            .Where(appointment => filter.StartTo is not { } to || appointment.StartUtc < to)
+            .Where(appointment => filter.CreatedFrom is not { } from || appointment.CreatedUtc >= from)
+            .Where(appointment => filter.CreatedTo is not { } to || appointment.CreatedUtc < to)
+            .Where(appointment => filter.StaffId is not { } staffId || appointment.StaffId == staffId)
+            .Where(appointment => filter.Statuses is not { } statuses || statuses.Contains(appointment.Status))
+            .Where(appointment => filter.CustomerId is not { } customerId || appointment.CustomerId == customerId)
+            .Where(appointment => string.IsNullOrWhiteSpace(filter.Search)
+                || $"{appointment.CustomerName} {appointment.CustomerEmail} {appointment.CustomerMobile}".Contains(filter.Search.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(appointment => appointment.StartUtc)
+            .Take(filter.Limit)
+            .ToList());
+
+    public Task<IReadOnlyList<CustomerRow>> ListCustomersAsync(IReadOnlyCollection<Guid> branchIds, string? search, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<CustomerRow>>(Customers
+            .Select(customer => (customer, visits: Appointments.Where(appointment => appointment.CustomerId == customer.Id && branchIds.Contains(appointment.BranchId)).ToList()))
+            .Where(row => row.visits.Count > 0)
+            .Where(row => string.IsNullOrWhiteSpace(search)
+                || $"{row.customer.Name} {row.customer.Email} {row.customer.Mobile}".Contains(search.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(row => row.visits.Max(appointment => appointment.StartUtc))
+            .Take(limit)
+            .Select(row => new CustomerRow(row.customer.Id, row.customer.Name, row.customer.Email, row.customer.Mobile, row.visits.Count, row.visits.Max(appointment => appointment.StartUtc)))
+            .ToList());
+
+    public Task<Customer?> FindCustomerAsync(Guid customerId, CancellationToken cancellationToken) =>
+        Task.FromResult(Customers.SingleOrDefault(customer => customer.Id == customerId));
+
+    public Task<IReadOnlyList<Inquiry>> ListInquiriesAsync(IReadOnlyCollection<Guid> branchIds, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Inquiry>>(Inquiries
+            .Where(inquiry => branchIds.Contains(inquiry.BranchId) && inquiry.CreatedUtc >= from && inquiry.CreatedUtc < to)
+            .OrderByDescending(inquiry => inquiry.CreatedUtc)
+            .ToList());
+
+    private bool IsTaken(Appointment appointment) =>
+        RaceLostFor.Contains(appointment.StaffId) || Appointments.Any(existing =>
+            existing.Id != appointment.Id
+            && existing.StaffId == appointment.StaffId
+            && existing.HoldsTime(clock.GetUtcNow())
+            && existing.BlockedTime.Overlaps(appointment.BlockedTime));
+
+    private static void Restore(Appointment appointment, Guid staffId, DateTimeOffset start, DateTimeOffset end, DateTimeOffset blockedStart, DateTimeOffset blockedEnd)
+    {
+        foreach (var (name, value) in new (string, object)[]
+        {
+            (nameof(Appointment.StaffId), staffId), (nameof(Appointment.StartUtc), start), (nameof(Appointment.EndUtc), end),
+            (nameof(Appointment.BlockedStartUtc), blockedStart), (nameof(Appointment.BlockedEndUtc), blockedEnd),
+        })
+        {
+            typeof(Appointment).GetProperty(name)!.SetValue(appointment, value);
+        }
     }
 }
 

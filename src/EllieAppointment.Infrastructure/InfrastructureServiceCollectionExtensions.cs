@@ -77,6 +77,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ICatalogStore, CatalogStore>();
         services.AddScoped<IScheduleStore, ScheduleStore>();
         services.AddScoped<IAppointmentStore, AppointmentStore>();
+        services.AddScoped<IAppointmentQueries, AppointmentQueryStore>();
         services.AddScoped<IAlertRecipients, AlertRecipients>();
 
         // Scoped: it asks the request's or circuit's ICurrentAdmin (registered by the web app) who is acting.
