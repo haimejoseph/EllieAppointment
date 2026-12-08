@@ -22,4 +22,8 @@ public static class SiteAreas
     public static string ConfirmCode(Guid appointmentId) => $"{Confirm}/{appointmentId}";
 
     public static string Manage(string token) => $"{MyAppointment}/{token}";
+
+    public static string ManageChange(string token) => $"{Manage(token)}/change";
+
+    public static string ManageCancel(string token) => $"{Manage(token)}/cancel";
 }

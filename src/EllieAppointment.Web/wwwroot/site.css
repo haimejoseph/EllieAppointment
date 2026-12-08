@@ -126,6 +126,11 @@ h2 { font-size: 1.2rem; margin: 0 0 calc(var(--site-space) * 0.75); }
     border: 0; border-radius: var(--site-radius); text-decoration: none; cursor: pointer;
 }
 .site-button:hover, .site-button:focus-visible { background: var(--site-color-primary-hover); }
+.site-button-secondary { color: var(--site-color-primary); background: transparent; border: 1px solid var(--site-color-primary); }
+.site-button-secondary:hover, .site-button-secondary:focus-visible { color: var(--site-color-on-primary); }
+.site-button-danger { background: var(--site-color-error); }
+.site-button-danger:hover, .site-button-danger:focus-visible { background: var(--site-color-error); filter: brightness(0.9); }
+.site-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: var(--site-space) 0; }
 .site-form-inline { margin-top: var(--site-space); color: var(--site-color-muted); }
 .site-link-button { padding: 0; font: inherit; color: var(--site-color-primary); background: none; border: 0; text-decoration: underline; cursor: pointer; min-height: 32px; }
 

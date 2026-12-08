@@ -18,6 +18,11 @@
             </p>
         }
 
+        @if (DoneText is not null)
+        {
+            <p class="site-alert site-alert-success" role="status">@DoneText</p>
+        }
+
         <h1>Your appointment</h1>
         <p class="site-status">@StatusText</p>
 
@@ -47,10 +52,23 @@
             }
         </dl>
 
+        @if (_managed!.CanChange)
+        {
+            <p>You can change the time or cancel online until @AppointmentText.When(_managed.ChangeDeadline).</p>
+            <div class="site-actions">
+                <a class="site-button" href="@SiteAreas.ManageChange(Token)">Change the time</a>
+                <a class="site-button site-button-secondary" href="@SiteAreas.ManageCancel(Token)">Cancel the appointment</a>
+            </div>
+        }
+        else if (IsConfirmed)
+        {
+            <p>Online changes close @CutoffText before the start.</p>
+        }
+
         @if (_appointment.BranchPhone is not null || _appointment.BranchEmail is not null)
         {
             <p>
-                To change or cancel, contact us:
+                @(_managed.CanChange || !IsConfirmed ? "Questions? Contact us:" : "To change or cancel, contact us:")
                 @if (_appointment.BranchPhone is not null)
                 {
                     <a href="tel:@_appointment.BranchPhone">@_appointment.BranchPhone</a>

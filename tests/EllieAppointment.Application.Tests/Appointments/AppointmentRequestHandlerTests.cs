@@ -303,16 +303,16 @@ public sealed class AppointmentRequestHandlerTests : IAsyncLifetime
         pending.StaffName.Should().Be("Ana");
 
         var token = (await Handler().EnterCodeAsync(held.AppointmentId, _emails.LastCodeTo("juan@example.com"), _site, _cancellationToken)).Value!.ManageToken;
-        var summary = (await Handler().FindByManageTokenAsync(token, _cancellationToken))!;
+        var summary = (await _setup.ManageHandler().FindAsync(token, _cancellationToken))!.Appointment;
         summary.Status.Should().Be(AppointmentStatus.Confirmed);
         summary.LocalStart.Should().Be(new DateTime(2026, 12, 8, 10, 0, 0));
         summary.CustomerMobile.Should().Be("0917 123 4567");
-        (await Handler().FindByManageTokenAsync(Secrets.NewToken(), _cancellationToken)).Should().BeNull();
-        (await Handler().FindByManageTokenAsync(null, _cancellationToken)).Should().BeNull();
+        (await _setup.ManageHandler().FindAsync(Secrets.NewToken(), _cancellationToken)).Should().BeNull();
+        (await _setup.ManageHandler().FindAsync(null, _cancellationToken)).Should().BeNull();
         (await Handler().FindPendingAsync(Guid.NewGuid(), _cancellationToken)).Should().BeNull();
 
         _setup.Clock.UtcNow = At(11) + Appointment.ManageLinkAfterEnd;
-        (await Handler().FindByManageTokenAsync(token, _cancellationToken)).Should().BeNull("the link has expired");
+        (await _setup.ManageHandler().FindAsync(token, _cancellationToken)).Should().BeNull("the link has expired");
     }
 
     private static TimeZoneInfo Manila => LocalTimes.Zone("Asia/Manila");

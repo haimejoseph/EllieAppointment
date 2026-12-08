@@ -40,6 +40,9 @@ public sealed record MonthSlots(DateOnly Month, DateOnly Today, DateOnly LastDat
 /// </param>
 public sealed record SlotChoice(Branch Branch, Service Service, TimeZoneInfo Zone, AvailableSlot? Slot, IReadOnlyList<Staff> Staff);
 
+/// <summary>An appointment being moved by its customer: its own time is free to it, and it keeps its booked length.</summary>
+public sealed record OwnBooking(Guid AppointmentId, ServiceTiming Timing);
+
 /// <param name="BranchId">Where.</param>
 /// <param name="ServiceId">What.</param>
 /// <param name="StaffId">One person, or null for everyone at the branch who performs the service.</param>
@@ -118,8 +121,8 @@ public sealed class SlotFinder(
     /// <param name="staffId">Who, or null for "Any available".</param>
     /// <param name="month">Any date in the month; null for the current month.</param>
     /// <param name="cancellationToken">Cancels the search.</param>
-    /// <param name="ignoreAppointmentId">The customer's own appointment, when they move it: its time is not busy.</param>
-    public async Task<Result<MonthSlots>> FindMonthAsync(Guid branchId, Guid serviceId, Guid? staffId, DateOnly? month, CancellationToken cancellationToken, Guid? ignoreAppointmentId = null)
+    /// <param name="own">The customer's own appointment, when they move it: its time is not busy, and its booked length is used.</param>
+    public async Task<Result<MonthSlots>> FindMonthAsync(Guid branchId, Guid serviceId, Guid? staffId, DateOnly? month, CancellationToken cancellationToken, OwnBooking? own = null)
     {
         if (await LoadAsync(cancellationToken) is not { } loaded)
         {
@@ -138,7 +141,7 @@ public sealed class SlotFinder(
             return Result.Of(new MonthSlots(first, today, lastDate, []));
         }
 
-        var search = await SearchAsync(loaded, new SlotQuery(branchId, serviceId, staffId, from, to), cancellationToken, ignoreAppointmentId);
+        var search = await SearchAsync(loaded, new SlotQuery(branchId, serviceId, staffId, from, to), cancellationToken, own);
         return search.Succeeded
             ? Result.Of(new MonthSlots(first, today, lastDate, SlotCalculator.Find(search.Value!.Search)))
             : Result.Failure<MonthSlots>(search.Error!);
@@ -148,9 +151,9 @@ public sealed class SlotFinder(
     /// Checks again, on the server, a start time a customer chose: the service, branch, and staff member must still
     /// fit together, and the time must be one this search offers now. For "Any available", orders the free people by
     /// the assignment rule (fewest appointments that day, then random). When a customer moves their appointment,
-    /// <paramref name="ignoreAppointmentId"/> leaves its own time out of the busy time.
+    /// <paramref name="own"/> leaves its own time out of the busy time and keeps its booked length.
     /// </summary>
-    public async Task<Result<SlotChoice>> ChooseAsync(Guid branchId, Guid serviceId, Guid? staffId, DateTimeOffset start, CancellationToken cancellationToken, Guid? ignoreAppointmentId = null)
+    public async Task<Result<SlotChoice>> ChooseAsync(Guid branchId, Guid serviceId, Guid? staffId, DateTimeOffset start, CancellationToken cancellationToken, OwnBooking? own = null)
     {
         if (await LoadAsync(cancellationToken) is not { } loaded)
         {
@@ -158,7 +161,7 @@ public sealed class SlotFinder(
         }
 
         var date = LocalTimes.DateOf(loaded.Schedule.Zone, start);
-        var built = await SearchAsync(loaded, new SlotQuery(branchId, serviceId, staffId, date, date), cancellationToken, ignoreAppointmentId);
+        var built = await SearchAsync(loaded, new SlotQuery(branchId, serviceId, staffId, date, date), cancellationToken, own);
         if (!built.Succeeded)
         {
             return Result.Failure<SlotChoice>(built.Error!);
@@ -311,7 +314,7 @@ public sealed class SlotFinder(
             ? new Loaded(catalog.Catalog, schedule)
             : null;
 
-    private async Task<Result<BuiltSearch>> SearchAsync(Loaded loaded, SlotQuery query, CancellationToken cancellationToken, Guid? ignoreAppointmentId = null)
+    private async Task<Result<BuiltSearch>> SearchAsync(Loaded loaded, SlotQuery query, CancellationToken cancellationToken, OwnBooking? own = null)
     {
         var (catalog, schedule) = loaded;
         var qualified = catalog.QualifiedStaff(query.BranchId, query.ServiceId);
@@ -326,7 +329,7 @@ public sealed class SlotFinder(
             return Result.Failure<BuiltSearch>("That staff member does not perform this service at this branch.");
         }
 
-        return await BuildAsync(schedule, branch, service, staff, ServiceTiming.Of(service), branch.Rules, query.From, query.To, ignoreAppointmentId, cancellationToken);
+        return await BuildAsync(schedule, branch, service, staff, own?.Timing ?? ServiceTiming.Of(service), branch.Rules, query.From, query.To, own?.AppointmentId, cancellationToken);
     }
 
     private async Task<Result<BuiltSearch>> BuildAsync(

@@ -88,6 +88,10 @@ internal sealed class ScheduleTestSetup
     public AppointmentsHandler AppointmentsHandler() =>
         new(Appointments, Appointments, Catalog, Schedule, Slots(), new BranchAccess(CurrentAdmin, Catalog), new FixedClient(ClientId), Audit, Emails, SiteLinks, Clock);
 
+    public FakeAlertRecipients Alerts { get; } = new();
+
+    public ManageAppointmentHandler ManageHandler() => new(Slots(), Appointments, Catalog, Schedule, Alerts, Emails, Clock);
+
     public CustomersHandler CustomersHandler() => new(Appointments, Catalog, new BranchAccess(CurrentAdmin, Catalog), Clock);
 
     public StaffScheduleHandler StaffHandler() =>

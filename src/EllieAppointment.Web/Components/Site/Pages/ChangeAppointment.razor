@@ -1,0 +1,42 @@
+@page "/my-appointment/{Token}/change"
+@inherits SitePage
+
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+@if (_site is not null && _managed is not null)
+{
+    var appointment = _managed.Appointment;
+    <PageTitle>Change your appointment | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <a class="site-back" href="@SiteAreas.Manage(Token)">&larr; Your appointment</a>
+        <h1>Change the time</h1>
+        <p class="site-context">@appointment.ServiceName · @AppointmentText.Duration(appointment.DurationMinutes) · @appointment.StaffName · now @AppointmentText.When(appointment.LocalStart)</p>
+
+        @if (_error is not null)
+        {
+            <p class="site-alert site-alert-error" role="alert">@_error</p>
+        }
+
+        @if (_newStart is { } newStart)
+        {
+            <dl class="site-summary">
+                <dt>Now</dt>
+                <dd>@AppointmentText.When(appointment.LocalStart)</dd>
+                <dt>New time</dt>
+                <dd>@AppointmentText.When(newStart)</dd>
+            </dl>
+            <form method="post" @formname="move" @onsubmit="MoveAsync" class="site-form">
+                <AntiforgeryToken />
+                <button class="site-button" type="submit">Change to this time</button>
+            </form>
+            <p><a href="@SiteAreas.ManageChange(Token)">Choose another time</a></p>
+        }
+        else if (_month is not null)
+        {
+            <SlotCalendar Month="_month" WantedDate="_wantedDate" BasePath="@SiteAreas.ManageChange(Token)" TimeHref="TimeHref" />
+        }
+    </SiteFrame>
+}

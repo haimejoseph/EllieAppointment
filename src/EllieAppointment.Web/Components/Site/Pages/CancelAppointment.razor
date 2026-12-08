@@ -1,0 +1,40 @@
+@page "/my-appointment/{Token}/cancel"
+@inherits SitePage
+
+<HeadContent>
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+</HeadContent>
+
+@if (_site is not null && _managed is not null)
+{
+    var appointment = _managed.Appointment;
+    <PageTitle>Cancel your appointment | @_site.BusinessName</PageTitle>
+    <SiteFrame BusinessName="@_site.BusinessName" ShowAppointmentLink="false">
+        <a class="site-back" href="@SiteAreas.Manage(Token)">&larr; Your appointment</a>
+        <h1>Cancel the appointment?</h1>
+
+        <dl class="site-summary">
+            <dt>Service</dt>
+            <dd>@appointment.ServiceName</dd>
+            <dt>With</dt>
+            <dd>@appointment.StaffName</dd>
+            <dt>When</dt>
+            <dd>@AppointmentText.When(appointment.LocalStart)</dd>
+        </dl>
+
+        @if (_error is not null)
+        {
+            <p class="site-alert site-alert-error" role="alert">@_error</p>
+        }
+        else
+        {
+            <p>The time becomes free for others. We will email you a confirmation.</p>
+            <form method="post" @formname="cancel" @onsubmit="CancelAsync" class="site-form">
+                <AntiforgeryToken />
+                <button class="site-button site-button-danger" type="submit">Yes, cancel it</button>
+            </form>
+            <p><a href="@SiteAreas.Manage(Token)">Keep my appointment</a></p>
+        }
+    </SiteFrame>
+}

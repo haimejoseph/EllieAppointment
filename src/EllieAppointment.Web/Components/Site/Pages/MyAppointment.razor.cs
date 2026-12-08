@@ -20,15 +20,31 @@ public partial class MyAppointment
     [SupplyParameterFromQuery(Name = "sent")]
     private string? SentQuery { get; set; }
 
+    /// <summary>"moved" or "cancelled" after the customer's own change.</summary>
+    [SupplyParameterFromQuery(Name = "done")]
+    private string? DoneQuery { get; set; }
+
     [Inject]
-    private AppointmentRequestHandler Handler { get; set; } = default!;
+    private ManageAppointmentHandler Handler { get; set; } = default!;
 
     private SiteOverview? _site;
+    private ManagedAppointment? _managed;
     private AppointmentSummary? _appointment;
 
     private bool IsNew => NewQuery == "1" && _appointment?.Status == AppointmentStatus.Confirmed;
 
     private bool ConfirmationNotSent => SentQuery == "0";
+
+    private bool IsConfirmed => _appointment?.Status == AppointmentStatus.Confirmed;
+
+    private string CutoffText => _managed!.CutoffHours == 1 ? "1 hour" : $"{_managed.CutoffHours} hours";
+
+    private string? DoneText => DoneQuery switch
+    {
+        "moved" when _appointment?.Status == AppointmentStatus.Confirmed => "Your appointment is changed. We emailed you the new details.",
+        "cancelled" when _appointment?.Status == AppointmentStatus.Cancelled => "Your appointment is cancelled. We emailed you a confirmation.",
+        _ => null,
+    };
 
     private string StatusText => _appointment!.Status switch
     {
@@ -43,7 +59,8 @@ public partial class MyAppointment
     {
         KeepPrivate();
         _site = await Site.LoadAsync(Aborted);
-        _appointment = _site is null ? null : await Handler.FindByManageTokenAsync(Token, Aborted);
+        _managed = _site is null ? null : await Handler.FindAsync(Token, Aborted);
+        _appointment = _managed?.Appointment;
         if (_appointment is null)
         {
             Navigation.NotFound();

@@ -152,20 +152,6 @@ public sealed class AppointmentRequestHandler(
             appointment.HoldsTime(timeProvider.GetUtcNow()));
     }
 
-    /// <returns>The appointment behind a private link, or null when the token is unknown, expired, or not this client's.</returns>
-    public async Task<AppointmentSummary?> FindByManageTokenAsync(string? token, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(token) || token.Length > 100)
-        {
-            return null;
-        }
-
-        return await store.FindByManageTokenHashAsync(Secrets.Hash(token), cancellationToken) is { } appointment
-            && appointment.ManageTokenExpiresUtc > timeProvider.GetUtcNow()
-                ? await DescribeAsync(appointment, cancellationToken)
-                : null;
-    }
-
     private static Uri ManageLink(Uri siteUrl, string token) => new(siteUrl, $"my-appointment/{token}");
 
     private async Task<bool> SendCodeAsync(Appointment appointment, string code, CancellationToken cancellationToken) =>
