@@ -1069,3 +1069,142 @@ background searches. Existing confirmed appointments in the next 24 hours get th
 `07c2b0f` email outbox with retries, codes first, and a daily warning · `1cd273e` every email through the outbox,
 with the business as sender name · `c1f06e8` reminders, request-expired notices, and automatic completion ·
 `67d92c5` email status on the super-admin home page, and outbox cleanup
+
+---
+
+## Phase 8: Three designs and client branding
+
+**Finished:** 2026-12-08, on `develop`.
+
+### In short
+Every client's public site now uses one of **three designs**, Fresh, Bold, or Elegant, with the client's own
+**colors, logo, pictures, text, and contact details**. The super-admin picks the design when adding a client and
+changes everything later in a **design editor with a live preview**: edits show in the preview straight away, and the
+live site changes only on "Save and publish". Colors that would make the text unreadable are refused; brand colors
+that are merely faint are kept and the site adjusts around them. Clients cannot change their own design. The demo
+data now has **three businesses, one on each design**.
+
+### What you can do now
+**1. Restart the app.** The migration `AddClientThemes` is already applied to your local database. On start the demo
+data adds `demo3` and gives each demo business its design.
+
+**2. See the three designs:**
+
+| Address | Business | Design |
+|---|---|---|
+| `http://demo1.localhost:5000` | Demo Beauty Salon, one branch | **Elegant:** serif headings, a split hero with an arched picture, centered sections, dotted lines to the prices |
+| `http://demo2.localhost:5000` | Demo Dental Clinic, two branches | **Fresh:** light and rounded, a soft tinted hero, services as cards |
+| `http://demo3.localhost:5000` | Demo Barber Shop, one branch | **Bold:** dark bands, a full-width hero picture, uppercase headings, square corners |
+
+Each covers the home page and the appointment pages (choosing a time, the code, the private "my appointment" page).
+They share the same page parts; only the stylesheet differs. The demo sites have no pictures, because the repo has
+no stock photos: upload some in the editor to see the hero and about pictures.
+
+**3. Edit a client's site.** Super-admin > Clients > a client > "Edit the website design". On the left:
+- **Design:** the three choices. Switching keeps the colors, pictures, and text.
+- **Colors:** main color, background, and text, each with a color picker or a hex code, and a button to go back to
+  the design's own colors.
+- **Pictures:** logo (shown instead of the business name; a transparent PNG works best), hero, and about. JPG, PNG,
+  or WebP up to 8 MB. Large pictures are made smaller; small ones are never stretched.
+- **Text:** hero heading and line, about heading and text. Empty parts show sensible defaults (the business name,
+  "About us", and so on). Plain text only; line breaks are kept.
+- **Contact details:** phone, email, Facebook and Instagram (`https://` links only). Each branch still shows its
+  own address and phone.
+
+On the right, the client's real home page (their own services and branches) with the draft applied, at desktop or
+phone width. "Undo changes" goes back to what is saved.
+
+**4. Pick the design when adding a client.** Clients > Add client has a Design choice (Fresh by default).
+
+### What exists in the app
+**Colors, in plain words.** Think of a house painter given three paint colors by the owner. The owner can choose any
+main color they like, but if the wall and the writing on it are too close in shade, the painter says no: nobody could
+read it. For everything else, the painter mixes: a pale yellow front door gets a darker yellow outline so you can
+still see it, the writing on the door is black instead of white, and links are painted a darker shade of the main
+color. So the only color rule the super-admin meets is "text on background must reach 4.5:1" (the usual web
+accessibility level); the site works out the rest (`ThemePalette`). A test tries 2,000 random color choices and
+checks every text in the site stays readable.
+
+**Designs.** One stylesheet (`site.css`) holds all three. The page says which design it wants
+(`data-layout="bold"`), and each design sets its own fonts, corner shapes, spacing, heading style, and home page
+layout. The colors come from a small per-client stylesheet, `/theme/theme.css`, which sets the color variables
+everything else uses. Fonts are the ones already on the visitor's device (Georgia for Elegant's headings), so the
+sites load fast and nothing is fetched from font services.
+
+**Caching.** The client's stylesheet and pictures (`/theme/logo`, `/theme/hero`, `/theme/about`) are answered only
+on the client's own site and carry the time of the last save in their address, so browsers keep them for a year
+and fetch new ones right after a save. There is no server-side cache of designs.
+
+**The preview.** A draft lives only in the app's memory, for 30 minutes after the last change, under a key holding
+the client's ID and a random token. The preview is a super-admin-only address
+(`/super/clients/{id}/preview/{token}`), never stored by the browser, that draws the client's home page and a sample
+appointment step from the draft. Links and buttons in it do nothing. Nothing reaches the live site or the database
+until "Save and publish".
+
+**Pictures** are checked by their content (not their name), resized with SkiaSharp (logo up to 800 x 300 as PNG,
+hero up to 2400 x 1600 and about up to 1600 x 1600 as JPEG, with photo details such as location removed), and stored
+under `{clientId}/branding/` with random names only when saved. The picture a save replaces is deleted afterwards; if
+the save fails, the new file is deleted instead.
+
+**Database.** `AddClientThemes`: the `client_themes` table, one row per client, with checks on the design and the
+color format. The app's own role can only read it (and only its own client's row, through row-level security);
+saving goes through the super-admin's system access. A client without a row shows the Fresh design with its default
+colors, so existing clients needed no data change.
+
+**Audit.** Every save is recorded as "Saved the site design: Bold, colors #f5b700, #ffffff, #141414, new hero
+picture." Adding a client records its design.
+
+**No packages added.**
+
+### How it is checked
+1,008 tests in total (up from 942 at the end of Phase 7).
+- **Domain:** hex colors and contrast; the defaults of each design are readable; 2,000 random palettes all give
+  readable text, links, and buttons; switching design keeps colors, text, and pictures; text and link limits
+  (`https` only); a replaced picture's file is handed back for deleting.
+- **Application:** the editor's checks and messages; saving the design, colors, text, contacts, and pictures; files
+  stored per client, the replaced one deleted, the new one deleted when saving fails; upload checks (wrong type, fake
+  extension, too big, unreadable picture); a new client gets the chosen design; the site loads its look.
+- **Real PostgreSQL:** each client reads only its own design; the app role cannot add or change one; a failed save
+  changes nothing; pictures resized and never enlarged, PNG keeping
+  transparency; the three demo businesses with their designs, and older local databases catching up.
+- **Pages over HTTP:** the theme stylesheet and pictures for the site's own client only, cached until the next
+  save, nothing on the admin address; the editor reachable from the client page; the preview showing the draft with
+  the client's real services while the live site stays as it was; a draft answering only for its own client and
+  token, and gone once ended; owners and signed-out visitors kept out of the editor and the preview.
+
+### Not there yet
+- **A look in a real browser by Claude.** The designs were drawn and approved first, and the pages are checked
+  over HTTP, but Claude did not open the running app (yours was running). The phone and desktop checks are in
+  `docs/test-cases.md` (P8-DEM).
+- **Posts pages** (Phase 8b) do not exist yet, so the designs cover the home page and appointment pages only.
+- **Emails** keep the plain product look: no client logo or colors.
+- **Business name** is the client's name from the client page; the design editor has no separate display name.
+  Ask if a client needs a different name on the site.
+- **The stylesheet address** is `/theme/theme.css` (the plan said `/theme.css`), so all theme files sit under one
+  folder.
+- **Pictures on Linux** (the Docker image) are resized by the same SkiaSharp library as staff photos, but only tried
+  on Windows so far.
+
+### Your to-do
+1. Read the migration `..._AddClientThemes.cs` in `src/EllieAppointment.Migrations/Migrations/` (already applied to
+   your local database).
+2. Restart the app and go through the Phase 8 tests in `docs/test-cases.md`, starting with the three demo sites on
+   your phone and desktop.
+3. Tell Claude what to change in any design. A change to a design is a stylesheet change for all clients on it.
+
+### Notes for later phases
+- **New public pages** go inside `<SiteFrame Site="...">` and use the `--site-color-*` and design variables from
+  `site.css`, never fixed colors, so all three designs and every client's colors apply. Check the page in each
+  design.
+- **Phase 8b:** style the posts list and post page for each design, and decide whether the design preview should show
+  a sample post.
+- **Phase 9:** the preview addresses and picture uploads are worth a look in the security review. The site uses no
+  inline scripts; the admin editor uses inline styles (as MudBlazor does), which a strict CSP must allow.
+- **Phase 10:** the theme files are cached per host, so a CDN in front of the app must keep the host in its cache
+  key. Back up the storage folder: it now holds branding pictures as well as staff photos and receipts.
+
+### Commits
+`01cd743` client theme with three designs, brand colors, and a contrast check · `57bf8f2` client themes table,
+read-only for the app role · `bf7828a` three site designs and a per-client theme stylesheet · `a3cbc7a` branding
+handler with checked picture uploads · `c62ea13` super-admin design editor with a live preview · `00b0598` three
+demo clients, one on each design

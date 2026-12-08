@@ -312,7 +312,7 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [x] 5 Public guest appointments
 - [x] 6 Appointment management and follow-up
 - [x] 7 Notifications
-- [ ] 8 Three designs and branding
+- [x] 8 Three designs and branding
 - [ ] 8b Client posts (optional module)
 - [ ] 9 Hardening
 - [ ] 10 Deploy, custom domains, pilot

@@ -3,9 +3,9 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 6 are built.** Their tests have exact steps and expected results.
-- **Phases 7 to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are added
-  when each phase is finished.
+- **Phases 0 to 8 are built.** Their tests have exact steps and expected results.
+- **Phases 8b to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are
+  added when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
 you like). Run the tests of a phase in order: later ones use data from earlier ones.
@@ -837,16 +837,71 @@ automatic completion keeping its mark, and the app role being unable to read the
 
 ---
 
-## Phase 8: Three designs and branding (not built yet)
+## Phase 8: Three designs and branding
 
-| ID | Must be true | Result |
-|---|---|---|
-| P8-01 | All three designs look right on phone and desktop, with one and several branches. | |
-| P8-02 | The super-admin sets logo, colors, images, text, and contacts; preview does not change the live site. | |
-| P8-03 | Switching designs keeps the branding. | |
-| P8-04 | Unreadable color combinations are refused. | |
-| P8-05 | Wrong image types and oversized images are refused. | |
-| P8-06 | One client's branding never shows on another's site, and owners cannot open the design editor. | |
+Restart the app first: the demo data now has three businesses, one on each design. For the phone checks, use your
+browser's developer tools (F12, then the phone icon) at a width of about 390 pixels, or open the site on your phone
+if it is on the same network. Use Bella Salon from Phase 6 for the editor.
+
+### The three demo sites
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8-DEM-01 | Open `http://demo1.localhost:5000` (Demo Beauty Salon, one branch). | **Elegant:** serif headings, a split hero with the heading on the left, centered sections with thin lines, and services listed with dotted lines up to the price. Plum buttons on a warm off-white page. | |
+| P8-DEM-02 | Open `http://demo2.localhost:5000` (Demo Dental Clinic, two branches). | **Fresh:** light and rounded, a soft tinted hero with the heading centered, services as rounded cards, and both branches (Quezon City and Cebu) as cards. Teal buttons. | |
+| P8-DEM-03 | Open `http://demo3.localhost:5000` (Demo Barber Shop, one branch). | **Bold:** dark bands for the header, hero, about, and footer, uppercase headings with a short yellow bar under them, square corners, and services before the about section. Yellow buttons with black text. | |
+| P8-DEM-04 | Put the three side by side. | They look clearly like three different sites, not one site in three colors. | |
+| P8-DEM-05 | Each site at phone width. | No sideways scrolling, the header fits, text is readable, and buttons are easy to tap. | |
+| P8-DEM-06 | On each site, click "Make an appointment" and go through to the code step (do not finish). | The appointment steps use the site's fonts, colors, button shape, and logo or name in the header. Same at phone width. | |
+| P8-DEM-07 | On each home page, use the links in the header (Services, Branches or Visit us, Contact). | Each jumps to its section. The contact section shows the business's phone, email, and social links where set (demo3 has Instagram but no email). | |
+
+### Designing a client's site (super-admin)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8-ED-01 | Sign in as super-admin, open Clients > Bella Salon. | A "Website design" card with "Edit the website design". | |
+| P8-ED-02 | Click it. | The editor on the left and a preview of Bella's real home page (her services and branches) on the right, Fresh design. | |
+| P8-ED-03 | Choose Bold. In another tab open `http://bella-salon.localhost:5000`. | The preview changes to Bold within a moment. The live site is still Fresh. | |
+| P8-ED-04 | Click "Phone" above the preview, then "Desktop". | The preview narrows to phone width and back. | |
+| P8-ED-05 | Set the text color to `#cccccc` (background white). | A warning that the text is hard to read, with the contrast number. "Save and publish" shows the same message and saves nothing. | |
+| P8-ED-06 | Click "Use the Bold design's colors". Then set the main color to a pale yellow such as `#ffe680`. | Accepted. In the preview, buttons stay readable (black text), and links and outlines are drawn darker so they still show on white. | |
+| P8-ED-07 | Choose a PNG logo, a wide JPG hero picture, and an about picture. | Each says "New, shown in the preview" and appears in the preview. The logo replaces the business name in the header. | |
+| P8-ED-08 | Choose a text file renamed to `.jpg`, then a picture over 8 MB. | Both refused: "The ... must be a JPG, PNG, or WebP image of at most 8 MB." | |
+| P8-ED-09 | Fill in the hero heading, hero text, about heading, and about text (with a line break). Add a phone, an email, and a Facebook link. | The preview shows them; the line break is kept. | |
+| P8-ED-10 | Type `http://facebook.com/x` as the Facebook link, then `javascript:alert(1)`. | Both refused: social links must be full `https://` addresses. Put the https link back. | |
+| P8-ED-11 | Type `<b>Hello</b>` in the hero heading. | Shown as plain text with the angle brackets, not as bold. | |
+| P8-ED-12 | Click "Save and publish". Reload Bella's live site. | "Saved. The client's site shows the new design now." The live site shows Bold with the logo, pictures, text, and contacts. | |
+| P8-ED-13 | Back in the editor, choose Elegant and save. | The live site is Elegant, with the same colors, pictures, text, and contacts: switching keeps the branding. | |
+| P8-ED-14 | Click Remove on the about picture, then "Undo changes". | The about picture is back in the editor and the preview; nothing changed on the live site. | |
+| P8-ED-15 | Remove the about picture and save. | The live site has no about picture; the about text fills the space. | |
+| P8-ED-16 | Open Audit (`/super/audit`). | Entries "Saved the site design: Elegant, colors ..." with the pictures added or removed. No picture contents or customer data. | |
+| P8-ED-17 | Leave the editor open for more than 30 minutes without changes, then change something. | The preview shows the change, with all your earlier edits (the unsaved draft is kept for 30 minutes after the last change, and any change puts it back). | |
+
+### New clients
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8-NEW-01 | Clients > Add client: "Design Test", choosing the Elegant design. | Its site (`http://design-test.localhost:5000`) uses the Elegant design with its default colors. | |
+| P8-NEW-02 | Add another client without touching the design. | It uses Fresh, the first design. | |
+
+### Who can see what
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8-ACC-01 | Sign in as Bella's owner and open `http://admin.localhost:5000/super/clients/{Bella's id}/design` (copy the id from the super-admin's address bar). | "Access denied". Owners and branch managers have no design editor. | |
+| P8-ACC-02 | Copy the preview frame's address from the editor (right-click the preview, "Open frame in new tab"), then open it signed out, or as an owner. | Sign-in page (signed out) or "Access denied" (owner). | |
+| P8-ACC-03 | Open `http://demo1.localhost:5000/theme/theme.css` and `http://demo3.localhost:5000/theme/theme.css`. | Each holds only that site's colors. `http://admin.localhost:5000/theme/theme.css` is "Not found". | |
+| P8-ACC-04 | Suspend Bella, open her site, then reactivate her. | The friendly "unavailable" page while suspended; after reactivating, the site shows its saved design again. | |
+
+### Not practical by hand
+Covered by automated tests: 2,000 random color choices all produce readable text, links, and buttons; a preview
+address with another client's ID or a wrong token is "Not found", and ends when the editor closes; the preview's
+cache key holds the client ID; the app's own database role can read but not change a client's design, and reads only
+its own client's; pictures are stored under `{clientId}/branding/`, resized (never enlarged), and the replaced file is
+deleted after saving (and a new file deleted if the save fails); the theme files are cached by browsers until the
+next save.
+
+---
 
 ## Phase 8b: Client posts (not built yet)
 
