@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
@@ -79,6 +80,7 @@ public partial class StaffHoursDialog
             [nameof(TimeBlockDialog.AllDay)] = true,
             [nameof(TimeBlockDialog.Intro)] = $"{_view.Name} takes no appointments during this time.",
             [nameof(TimeBlockDialog.Save)] = (Func<TimeBlockInput, Task<Domain.Result>>)(input => Handler.AddTimeOffAsync(StaffId, input, CancellationToken.None)),
+            [nameof(TimeBlockDialog.Conflicts)] = (Func<TimeBlockInput, Task<ScheduleConflicts?>>)(input => Handler.TimeOffConflictsAsync(StaffId, input, CancellationToken.None)),
         };
         var dialog = await Dialogs.ShowAsync<TimeBlockDialog>($"Time off for {_view.Name}", parameters, new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
         if (await dialog.Result is { Canceled: false })

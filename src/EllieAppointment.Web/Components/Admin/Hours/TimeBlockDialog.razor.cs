@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Availability;
@@ -17,6 +18,8 @@ public partial class TimeBlockDialog
     private string _endTime = "13:00";
     private string? _reason;
     private string? _error;
+    private ScheduleConflicts? _conflicts;
+    private TimeBlockInput? _lastInput;
     private bool _saving;
 
     [CascadingParameter]
@@ -29,6 +32,10 @@ public partial class TimeBlockDialog
     /// <summary>Today in the client's time zone.</summary>
     [Parameter, EditorRequired]
     public DateOnly Today { get; set; }
+
+    /// <summary>Finds the appointments in the way after a refused save, to list them with ways to clear them.</summary>
+    [Parameter]
+    public Func<TimeBlockInput, Task<ScheduleConflicts?>>? Conflicts { get; set; }
 
     [Parameter]
     public bool AllDay { get; set; }
@@ -53,6 +60,7 @@ public partial class TimeBlockDialog
     private async Task SaveAsync()
     {
         _error = null;
+        _conflicts = null;
         if (_startDate is not { } startDate || _endDate is not { } endDate)
         {
             _error = "Choose the dates.";
@@ -75,15 +83,22 @@ public partial class TimeBlockDialog
         }
 
         _saving = true;
-        var result = await Save(new TimeBlockInput(start, end, _reason));
-        _saving = false;
+        _lastInput = new TimeBlockInput(start, end, _reason);
+        var result = await Save(_lastInput);
         if (result.Succeeded)
         {
             Dialog.Close(DialogResult.Ok(true));
+            return;
         }
-        else
-        {
-            _error = result.Error;
-        }
+
+        _conflicts = await FindConflictsAsync();
+        _error = _conflicts is null ? result.Error : null;
+        _saving = false;
     }
+
+    /// <summary>After an appointment in the way was moved or cancelled: lists those left, if any.</summary>
+    private async Task RecheckAsync() => _conflicts = await FindConflictsAsync();
+
+    private async Task<ScheduleConflicts?> FindConflictsAsync() =>
+        Conflicts is not null && _lastInput is not null && await Conflicts(_lastInput) is { Appointments.Count: > 0 } found ? found : null;
 }

@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.ClientAdmin;
 using Microsoft.AspNetCore.Components;
@@ -17,6 +18,8 @@ public partial class ClosureDialog
     private string? _reason;
     private IReadOnlyCollection<Guid> _branchIds = [];
     private string? _error;
+    private ScheduleConflicts? _conflicts;
+    private ClosureInput? _lastInput;
     private bool _saving;
 
     [CascadingParameter]
@@ -58,17 +61,22 @@ public partial class ClosureDialog
         }
 
         _saving = true;
-        var result = await Handler.AddClosureAsync(
-            new ClosureInput(_branchIds, DateOnly.FromDateTime(first), DateOnly.FromDateTime(last), _reason),
-            CancellationToken.None);
-        _saving = false;
+        _lastInput = new ClosureInput(_branchIds, DateOnly.FromDateTime(first), DateOnly.FromDateTime(last), _reason);
+        var result = await Handler.AddClosureAsync(_lastInput, CancellationToken.None);
         if (result.Succeeded)
         {
             Dialog.Close(DialogResult.Ok(true));
+            return;
         }
-        else
-        {
-            _error = result.Error;
-        }
+
+        _conflicts = await FindConflictsAsync();
+        _error = _conflicts is null ? result.Error : null;
+        _saving = false;
     }
+
+    /// <summary>After an appointment in the way was moved or cancelled: lists those left, if any.</summary>
+    private async Task RecheckAsync() => _conflicts = await FindConflictsAsync();
+
+    private async Task<ScheduleConflicts?> FindConflictsAsync() =>
+        _lastInput is not null && await Handler.ClosureConflictsAsync(_lastInput, CancellationToken.None) is { Appointments.Count: > 0 } found ? found : null;
 }

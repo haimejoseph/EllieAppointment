@@ -47,6 +47,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ManageAppointmentHandler>();
         services.AddScoped<AppointmentsHandler>();
         services.AddScoped<CustomersHandler>();
+        services.AddScoped<AppointmentConflicts>();
         services.AddScoped<SiteDirectory>();
         services.AddScoped<ContactHandler>();
         services.AddScoped<Site.CurrentSite>();

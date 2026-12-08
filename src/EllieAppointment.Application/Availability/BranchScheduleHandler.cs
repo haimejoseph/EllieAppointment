@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Clients;
@@ -9,11 +10,13 @@ namespace EllieAppointment.Application.Availability;
 /// <summary>
 /// A branch's opening hours, special hours, closed days, blocked time, and appointment rules. The owner works with
 /// every branch, a branch manager with their own; each change checks the branch inside the same load as the change.
+/// Blocked time and closed days are refused over appointments (see <see cref="AppointmentConflicts"/>).
 /// </summary>
 public sealed class BranchScheduleHandler(
     IScheduleStore store,
     BranchAccess access,
     SlotFinder slots,
+    AppointmentConflicts conflicts,
     IClientContext clientContext,
     IAuditLog audit,
     TimeProvider timeProvider)
@@ -73,13 +76,32 @@ public sealed class BranchScheduleHandler(
                 : $"Set special hours for {name} on {ScheduleWords.Date(date)}: {string.Join(", ", hours)}.",
             cancellationToken);
 
-    public Task<Result> BlockTimeAsync(Guid branchId, TimeBlockInput input, CancellationToken cancellationToken) =>
-        ChangeAsync(
+    /// <returns>The appointments the blocked time would land on, or null when the branch is not one of the admin's.</returns>
+    public async Task<ScheduleConflicts?> BlockedTimeConflictsAsync(Guid branchId, TimeBlockInput input, CancellationToken cancellationToken) =>
+        (await AllowedBranchesAsync(cancellationToken)).Contains(branchId)
+            ? await conflicts.ForTimeAsync([branchId], null, input.Start, input.End, cancellationToken)
+            : null;
+
+    public async Task<Result> BlockTimeAsync(Guid branchId, TimeBlockInput input, CancellationToken cancellationToken)
+    {
+        if (await BlockedTimeConflictsAsync(branchId, input, cancellationToken) is { Appointments.Count: > 0 } found)
+        {
+            return Result.Failure(AppointmentConflicts.Refusal(found, "This blocked time overlaps"));
+        }
+
+        return await ChangeAsync(
             branchId,
             (schedule, now) => schedule.BlockTime(branchId, input.Start, input.End, input.Reason, now),
             AuditActions.TimeBlocked,
             name => $"Blocked time at {name} from {ScheduleWords.Time(input.Start)} to {ScheduleWords.Time(input.End)}.",
             cancellationToken);
+    }
+
+    /// <returns>The appointments on the closed days, or null when a branch is not one of the admin's.</returns>
+    public async Task<ScheduleConflicts?> ClosureConflictsAsync(ClosureInput input, CancellationToken cancellationToken) =>
+        input.BranchIds.All((await AllowedBranchesAsync(cancellationToken)).Contains)
+            ? await conflicts.ForDatesAsync(input.BranchIds, input.FirstDate, input.LastDate, cancellationToken)
+            : null;
 
     /// <summary>Closes one or more branches for whole days. Every branch must be one the admin may work with.</summary>
     public async Task<Result> AddClosureAsync(ClosureInput input, CancellationToken cancellationToken)
@@ -93,6 +115,11 @@ public sealed class BranchScheduleHandler(
         if (!input.BranchIds.All(allowed.Contains))
         {
             return Result.Failure("You can only close your own branches.");
+        }
+
+        if (await conflicts.ForDatesAsync(input.BranchIds, input.FirstDate, input.LastDate, cancellationToken) is { Appointments.Count: > 0 } found)
+        {
+            return Result.Failure(AppointmentConflicts.Refusal(found, input.FirstDate == input.LastDate ? "This closed day overlaps" : "These closed days overlap"));
         }
 
         var now = timeProvider.GetUtcNow();

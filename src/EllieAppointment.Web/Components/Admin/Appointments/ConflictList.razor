@@ -1,0 +1,28 @@
+<MudAlert Severity="Severity.Warning" Class="mb-2">
+    @(Conflicts.Appointments.Count == 1 ? "This overlaps an appointment." : $"This overlaps {Conflicts.Appointments.Count} appointments.")
+    Change or cancel @(Conflicts.Appointments.Count == 1 ? "it" : "them") first, then save again. A cancelled customer is emailed free times outside this period.
+</MudAlert>
+<MudList T="string" Dense="true" Class="mb-2">
+    @foreach (var appointment in Conflicts.Appointments)
+    {
+        <MudListItem T="string">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                <div>
+                    <MudText Typo="Typo.body2"><strong>@AppointmentDisplay.When(appointment)</strong></MudText>
+                    <MudText Typo="Typo.caption">@appointment.ServiceName with @appointment.StaffName, for @appointment.CustomerName (@appointment.StatusText)</MudText>
+                </div>
+                @if (appointment.IsConfirmed)
+                {
+                    <MudStack Row="true" Spacing="1">
+                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="() => MoveAsync(appointment)">Change</MudButton>
+                        <MudButton Size="Size.Small" Color="Color.Error" OnClick="() => CancelAsync(appointment)">Cancel</MudButton>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudText Typo="Typo.caption">Frees itself if the code is not entered in time</MudText>
+                }
+            </MudStack>
+        </MudListItem>
+    }
+</MudList>

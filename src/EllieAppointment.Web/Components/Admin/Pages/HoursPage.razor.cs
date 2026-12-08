@@ -1,3 +1,4 @@
+using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Domain;
@@ -106,6 +107,7 @@ public partial class HoursPage
             [nameof(TimeBlockDialog.Today)] = _view.Today,
             [nameof(TimeBlockDialog.Intro)] = $"Nobody at {_view.Branch.Name} takes appointments during this time.",
             [nameof(TimeBlockDialog.Save)] = (Func<TimeBlockInput, Task<Result>>)(input => Handler.BlockTimeAsync(branchId, input, CancellationToken.None)),
+            [nameof(TimeBlockDialog.Conflicts)] = (Func<TimeBlockInput, Task<ScheduleConflicts?>>)(input => Handler.BlockedTimeConflictsAsync(branchId, input, CancellationToken.None)),
         };
         await ShowAsync<TimeBlockDialog>("Block time", parameters, "The time was blocked.");
     }

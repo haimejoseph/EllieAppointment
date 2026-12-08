@@ -1,9 +1,14 @@
 @using EllieAppointment.Domain.Availability
 @using EllieAppointment.Web.Components.Admin
+@using EllieAppointment.Web.Components.Admin.Appointments
 
 <MudDialog>
     <DialogContent>
-        @if (_error is not null)
+        @if (_conflicts is not null)
+        {
+            <ConflictList Conflicts="_conflicts" Changed="RecheckAsync" />
+        }
+        else if (_error is not null)
         {
             <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
         }

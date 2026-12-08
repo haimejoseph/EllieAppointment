@@ -79,7 +79,7 @@ internal sealed class ScheduleTestSetup
     public SlotFinder Slots() => new(Catalog, Schedule, Appointments, Assigner, Clock);
 
     public BranchScheduleHandler BranchHandler() =>
-        new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Slots(), new FixedClient(ClientId), Audit, new FixedTimeProvider(Now));
+        new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Slots(), Conflicts(), new FixedClient(ClientId), Audit, Clock);
 
     public RecordingEmailSender Emails { get; } = new();
 
@@ -95,7 +95,9 @@ internal sealed class ScheduleTestSetup
     public CustomersHandler CustomersHandler() => new(Appointments, Catalog, new BranchAccess(CurrentAdmin, Catalog), Clock);
 
     public StaffScheduleHandler StaffHandler() =>
-        new(Schedule, new BranchAccess(CurrentAdmin, Catalog), new FixedClient(ClientId), Audit, new FixedTimeProvider(Now));
+        new(Schedule, new BranchAccess(CurrentAdmin, Catalog), Conflicts(), new FixedClient(ClientId), Audit, Clock);
+
+    public AppointmentConflicts Conflicts() => new(Appointments, Catalog, Clock);
 
     public static WeeklyRange[] Weekdays(int startHour, int endHour) =>
         [.. new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday }
