@@ -1,0 +1,40 @@
+@page "/admin/customers"
+@attribute [Authorize(Policy = AdminPolicies.ClientAdmin)]
+@layout AdminLayout
+@using EllieAppointment.Application.Appointments
+@using EllieAppointment.Web.Components.Admin.Appointments
+
+<PageTitle>Customers</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Customers</MudText>
+<MudText Typo="Typo.body2" Class="mb-4">
+    People who confirmed an appointment with their email code, or whom you added. Click a customer to see their appointments.
+</MudText>
+
+<MudTextField T="string" Value="_search" ValueChanged="SearchChangedAsync" Label="Search" Placeholder="Name, email, or mobile"
+              DebounceInterval="400" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Style="max-width:360px" Class="mb-4" />
+
+@if (_list.IsTruncated)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-2">Only the @CustomersHandler.ListLimit with the latest appointments are shown. Search to find others.</MudAlert>
+}
+
+<MudTable Items="_list.Customers" Hover="true" Elevation="1" Dense="true" T="CustomerSummary" OnRowClick="(TableRowClickEventArgs<CustomerSummary> row) => OpenAsync(row.Item!)">
+    <HeaderContent>
+        <MudTh>Name</MudTh>
+        <MudTh>Email</MudTh>
+        <MudTh>Mobile</MudTh>
+        <MudTh>Appointments</MudTh>
+        <MudTh>Latest</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Name" Style="cursor:pointer">@context.Name</MudTd>
+        <MudTd DataLabel="Email">@context.Email</MudTd>
+        <MudTd DataLabel="Mobile">@context.Mobile</MudTd>
+        <MudTd DataLabel="Appointments">@context.Appointments</MudTd>
+        <MudTd DataLabel="Latest" Style="white-space:nowrap">@AppointmentDisplay.Date(context.LastLocalStart)</MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText>@(string.IsNullOrWhiteSpace(_search) ? "No customers yet." : "No customers match.")</MudText>
+    </NoRecordsContent>
+</MudTable>

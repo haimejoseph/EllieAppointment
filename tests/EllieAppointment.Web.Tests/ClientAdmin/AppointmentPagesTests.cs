@@ -30,7 +30,8 @@ public sealed class AppointmentPagesTests(WebAppFactory app)
         using var browser = new AdminBrowser(app);
         await browser.SignInAsync(owner);
 
-        (await browser.GetPageAsync("/admin")).Should().Contain("href=\"/admin/calendar\"").And.Contain("href=\"/admin/appointments\"");
+        (await browser.GetPageAsync("/admin")).Should().Contain("href=\"/admin/calendar\"").And.Contain("href=\"/admin/appointments\"").And.Contain("href=\"/admin/customers\"");
+        (await browser.GetPageAsync("/admin/customers")).Should().Contain("Juan dela Cruz");
         (await browser.GetPageAsync("/admin/appointments?upcoming=true")).Should()
             .Contain("Juan dela Cruz").And.Contain("Haircut").And.Contain("Ana Santos").And.Contain("Confirmed").And.Contain("New appointment");
         (await browser.GetPageAsync($"/admin/calendar?date={LocalDate(start)}")).Should()
@@ -53,6 +54,7 @@ public sealed class AppointmentPagesTests(WebAppFactory app)
         await browser.SignInAsync(manager);
 
         (await browser.GetPageAsync("/admin/appointments?upcoming=true")).Should().NotContain("Main Customer").And.Contain("No appointments match");
+        (await browser.GetPageAsync("/admin/customers")).Should().NotContain("Main Customer").And.Contain("No customers yet");
         (await browser.GetPageAsync($"/admin/appointments?upcoming=true&branch={site.Test.MainBranchId}")).Should().NotContain("Main Customer");
         (await browser.GetPageAsync($"/admin/calendar?date={LocalDate(start)}&branch={site.Test.MainBranchId}")).Should()
             .NotContain("Main Customer").And.Contain("Dina Lopez", "a branch that is not theirs falls back to their own");

@@ -20,6 +20,9 @@ public static class AppointmentDisplay
     /// <summary>"8 Dec 2026, 09:12".</summary>
     public static string Created(AppointmentView appointment) => appointment.LocalCreated.ToString("d MMM yyyy, HH:mm", _culture);
 
+    /// <summary>"Tue 8 Dec 2026".</summary>
+    public static string Date(DateTime local) => local.ToString("ddd d MMM yyyy", _culture);
+
     public static string Time(DateTime local) => local.ToString("HH:mm", _culture);
 
     public static Color StatusColor(AppointmentView appointment) => appointment.Status switch

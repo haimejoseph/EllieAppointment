@@ -1,0 +1,34 @@
+<MudDialog>
+    <DialogContent>
+        @if (_history is null)
+        {
+            <MudAlert Severity="Severity.Warning">This customer has no appointments at your branches.</MudAlert>
+        }
+        else
+        {
+            <MudText Class="mb-1">@_history.Email · @_history.Mobile</MudText>
+            <MudText Typo="Typo.body2" Class="mb-3">@_history.Appointments.Count appointment@(_history.Appointments.Count == 1 ? "" : "s"), latest first. Click one to see or change it.</MudText>
+            <MudTable Items="_history.Appointments" Hover="true" Elevation="0" Dense="true" T="AppointmentView" OnRowClick="(TableRowClickEventArgs<AppointmentView> row) => OpenAsync(row.Item!)">
+                <HeaderContent>
+                    <MudTh>When</MudTh>
+                    <MudTh>Service</MudTh>
+                    <MudTh>Staff</MudTh>
+                    <MudTh>Branch</MudTh>
+                    <MudTh>Status</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="When" Style="white-space:nowrap;cursor:pointer">@AppointmentDisplay.When(context)</MudTd>
+                    <MudTd DataLabel="Service">@context.ServiceName</MudTd>
+                    <MudTd DataLabel="Staff">@context.StaffName</MudTd>
+                    <MudTd DataLabel="Branch">@context.BranchName</MudTd>
+                    <MudTd DataLabel="Status">
+                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="AppointmentDisplay.StatusColor(context)">@context.StatusText</MudChip>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Close(DialogResult.Ok(_changed))">Close</MudButton>
+    </DialogActions>
+</MudDialog>
