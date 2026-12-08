@@ -48,11 +48,21 @@ internal sealed class FakeClientStore : IClientAdministrationStore
             ? (client.Name, Themes.SingleOrDefault(theme => theme.ClientId == clientId) ?? ClientTheme.Default(clientId))
             : null);
 
+    /// <summary>Set to make every theme save fail as a lost race would, after the change ran.</summary>
+    public string? ThemeSaveFailure { get; set; }
+
     public Task<Result> UpdateThemeAsync(Guid clientId, Func<ClientTheme, Result> change, CancellationToken cancellationToken)
     {
         if (Clients.All(client => client.Id != clientId))
         {
             return Task.FromResult(Result.Failure("That client no longer exists."));
+        }
+
+        if (ThemeSaveFailure is { } failure)
+        {
+            var copy = ClientTheme.Default(clientId);
+            change(copy);
+            return Task.FromResult(Result.Failure(failure));
         }
 
         if (Themes.SingleOrDefault(theme => theme.ClientId == clientId) is not { } saved)

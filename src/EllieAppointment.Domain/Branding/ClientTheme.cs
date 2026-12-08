@@ -19,6 +19,11 @@ public sealed record ThemeTexts(string? HeroHeading, string? HeroText, string? A
     public const int MaxAboutTextLength = 2000;
 
     public static ThemeTexts None { get; } = new(null, null, null, null);
+
+    /// <summary>Trimmed, with empty parts as null (the site's default wording).</summary>
+    public ThemeTexts Cleaned() => new(Clean(HeroHeading), Clean(HeroText), Clean(AboutHeading), Clean(AboutText));
+
+    internal static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
 
 /// <param name="Phone">The business's main number.</param>
@@ -32,6 +37,10 @@ public sealed record ThemeContact(string? Phone, string? Email, string? Facebook
     public const int MaxUrlLength = 300;
 
     public static ThemeContact None { get; } = new(null, null, null, null);
+
+    /// <summary>Trimmed, with empty parts as null.</summary>
+    public ThemeContact Cleaned() =>
+        new(ThemeTexts.Clean(Phone), ThemeTexts.Clean(Email), ThemeTexts.Clean(FacebookUrl), ThemeTexts.Clean(InstagramUrl));
 
     /// <summary>Only absolute <c>https</c> links, so a link can never run script or point at a local file.</summary>
     public static bool IsValidUrl(string? url) =>
@@ -123,8 +132,8 @@ public sealed class ClientTheme : ClientOwnedEntity
     public static bool IsValidContact(ThemeContact contact) =>
         Fits(contact.Phone, ThemeContact.MaxPhoneLength)
         && Fits(contact.Email, ThemeContact.MaxEmailLength)
-        && ThemeContact.IsValidUrl(Clean(contact.FacebookUrl))
-        && ThemeContact.IsValidUrl(Clean(contact.InstagramUrl));
+        && ThemeContact.IsValidUrl(ThemeTexts.Clean(contact.FacebookUrl))
+        && ThemeContact.IsValidUrl(ThemeTexts.Clean(contact.InstagramUrl));
 
     /// <summary>Switching the design keeps the colors, text, and pictures.</summary>
     public void ChangeDesign(SiteDesign design)
@@ -155,7 +164,7 @@ public sealed class ClientTheme : ClientOwnedEntity
             throw new ArgumentException("A site text is too long.", nameof(texts));
         }
 
-        (HeroHeading, HeroText, AboutHeading, AboutText) = (Clean(texts.HeroHeading), Clean(texts.HeroText), Clean(texts.AboutHeading), Clean(texts.AboutText));
+        (HeroHeading, HeroText, AboutHeading, AboutText) = texts.Cleaned();
     }
 
     public void SetContact(ThemeContact contact)
@@ -165,7 +174,7 @@ public sealed class ClientTheme : ClientOwnedEntity
             throw new ArgumentException("A contact detail is too long, or a link is not an https address.", nameof(contact));
         }
 
-        (ContactPhone, ContactEmail, FacebookUrl, InstagramUrl) = (Clean(contact.Phone), Clean(contact.Email), Clean(contact.FacebookUrl), Clean(contact.InstagramUrl));
+        (ContactPhone, ContactEmail, FacebookUrl, InstagramUrl) = contact.Cleaned();
     }
 
     public string? ImageKey(BrandingImage image) => image switch
@@ -201,6 +210,4 @@ public sealed class ClientTheme : ClientOwnedEntity
     public void MarkUpdated(DateTimeOffset now) => UpdatedUtc = now.ToUniversalTime();
 
     private static bool Fits(string? text, int maxLength) => text is null || text.Trim().Length <= maxLength;
-
-    private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 }
