@@ -1,12 +1,11 @@
 @page "/"
 @using EllieAppointment.Application.Hosting
+@using EllieAppointment.Web.Components.Site
 
 @switch (ClientContext.HostKind)
 {
     case HostKind.Client:
-        <PageTitle>@_clientName</PageTitle>
-        <h1>@_clientName</h1>
-        <p>Online appointments are coming soon.</p>
+        <ClientHome />
         break;
 
     default:
