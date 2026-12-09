@@ -249,8 +249,8 @@ Tips:
 - 8b.1 `Post` entity: title, slug (unique per client), text description, status (Draft, Published), published date, optional cover image, created and updated dates. `PostImage`: file reference, alt text, sort order. Client-owned, with isolation tests.
 - 8b.2 Module flag per client, set in super-admin. When off, the Posts page is hidden and the public post routes return 404.
 - 8b.3 Client-admin Posts page (MudBlazor): list, create, edit, delete, save draft, publish and unpublish, preview. Image upload with a **hard limit of 2 MB per image**, enforced on the server with a friendly message. Allowed types JPG, PNG, WebP verified by file content. Maximum images per post (for example 10, configurable).
-- 8b.4 Image handling through `IFileStorage` under `/{clientId}/posts/`, random file names, resized versions (thumbnail and web size) with SkiaSharp, cached serving, a storage quota per client.
-- 8b.5 Text safety: plain text with line breaks, or restricted Markdown rendered through an HTML sanitizer. Raw HTML is never accepted. Length limits.
+- 8b.4 Image handling through `IFileStorage` under `/{clientId}/posts/`, random file names, resized versions (thumbnail and web size) with SkiaSharp, cached serving, a storage quota per client: 200 MB by default (`Posts:StorageMegabytes`), which the super-admin can change per client.
+- 8b.5 Text safety: plain text with a small built-in format (paragraphs, line breaks, `## ` subheadings, `- ` lists, `**bold**`, `*italic*`, and http(s) links), rendered by our own code with no Markdown or HTML sanitizer package. Raw HTML is never accepted. Length limits.
 - 8b.6 Public pages (Static SSR): posts list with paging and a post detail page, styled by the client's design and branding. SEO title and meta description, social-sharing image, sitemap entry.
 - 8b.7 Authorization and limits: a client manages only their own posts. Deleting a post deletes its images. Rate limits on uploads.
 
@@ -313,6 +313,6 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [x] 6 Appointment management and follow-up
 - [x] 7 Notifications
 - [x] 8 Three designs and branding
-- [ ] 8b Client posts (optional module)
+- [x] 8b Client posts (optional module)
 - [ ] 9 Hardening
 - [ ] 10 Deploy, custom domains, pilot

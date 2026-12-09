@@ -1208,3 +1208,141 @@ picture." Adding a client records its design.
 read-only for the app role · `bf7828a` three site designs and a per-client theme stylesheet · `a3cbc7a` branding
 handler with checked picture uploads · `c62ea13` super-admin design editor with a live preview · `00b0598` three
 demo clients, one on each design
+
+## Phase 8b: Client posts
+
+**Finished:** 2026-12-09, on `develop`.
+
+### In short
+A business can now publish **posts** (news, offers, tips) with **pictures** on its own site, from its admin area.
+Posts are an **optional module**: the super-admin switches it on per client and can give a client more picture
+space. The owner writes a post, adds pictures, sees a **preview in the site's own design**, and publishes it. Visitors
+see the latest three posts on the home page, a **Posts** page with all of them, and a page per post, in all three
+designs. Search engines get a description, a sitemap, and a picture for shared links. The demo businesses each have
+two posts and a draft.
+
+### What you can do now
+**1. Restart the app.** The migration `AddPosts` is already applied to your local database. On start the demo data
+switches Posts on for `demo1`, `demo2`, and `demo3` and adds two published posts and a draft to each.
+
+**2. See posts on the demo sites.** `http://demo1.localhost:5000` (Elegant), `demo2` (Fresh), and `demo3` (Bold)
+each show a "Latest posts" section and a "Posts" link in the header. Open a post to see the subheading, list, bold
+and italic text. The demo posts have no pictures, because the repo has no stock photos.
+
+**3. Switch Posts on for a client.** Super-admin > Clients > a client > **Modules**: the "Posts" switch and
+"Space for post pictures (MB)". Leave the space empty for the default, 200 MB; the card shows how much is used.
+Switching off hides the posts at once (the site answers "Not found") but keeps them; switching on again brings them
+back.
+
+**4. Write a post as the owner.** Sign in as the business owner: **Posts** is in the menu. "New post", then a title
+and the text, then "Save draft". Then:
+- **Pictures:** "Add pictures" (several at once). JPG, PNG, or WebP, up to 2 MB each, at most 10 per post. The first
+  picture is the cover (shown big at the top and on the post's card); "Make cover" picks another, "No cover" none.
+  Arrows change the order, and each picture has a description for people who cannot see it.
+- **Preview:** next to the editor, the saved post in the business's own design, at desktop or phone width.
+- **Publish** puts it on the site, dated today. **Unpublish** takes it off and keeps it as a draft. **Delete** removes
+  it and its pictures for good.
+- The address (`/posts/your-title`) follows the title until the post is first published, then stays the same, so
+  links people shared keep working.
+
+**Formatting, in plain words.** The owner types plain text, a bit like a text message with a few extra tricks: a
+blank line starts a new paragraph, `## ` at the start of a line makes a subheading, lines starting with `- ` make a
+list, `**bold**` and `*italic*` for emphasis, and `[our menu](https://...)` for a link (a web address on its own
+becomes a link too). The "Formatting" panel under the text explains this. Anything else, including HTML tags, shows
+up as the plain characters typed.
+
+### What exists in the app
+**Text safety.** Think of a typesetter who reads the owner's text and sets it with their own letters: whatever the
+owner types, the typesetter only knows how to make paragraphs, subheadings, lists, bold, italic, and links, so a
+`<script>` tag comes out as the printed characters `<script>`, never as code. That is how posts work: `PostText`
+reads the text into paragraphs, headings, and lists, and Razor components draw them, so no HTML from the owner ever
+reaches the page and no Markdown or sanitizer package was needed. Links work only for `http` and `https` addresses
+(a `javascript:` link stays plain text), and carry `rel="nofollow noopener noreferrer"`. Titles are at most 150
+characters, text 20,000, picture descriptions 200.
+
+**Pictures** are checked by their content (not their name), must be at most 2 MB as uploaded, and are made into two
+JPEGs with SkiaSharp: a web size (up to 1600 pixels) and a thumbnail (up to 600), with photo details such as location
+removed. They are stored under `{clientId}/posts/` with random names. Both files count against the client's space;
+a picture that would go over it is refused with a message saying how much is used. Uploads are limited to 20 a
+minute per business. Removing a picture or deleting a post deletes the files.
+
+**Public pages** (no script, like the rest of the site): `/posts` with 9 posts a page and "Newer posts" / "Older
+posts" links, and `/posts/{address}`. Each page has a title, a description (the start of the text), a canonical
+address, and the tags social sites read (title, description, cover picture). `/sitemap.xml` lists the home page,
+the appointment page, and every published post; `/robots.txt` points to it and keeps search engines away from the
+private appointment links. Pictures are served at `/media/posts/{id}/web` and `/thumb`, only for the site's own
+published posts, and kept by browsers for a day. Drafts, other businesses' posts, and every post while the module is
+off are "Not found".
+
+**Admin pages.** Posts (the list, with the picture space used) and the editor, for the owner only, like services.
+Branch managers do not see them. The preview is its own page on the admin address, drawn with the business's
+stylesheet and pictures, never stored by the browser.
+
+**A fix to earlier pages.** Blazor shows only one block of extra page-head tags, and the site's stylesheet block was
+hiding the page's own: the home page lost its description, and the private appointment pages their "do not index"
+tag. Pages now hand their head tags to the site frame, which writes both. Tests check it.
+
+**Database.** `AddPosts`: the `posts` and `post_images` tables, both with row-level security per client, a unique
+address per client, and pictures linked to their post's client in the database (another client's picture cannot be
+attached). Two new client columns: `posts_enabled` and `post_storage_megabytes`. Saving a post checks it was not
+changed in another window in the meantime.
+
+**Settings** (`appsettings.json`, section `Posts`): `MaxImagesPerPost` (10), `StorageMegabytes` (200),
+`UploadsPerMinute` (20). The 2 MB limit is fixed, as the plan says.
+
+**Audit.** Switching the module ("Posts on, picture space 500 MB."), writing, saving, publishing, unpublishing,
+deleting, and every picture change are recorded with the post's title.
+
+**No packages added.**
+
+### How it is checked
+1,088 tests in total (up from 1,008 at the end of Phase 8).
+- **Domain:** the text format, including hostile input (HTML, scripts, `javascript:` and `data:` links, unclosed
+  bold); excerpts cut at a word; addresses from titles (symbols, numbering when taken, length); publishing,
+  unpublishing, the fixed address once published; pictures: limit, cover, order, descriptions; the module switch and
+  space limits.
+- **Application:** owner only, module off refuses everything and keeps the posts; picture checks (over 2 MB, exactly
+  2 MB, wrong type, fake extension, HTML renamed `.jpg`, unreadable picture, too many pictures, no space left); files
+  stored per client and deleted when a save fails, a picture is removed, or a post is deleted; the upload limit per
+  business; another client's post never found; the preview and dates on the business's clock; the public lists,
+  paging, and the home page's latest posts.
+- **Real PostgreSQL:** each client reads only its own posts and pictures; the database refuses a picture with another
+  client's post; two saves at the same time do not overwrite each other; the space used; the demo posts, and older
+  local databases catching up.
+- **Pages over HTTP:** a published post on the home page, the Posts page, and its own page with its head tags; HTML in
+  a post shown as text; drafts, another business's posts, and everything while the module is off "Not found"; paging;
+  the sitemap and robots file; pictures per client; the owner's list, editor, and preview (also of a draft); branch
+  managers and other businesses kept out; head tags on the home and private appointment pages.
+
+### Not there yet
+- **A look in a real browser by Claude.** The posts pages were styled for the three designs and are checked over
+  HTTP, but Claude did not open the running app (yours was running). The checks are in `docs/test-cases.md` (P8b).
+- **Picture space under racing uploads.** Two uploads at the same moment both check the space before either is
+  saved, so the limit can be passed by one picture. The space is a fair-use limit, not a hard one; fine for now.
+- **Unpublished pictures** may stay in a visitor's browser (or a CDN later) for up to a day after unpublishing; the
+  post page itself disappears at once.
+- **The super-admin export** (the zip from Phase 6) does not include posts.
+- **No spam check** on posts (only the owner writes them) and no scheduled publishing.
+- **The design preview** (super-admin) shows the client's real published posts on the home page, but no sample post
+  when the client has none.
+
+### Your to-do
+1. Read the migration `..._AddPosts.cs` in `src/EllieAppointment.Migrations/Migrations/` (already applied to your
+   local database).
+2. Restart the app and go through the Phase 8b tests in `docs/test-cases.md`.
+3. Tell Claude if the post cards or post page should look different in any design.
+
+### Notes for later phases
+- **Phase 9:** the security review should include the picture upload (content check, size, limit), the preview
+  addresses, and the text format's link rules. `robots.txt` and `sitemap.xml` answer on client sites only.
+- **Phase 10:** post pictures are cached a day per host, so a CDN must keep the host in its cache key. Back up the
+  storage folder: it now holds post pictures too. The sitemap uses the client's own address, so custom domains will
+  appear there once added.
+
+### Commits
+`caeb790` posts and post pictures in the domain, with a small text format · `972250a` posts tables with client
+isolation, and the posts module per client · `65bfbde` super-admin switch for the posts module and its picture space
+· `dbd9c93` posts handler with picture checks, picture space, and an upload limit · `ae65270` keep each site page's
+own head tags next to the theme stylesheet · `432356a` public posts pages in all three designs, with picture serving
+and a sitemap · `bda706f` owner's posts pages with pictures and a preview in the site's design · `db9d531` demo
+clients have the posts module with two posts and a draft

@@ -3,8 +3,8 @@
 Manual tests for every feature, phase by phase. The build plan is in [PLAN.md](PLAN.md); what each finished phase
 delivered is in [phase-output.md](phase-output.md).
 
-- **Phases 0 to 8 are built.** Their tests have exact steps and expected results.
-- **Phases 8b to 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are
+- **Phases 0 to 8b are built.** Their tests have exact steps and expected results.
+- **Phases 9 and 10 are not built yet.** Their tests list what must be true, taken from the plan. Exact steps are
   added when each phase is finished.
 
 **How to use it:** do the steps, compare with "Expect", and write Pass or Fail in the last column (with the date if
@@ -903,16 +903,64 @@ next save.
 
 ---
 
-## Phase 8b: Client posts (not built yet)
+## Phase 8b: Client posts
 
-| ID | Must be true | Result |
-|---|---|---|
-| P8b-01 | With the module off, the Posts page is hidden and post addresses are "Not found". | |
-| P8b-02 | Create, edit, save draft, preview, publish, unpublish, and delete work. | |
-| P8b-03 | Drafts are never public. | |
-| P8b-04 | Images over 2 MB, wrong types, fake extensions, and too many images are refused. | |
-| P8b-05 | HTML and scripts in a post do not run. | |
-| P8b-06 | One client cannot see or change another's posts; deleting a post deletes its images. | |
+Restart the app first: the demo businesses now have Posts switched on, with two published posts and a draft each.
+Use Bella Salon from Phase 6 for writing posts (you need its owner and a branch manager). Have two or three photos
+ready (JPG or PNG under 2 MB), one photo over 2 MB, and a PDF or text file renamed to `fake.jpg`.
+
+### The demo sites
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8b-DEM-01 | Open `http://demo1.localhost:5000`, `demo2`, and `demo3`. | Each home page has a "Latest posts" section with two cards ("Holiday opening hours" first) and an "All posts" link, and the header has a "Posts" link. The draft "New services coming soon" is not shown. | |
+| P8b-DEM-02 | On each site, click "Posts", then open "Book your appointment online". | The Posts page lists both posts. The post page shows the title, the date, a subheading "How it works", a list of three steps, **confirmed** in bold, a "Make an appointment" button, and "← All posts". The cards and post page match each site's design (Elegant serif and centered, Fresh rounded cards, Bold dark and uppercase). | |
+| P8b-DEM-03 | The Posts page and a post page at phone width. | One column of cards, no sideways scrolling, text readable. | |
+| P8b-DEM-04 | Open `http://demo1.localhost:5000/sitemap.xml` and `/robots.txt`. | The sitemap lists the home page, `/appointment`, `/posts`, and the two published posts (not the draft), all on `demo1.localhost`. robots.txt names the sitemap and disallows `/my-appointment/` and `/confirm/`. | |
+
+### Switching Posts on (super-admin)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8b-MOD-01 | As Bella's owner, look at the admin menu. Open `http://bella-salon.localhost:5000/posts`. | No "Posts" in the menu. The site address is "Not found". | |
+| P8b-MOD-02 | As the super-admin: Clients > Bella Salon > Modules. Switch "Posts" on, leave the space empty, "Save modules". | Saved. The card says "Used now: 0.0 MB. Leave empty for the default, 200 MB." The audit log has "Posts on, picture space the default." | |
+| P8b-MOD-03 | Reload Bella's owner admin. | "Posts" is in the menu. Opening it shows "No posts yet" and "Picture space used: 0.0 of 200 MB." | |
+
+### Writing a post (Bella's owner)
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8b-WRI-01 | Posts > "New post". Title "Summer promo", text with a `## Half price` line, a blank line, `**All** cuts until *Sunday*.`, and a line `<script>alert(1)</script>`. "Save draft". | The editor opens the saved draft with a "Draft" chip, "Address on your site: /posts/summer-promo (it follows the title…)", and a preview on the right showing the subheading, bold and italic text, the `<script>` line as plain characters, and "Draft: not on your site yet". No alert box appears anywhere. | |
+| P8b-WRI-02 | Open `http://bella-salon.localhost:5000/posts/summer-promo`. | "Not found": drafts are never public. | |
+| P8b-WRI-03 | "Add pictures" and choose two photos at once. | Both appear with thumbnails and sizes; the first has a "Cover" chip. "Pictures (2 of 10)". The preview shows the cover big at the top and the second picture in a gallery below the text. | |
+| P8b-WRI-04 | Add the photo over 2 MB, then `fake.jpg`. | Each is refused with "A picture must be a JPG, PNG, or WebP image of at most 2 MB." (the big one also says its size). Nothing is added. | |
+| P8b-WRI-05 | On the second picture: type a description and "Save description", use the up arrow, then "Make cover". | Each change saves at once and the preview follows: the second picture is now first and the cover. | |
+| P8b-WRI-06 | Change the title to "Summer sale", "Save draft". | The address becomes `/posts/summer-sale`. | |
+| P8b-WRI-07 | Change the text without saving and look at the preview. | "Your unsaved changes are not in the preview yet." Then "Publish". | |
+| P8b-WRI-08 | After publishing, look at the editor and the site. | The chip says "Published"; the address is "fixed since the post was first published". The post is on Bella's home page, the Posts page, and its own page with your latest text and pictures, in Bella's design. | |
+| P8b-WRI-09 | Change the title to "Summer sale 2" and "Save changes". | The site shows the new title at once; the address stays `/posts/summer-sale`. | |
+| P8b-WRI-10 | On the post page, view the page source (Ctrl+U). | The head has a description, a canonical link, `og:title`, `og:description`, `og:image` (the cover), and `article:published_time`. | |
+| P8b-WRI-11 | "Unpublish", confirm. | The post is a draft again and "Not found" on the site; the home page no longer shows it. Publish it again: it comes back with its first date. | |
+| P8b-WRI-12 | Add 11 or more posts (titles only are fine) and publish them. Open the site's Posts page. | 9 posts a page, "Older posts" and "Page 1 of 2"; page 2 has "Newer posts". | |
+| P8b-WRI-13 | Remove a picture, then delete a post with pictures. | Each asks first. The picture space used goes down. The deleted post is gone from the list and the site. | |
+
+### Who can see what
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P8b-ACC-01 | Sign in as Bella's branch manager. Open `http://admin.localhost:5000/admin/posts`. | No "Posts" in the menu; the address gives "Access denied". | |
+| P8b-ACC-02 | As another business's owner, open Bella's editor address (`/admin/posts/{id}`, copied from Bella's owner) and `/admin/posts/{id}/preview`. | "That post no longer exists" and "Not found". | |
+| P8b-ACC-03 | Right-click a picture on Bella's published post, "Open image in new tab", then change the host to `demo1.localhost:5000`. | "Not found": pictures answer only on their own business's site. | |
+| P8b-ACC-04 | As the super-admin, switch Posts off for Bella. | The site's post pages, Posts page, and pictures are "Not found", the home page has no posts section, and the owner's menu has no "Posts" (the page says Posts are not switched on). Switch it on again: everything is back. | |
+
+### Not practical by hand
+Covered by automated tests: the upload limit of 20 pictures a minute per business; a picture of exactly 2 MB is
+accepted and one byte more refused; HTML saved with a `.jpg` name is refused; the picture space refusing a picture
+that would go over it; two saves of the same post at the same moment (the second is told to reload); the database
+refusing a picture attached to another business's post; files deleted when a save fails; `javascript:` and `data:`
+links staying plain text.
+
+---
 
 ## Phase 9: Hardening (not built yet)
 
