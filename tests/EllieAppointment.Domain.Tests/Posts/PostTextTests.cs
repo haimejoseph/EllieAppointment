@@ -20,7 +20,7 @@ public sealed class PostTextTests
         var blocks = PostText.Parse("## New services\n- Haircut\n* Manicure\nAsk us.");
 
         blocks[0].Should().BeOfType<PostHeading>().Which.Content.Should().Equal(Text("New services"));
-        blocks[1].Should().BeOfType<PostList>().Which.Items.Select(Joined).Should().Equal("Haircut", "Manicure");
+        blocks[1].Should().BeOfType<PostBulletList>().Which.Items.Select(Joined).Should().Equal("Haircut", "Manicure");
         blocks[2].Should().BeOfType<PostParagraph>();
     }
 

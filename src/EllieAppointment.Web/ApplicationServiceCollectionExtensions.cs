@@ -81,6 +81,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<AppointmentConflicts>();
         services.AddScoped<FollowUpsHandler>();
         services.AddScoped<SiteDirectory>();
+        services.AddScoped<SitePosts>();
+        services.AddScoped<PostsHandler>();
+        services.AddSingleton(serviceProvider => new Application.Files.UploadThrottle(
+            serviceProvider.GetRequiredService<PostSettings>().UploadsPerMinute, serviceProvider.GetRequiredService<TimeProvider>()));
         services.AddScoped<ContactHandler>();
         services.AddScoped<Site.CurrentSite>();
         services.AddScoped<BranchScheduleHandler>();

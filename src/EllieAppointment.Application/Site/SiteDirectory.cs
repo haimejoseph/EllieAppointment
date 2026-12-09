@@ -10,8 +10,20 @@ namespace EllieAppointment.Application.Site;
 /// <param name="Branches">Active branches, by name.</param>
 /// <param name="Services">Every service customers can book at some branch, by name, without staff.</param>
 /// <param name="Look">The client's design, colors, text, and pictures.</param>
-public sealed record SiteOverview(string BusinessName, string TimeZone, IReadOnlyList<SiteBranch> Branches, IReadOnlyList<SiteService> Services, SiteLook Look)
+/// <param name="LatestPosts">The newest published posts; none while the Posts module is off.</param>
+public sealed record SiteOverview(
+    string BusinessName,
+    string TimeZone,
+    IReadOnlyList<SiteBranch> Branches,
+    IReadOnlyList<SiteService> Services,
+    SiteLook Look,
+    IReadOnlyList<SitePostSummary> LatestPosts)
 {
+    public const int LatestPostCount = 3;
+
+    /// <summary>The site links to its posts once there is one to read.</summary>
+    public bool HasPosts => LatestPosts.Count > 0;
+
     public SiteBranch? FindBranch(string? slug) => Branches.SingleOrDefault(branch => branch.Slug == slug);
 }
 
@@ -45,10 +57,10 @@ public sealed record SiteService(Guid Id, string Name, string? Description, stri
 public sealed record SiteStaff(Guid Id, string Name, string? Bio, string? PhotoVersion);
 
 /// <summary>
-/// What the current client's public site shows: branches, services, and staff that customers can choose, in the
-/// client's own design.
+/// What the current client's public site shows: branches, services, and staff that customers can choose, and the
+/// newest posts, in the client's own design.
 /// </summary>
-public sealed class SiteDirectory(ICatalogStore catalogStore, IThemeStore themeStore)
+public sealed class SiteDirectory(ICatalogStore catalogStore, IThemeStore themeStore, SitePosts posts)
 {
     /// <returns>Null without a current client.</returns>
     public async Task<SiteOverview?> LoadAsync(CancellationToken cancellationToken)
@@ -80,7 +92,8 @@ public sealed class SiteDirectory(ICatalogStore catalogStore, IThemeStore themeS
             .OrderBy(service => service.Name)
             .Select(service => service with { Staff = [] })
             .ToList();
-        return new SiteOverview(loaded.BusinessName, loaded.TimeZone, branches, services, SiteLook.From(theme));
+        var latestPosts = await posts.LatestAsync(SiteOverview.LatestPostCount, loaded.TimeZone, cancellationToken);
+        return new SiteOverview(loaded.BusinessName, loaded.TimeZone, branches, services, SiteLook.From(theme), latestPosts);
     }
 
     private static SiteService ToSite(Service service, string currency, IEnumerable<Staff> staff) =>

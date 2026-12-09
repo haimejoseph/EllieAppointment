@@ -2,9 +2,11 @@ using EllieAppointment.Application.Site;
 using EllieAppointment.Application.Tests.Appointments;
 using EllieAppointment.Application.Tests.Availability;
 using EllieAppointment.Application.Tests.Email;
+using EllieAppointment.Application.Tests.Posts;
 using EllieAppointment.Domain.Appointments;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Branding;
+using EllieAppointment.Domain.Posts;
 
 namespace EllieAppointment.Application.Tests.Site;
 
@@ -17,7 +19,10 @@ public sealed class SiteTests
     private readonly ScheduleTestSetup _setup = new();
     private readonly FakeAlertRecipients _recipients = new();
     private readonly RecordingOutbox _emails = new();
+    private readonly FakePostStore _posts;
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
+
+    public SiteTests() => _posts = new FakePostStore(_setup.ClientId);
 
     [Fact]
     public async Task The_site_lists_active_branches_with_their_bookable_services_and_staff()
@@ -26,7 +31,7 @@ public sealed class SiteTests
         var davao = _setup.Catalog.AddBranch("Davao");
         new ClientBranches(_setup.ClientId, 5, _setup.Catalog.Branches).Deactivate(davao.Id).Succeeded.Should().BeTrue();
 
-        var site = (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(ClientTheme.Default(_setup.ClientId))).LoadAsync(_cancellationToken))!;
+        var site = (await Directory(new FakeThemeStore(ClientTheme.Default(_setup.ClientId))).LoadAsync(_cancellationToken))!;
 
         site.BusinessName.Should().Be("Bella Salon");
         site.Branches.Select(branch => branch.Name).Should().Equal("Cebu", "Makati");
@@ -49,7 +54,7 @@ public sealed class SiteTests
         theme.SetTexts(new ThemeTexts("Look sharp", null, null, null));
         theme.SetImage(BrandingImage.Logo, "logo-key");
 
-        var site = (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(theme)).LoadAsync(_cancellationToken))!;
+        var site = (await Directory(new FakeThemeStore(theme)).LoadAsync(_cancellationToken))!;
 
         site.Look.Design.Should().Be(SiteDesign.Bold);
         site.Look.Palette.Primary.Should().Be(ThemeColors.DefaultsFor(SiteDesign.Bold).Primary);
@@ -60,8 +65,29 @@ public sealed class SiteTests
     }
 
     [Fact]
+    public async Task The_site_shows_the_newest_published_posts_only_while_the_module_is_on()
+    {
+        var now = new DateTimeOffset(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
+        for (var count = 1; count <= 4; count++)
+        {
+            var post = new Post($"News {count}", $"news-{count}", null, now);
+            post.Publish(now.AddDays(count));
+            _posts.Posts.Add(post);
+        }
+
+        _posts.Posts.Add(new Post("Draft", "draft", null, now));
+
+        var site = (await Directory(new FakeThemeStore(ClientTheme.Default(_setup.ClientId))).LoadAsync(_cancellationToken))!;
+        site.LatestPosts.Select(post => post.Title).Should().Equal("News 4", "News 3", "News 2");
+        site.HasPosts.Should().BeTrue();
+
+        _posts.Module = new Application.Posts.PostModule(false, null);
+        (await Directory(new FakeThemeStore(ClientTheme.Default(_setup.ClientId))).LoadAsync(_cancellationToken))!.HasPosts.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Without_a_current_client_there_is_no_site() =>
-        (await new SiteDirectory(_setup.Catalog, new FakeThemeStore(null)).LoadAsync(_cancellationToken)).Should().BeNull();
+        (await Directory(new FakeThemeStore(null)).LoadAsync(_cancellationToken)).Should().BeNull();
 
     [Fact]
     public async Task A_message_is_kept_for_its_branch_and_emailed_to_its_recipients()
@@ -130,4 +156,6 @@ public sealed class SiteTests
 
     private static ContactMessage Message(Guid? branchId) =>
         new(branchId, "Ana Reyes", "ana@example.com", null, "Do you do <i>perms</i>?", AcceptedPrivacyNotice: true, Honeypot: null);
+
+    private SiteDirectory Directory(FakeThemeStore themes) => new(_setup.Catalog, themes, new SitePosts(_posts, new FakeFileStorage()));
 }

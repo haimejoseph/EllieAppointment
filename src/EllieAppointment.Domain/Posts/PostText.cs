@@ -22,7 +22,7 @@ public sealed record PostHeading(IReadOnlyList<PostInline> Content) : PostBlock;
 public sealed record PostParagraph(IReadOnlyList<IReadOnlyList<PostInline>> Lines) : PostBlock;
 
 /// <summary>Lines that started with <c>- </c> or <c>* </c>.</summary>
-public sealed record PostList(IReadOnlyList<IReadOnlyList<PostInline>> Items) : PostBlock;
+public sealed record PostBulletList(IReadOnlyList<IReadOnlyList<PostInline>> Items) : PostBlock;
 
 /// <summary>
 /// The small text format of posts. The result is a list of typed blocks, never HTML: the page draws each block and
@@ -80,7 +80,7 @@ public static class PostText
 
             if (list is not null)
             {
-                blocks.Add(new PostList(list));
+                blocks.Add(new PostBulletList(list));
             }
 
             paragraph = null;
@@ -133,7 +133,7 @@ public static class PostText
             {
                 PostHeading heading => [heading.Content],
                 PostParagraph paragraph => paragraph.Lines,
-                PostList list => list.Items,
+                PostBulletList list => list.Items,
                 _ => [],
             })
             .SelectMany(runs => string.Concat(runs.Select(run => run.Text)).Split(' ', StringSplitOptions.RemoveEmptyEntries));
