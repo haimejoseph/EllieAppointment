@@ -3,6 +3,7 @@ using EllieAppointment.Application.Availability;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Email;
+using EllieAppointment.Application.Posts;
 using EllieAppointment.Application.Site;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Application.SuperAdmin.Payments;
@@ -17,12 +18,15 @@ public static class ApplicationServiceCollectionExtensions
     public const string RetentionMonthsKey = "Retention:UnfinishedRequestMonths";
     public const string DailyWarningKey = "Email:DailyWarningAt";
     public const string ReminderHoursKey = "Reminders:HoursBefore";
+    public const string PostsSection = "Posts";
 
     /// <summary>
     /// The Application layer's handlers, and the background jobs that run them. Registered here because Application
     /// has no dependency-injection package. Scoped: a request or an interactive circuit gets its own.
     /// Appointment settings come from the <c>Appointments</c> section (<c>HoldMinutes</c>, <c>MaxRequestsPerEmailPerHour</c>),
-    /// reminders from <c>Reminders:HoursBefore</c> (24), and the daily email warning from <c>Email:DailyWarningAt</c> (80).
+    /// reminders from <c>Reminders:HoursBefore</c> (24), the daily email warning from <c>Email:DailyWarningAt</c> (80),
+    /// and the Posts module's limits from the <c>Posts</c> section (<c>MaxImagesPerPost</c>, <c>StorageMegabytes</c>,
+    /// <c>UploadsPerMinute</c>).
     /// </summary>
     public static IServiceCollection AddApplicationHandlers(this IServiceCollection services)
     {
@@ -42,6 +46,15 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<PaymentsExport>();
         services.AddScoped<ClientDataExport>();
         services.AddScoped<BrandingHandler>();
+        services.AddSingleton(serviceProvider =>
+        {
+            var section = serviceProvider.GetRequiredService<IConfiguration>().GetSection(PostsSection);
+            var defaults = new PostSettings();
+            return new PostSettings(
+                section.GetValue(nameof(PostSettings.MaxImagesPerPost), defaults.MaxImagesPerPost),
+                section.GetValue(nameof(PostSettings.StorageMegabytes), defaults.StorageMegabytes),
+                section.GetValue(nameof(PostSettings.UploadsPerMinute), defaults.UploadsPerMinute));
+        });
         services.AddMemoryCache();
         services.AddSingleton<Branding.BrandingPreviews>();
         services.AddScoped<BranchAccess>();

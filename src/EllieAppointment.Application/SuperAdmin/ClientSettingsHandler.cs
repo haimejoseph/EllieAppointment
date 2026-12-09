@@ -13,7 +13,10 @@ namespace EllieAppointment.Application.SuperAdmin;
 /// <param name="StaffLimit">How many active staff the plan allows, or null for no limit.</param>
 public sealed record UpdateClientRequest(Guid ClientId, string Name, string TimeZone, string Currency, int BranchLimit, int GraceDays, int? StaffLimit);
 
-/// <summary>The super-admin's changes to a client: name, region, branch and staff limits, grace days, and status.</summary>
+/// <summary>
+/// The super-admin's changes to a client: name, region, branch and staff limits, grace days, status, and optional
+/// modules.
+/// </summary>
 public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAuditLog audit)
 {
     public async Task<Result> UpdateAsync(UpdateClientRequest request, CancellationToken cancellationToken)
@@ -79,6 +82,36 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAud
                 $"Saved settings: name {request.Name.Trim()}, {request.TimeZone}, {currency}, branch limit {request.BranchLimit}, staff limit {request.StaffLimit?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}, {request.GraceDays} grace days.",
                 request.ClientId,
                 cancellationToken);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Switches the Posts module on or off. Off hides the posts from the client's site and admin area; nothing is
+    /// deleted. A lower picture space than already used only stops new pictures.
+    /// </summary>
+    /// <param name="clientId">The client.</param>
+    /// <param name="enabled">Whether the client has the module.</param>
+    /// <param name="storageMegabytes">The client's picture space, or null for the product's default.</param>
+    /// <param name="cancellationToken">Cancels the save.</param>
+    public async Task<Result> UpdatePostsModuleAsync(Guid clientId, bool enabled, int? storageMegabytes, CancellationToken cancellationToken)
+    {
+        if (!Client.IsValidPostStorageMegabytes(storageMegabytes))
+        {
+            return Result.Failure($"The space for post pictures is empty (the default) or between 1 and {Client.MaxPostStorageMegabytes} MB.");
+        }
+
+        var result = await store.UpdateAsync(clientId, (client, _) =>
+        {
+            client.SetPostsModule(enabled, storageMegabytes);
+            return Result.Success;
+        }, cancellationToken);
+
+        if (result.Succeeded)
+        {
+            var space = storageMegabytes is { } megabytes ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{megabytes} MB") : "the default";
+            await audit.RecordAsync(clientId, AuditActions.ClientModulesChanged, $"Posts {(enabled ? "on" : "off")}, picture space {space}.", clientId, cancellationToken);
         }
 
         return result;

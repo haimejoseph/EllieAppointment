@@ -82,7 +82,10 @@ public sealed record ClientDetails(
     int GraceDays,
     SubscriptionState Subscription,
     IReadOnlyList<ClientDomainInfo> Domains,
-    IReadOnlyList<BranchInfo> Branches);
+    IReadOnlyList<BranchInfo> Branches,
+    bool PostsEnabled,
+    int? PostStorageMegabytes,
+    long PostImageBytes);
 
 public sealed record ClientDomainInfo(Guid Id, string Hostname, bool IsPrimary, bool IsVerified);
 

@@ -57,6 +57,21 @@ public sealed class ClientManagementHandlerTests
     }
 
     [Fact]
+    public async Task The_posts_module_is_switched_on_with_its_own_picture_space()
+    {
+        var client = _store.AddClient("bella");
+        var handler = new ClientSettingsHandler(_store, _audit);
+
+        var result = await handler.UpdatePostsModuleAsync(client.Id, enabled: true, 500, _cancellationToken);
+        var refused = await handler.UpdatePostsModuleAsync(client.Id, enabled: false, 0, _cancellationToken);
+
+        result.Succeeded.Should().BeTrue();
+        refused.Error.Should().Contain("between 1 and");
+        (client.PostsEnabled, client.PostStorageMegabytes).Should().Be((true, (int?)500));
+        _audit.Entries.Should().ContainSingle().Which.Summary.Should().Be("Posts on, picture space 500 MB.");
+    }
+
+    [Fact]
     public async Task Status_changes_follow_the_client_rules()
     {
         var client = _store.AddClient("bella");

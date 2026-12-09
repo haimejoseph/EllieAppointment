@@ -1,5 +1,6 @@
 using EllieAppointment.Application.Accounts;
 using EllieAppointment.Application.Audit;
+using EllieAppointment.Application.Posts;
 using EllieAppointment.Application.SuperAdmin;
 using EllieAppointment.Domain;
 using EllieAppointment.Domain.Clients;
@@ -37,6 +38,9 @@ public partial class ClientDetail
     [Inject]
     private ISnackbar Snackbar { get; set; } = default!;
 
+    [Inject]
+    private PostSettings PostSettings { get; set; } = default!;
+
     private ClientDetails? _client;
     private IReadOnlyList<AdminAccountInfo> _accounts = [];
     private IReadOnlyList<AuditEntryInfo> _activity = [];
@@ -50,6 +54,8 @@ public partial class ClientDetail
     private int _branchLimit;
     private int _graceDays;
     private int? _staffLimit;
+    private bool _postsEnabled;
+    private int? _postStorageMegabytes;
     private string? _newHostname;
     private string? _ownerName;
     private string? _ownerEmail;
@@ -77,7 +83,13 @@ public partial class ClientDetail
         _branchLimit = _client.BranchLimit;
         _graceDays = _client.GraceDays;
         _staffLimit = _client.StaffLimit;
+        _postsEnabled = _client.PostsEnabled;
+        _postStorageMegabytes = _client.PostStorageMegabytes;
     }
+
+    private string PostStorageHelp => string.Create(
+        System.Globalization.CultureInfo.InvariantCulture,
+        $"Used now: {_client!.PostImageBytes / 1024d / 1024d:0.0} MB. Leave empty for the default, {PostSettings.StorageMegabytes} MB.");
 
     private static string AccountState(AdminAccountInfo account) => account switch
     {
@@ -89,6 +101,9 @@ public partial class ClientDetail
 
     private Task SaveSettingsAsync() =>
         RunAsync(() => Settings.UpdateAsync(new UpdateClientRequest(ClientId, _name, _timeZone ?? "", _currency, _branchLimit, _graceDays, _staffLimit), CancellationToken.None), "Settings saved.");
+
+    private Task SaveModulesAsync() =>
+        RunAsync(() => Settings.UpdatePostsModuleAsync(ClientId, _postsEnabled, _postStorageMegabytes, CancellationToken.None), "Modules saved.");
 
     private async Task ChangeStatusAsync(ClientStatus status)
     {

@@ -25,7 +25,7 @@ internal sealed class FakeClientStore : IClientAdministrationStore
         Task.FromResult(Clients.SingleOrDefault(client => client.Id == clientId) is { } client
             ? new ClientDetails(
                 client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.StaffLimit, ActiveStaff, client.CreatedUtc,
-                client.BillingAnchor, client.PaidUntil, client.GraceDays, SubscriptionState.Paid, [], [])
+                client.BillingAnchor, client.PaidUntil, client.GraceDays, SubscriptionState.Paid, [], [], client.PostsEnabled, client.PostStorageMegabytes, 0)
             : null);
 
     public Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken) =>

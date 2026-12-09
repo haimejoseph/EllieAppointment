@@ -29,6 +29,7 @@ public sealed class SuperAdminClientPagesTests(WebAppFactory app)
         details.Should().Contain("Bella Salon").And.Contain(client.Hostname).And.Contain("Main").And.Contain("Invite the owner");
         details.Should().Contain("Back to clients").And.Contain("Cancel</span>");
         details.Should().Contain("Staff limit").And.Contain("Active staff now: 0.");
+        details.Should().Contain("Modules").And.Contain("Space for post pictures").And.Contain("Used now: 0.0 MB. Leave empty for the default, 200 MB.");
 
         (await browser.GetPageAsync("/super/clients/new")).Should().Contain("Add client");
     }

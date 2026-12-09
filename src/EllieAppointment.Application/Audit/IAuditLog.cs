@@ -37,6 +37,7 @@ public static class AuditActions
     public const string ClientUpdated = "client.updated";
     public const string ClientStatusChanged = "client.status_changed";
     public const string ClientDesignChanged = "client.design_changed";
+    public const string ClientModulesChanged = "client.modules_changed";
     public const string ClientFlaggedOverdue = "client.flagged_overdue";
     public const string DomainAdded = "domain.added";
     public const string DomainVerified = "domain.verified";
@@ -82,4 +83,10 @@ public static class AuditActions
     public const string FollowUpRecorded = "follow_up.recorded";
     public const string FollowUpsExported = "follow_up.exported";
     public const string ClientDataExported = "client.data_exported";
+    public const string PostCreated = "post.created";
+    public const string PostUpdated = "post.updated";
+    public const string PostPublished = "post.published";
+    public const string PostUnpublished = "post.unpublished";
+    public const string PostDeleted = "post.deleted";
+    public const string PostPicturesChanged = "post.pictures_changed";
 }

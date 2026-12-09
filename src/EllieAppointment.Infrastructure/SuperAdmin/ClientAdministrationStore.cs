@@ -82,11 +82,12 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
             .ToListAsync(cancellationToken);
 
         var activeStaff = await context.Staff.CountAsync(member => member.ClientId == clientId && member.IsActive, cancellationToken);
+        var postImageBytes = await context.PostImages.Where(image => image.ClientId == clientId).SumAsync(image => image.SizeBytes, cancellationToken);
 
         return new ClientDetails(
             client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.StaffLimit, activeStaff, client.CreatedUtc,
             client.BillingAnchor, client.PaidUntil, client.GraceDays, client.SubscriptionOn(client.LocalDate(timeProvider.GetUtcNow())),
-            domains, branches);
+            domains, branches, client.PostsEnabled, client.PostStorageMegabytes, postImageBytes);
     }
 
     public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken)
