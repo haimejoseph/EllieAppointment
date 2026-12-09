@@ -7,6 +7,7 @@ using EllieAppointment.Domain.Branding;
 using EllieAppointment.Web.Accounts;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components.Super;
+using EllieAppointment.Web.Posts;
 using EllieAppointment.Web.Site;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -14,8 +15,8 @@ namespace EllieAppointment.Web.Branding;
 
 /// <summary>
 /// The super-admin's preview of a client's site with an unsaved design, on the admin address (so the editor can show
-/// it in a frame). It renders the real home page with the client's real services and branches, read through the
-/// client's own data access, and the draft's colors, text, and pictures. Nothing is cached.
+/// it in a frame). It renders the real home page with the client's real services, branches, and published posts, read
+/// through the client's own data access, and the draft's colors, text, and pictures. Nothing is cached.
 /// </summary>
 public static class BrandingPreviewEndpoints
 {
@@ -35,7 +36,7 @@ public static class BrandingPreviewEndpoints
             }
 
             var look = draft.ToLook();
-            var media = SiteMedia.For(look, PagePath(clientId, token), $"r={draft.Revision.ToString(CultureInfo.InvariantCulture)}");
+            var media = SiteMedia.For(look, PagePath(clientId, token), $"r={draft.Revision.ToString(CultureInfo.InvariantCulture)}", $"{PagePath(clientId, token)}/posts");
             http.Response.Headers.CacheControl = NoStore;
             return new RazorComponentResult<SitePreview>(new Dictionary<string, object?>
             {
@@ -53,6 +54,26 @@ public static class BrandingPreviewEndpoints
 
             http.Response.Headers.CacheControl = NoStore;
             return Results.Text(ThemeAssets.Stylesheet(ThemePalette.From(draft.Colors)), "text/css; charset=utf-8");
+        });
+
+        preview.MapGet("/posts/{imageId:guid}/{size}", async (Guid clientId, string token, Guid imageId, string size, BrandingPreviews previews, IServiceScopeFactory scopes, HttpContext http) =>
+        {
+            if (previews.Find(clientId, token) is null || size is not (PostImages.WebSize or PostImages.Thumbnail))
+            {
+                return Results.NotFound();
+            }
+
+            // Read as the client's own site would, so only its published posts' pictures are found.
+            await using var scope = scopes.CreateAsyncScope();
+            scope.ServiceProvider.GetRequiredService<ClientContext>().Initialize(HostResolution.ForClient(clientId), new ClaimsPrincipal());
+            if (await scope.ServiceProvider.GetRequiredService<SitePosts>().OpenImageAsync(imageId, size == PostImages.Thumbnail, includeDrafts: false, http.RequestAborted) is not { } picture)
+            {
+                return Results.NotFound();
+            }
+
+            http.Response.Headers.XContentTypeOptions = "nosniff";
+            http.Response.Headers.CacheControl = NoStore;
+            return Results.Stream(picture, "image/jpeg");
         });
 
         preview.MapGet("/{name}", async (Guid clientId, string token, string name, BrandingPreviews previews, IFileStorage files, HttpContext http) =>

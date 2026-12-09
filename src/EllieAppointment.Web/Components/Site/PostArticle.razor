@@ -1,0 +1,40 @@
+<article class="site-post">
+    <a class="site-back" href="@SiteAreas.Posts">&larr; All posts</a>
+    <header class="site-post-head">
+        <h1>@Post.Title</h1>
+        @if (Post.PublishedOn is { } date)
+        {
+            <p class="site-post-date"><time datetime="@PostDates.Machine(date)">@PostDates.Display(date)</time></p>
+        }
+        else
+        {
+            <p class="site-post-date">Draft: not on your site yet</p>
+        }
+    </header>
+    @if (Post.Cover is { } cover)
+    {
+        <figure class="site-post-cover">
+            <img src="@Media.PostPicture(cover.Id)" alt="@cover.AltText" />
+        </figure>
+    }
+    <PostBody Blocks="Post.Blocks" />
+    @if (Post.Gallery.Count > 0)
+    {
+        <ul class="site-post-gallery" aria-label="Pictures">
+            @foreach (var picture in Post.Gallery)
+            {
+                <li>
+                    <a href="@Media.PostPicture(picture.Id)">
+                        <img src="@Media.PostPicture(picture.Id, thumbnail: true)" alt="@picture.AltText" loading="lazy" />
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+    @if (ShowAppointmentButton)
+    {
+        <div class="site-actions">
+            <a class="site-button" href="@SiteAreas.Appointment">Make an appointment</a>
+        </div>
+    }
+</article>

@@ -1,0 +1,18 @@
+@foreach (var run in Runs)
+{
+    @switch (run.Kind)
+    {
+        case PostInlineKind.Bold:
+            <strong>@run.Text</strong>
+            break;
+        case PostInlineKind.Italic:
+            <em>@run.Text</em>
+            break;
+        case PostInlineKind.Link:
+            <a href="@run.Url" rel="nofollow noopener noreferrer">@run.Text</a>
+            break;
+        default:
+            @run.Text
+            break;
+    }
+}

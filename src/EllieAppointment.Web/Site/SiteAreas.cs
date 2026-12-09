@@ -1,16 +1,20 @@
 namespace EllieAppointment.Web.Site;
 
-/// <summary>The public appointment pages' addresses. They exist only on a client's own site.</summary>
+/// <summary>The public site's own addresses (appointments, posts, the sitemap). They exist only on a client's own site.</summary>
 public static class SiteAreas
 {
     public const string Appointment = "/appointment";
     public const string Confirm = "/confirm";
     public const string MyAppointment = "/my-appointment";
+    public const string Posts = "/posts";
+    public const string Sitemap = "/sitemap.xml";
+    public const string Robots = "/robots.txt";
 
     public const string AnyStaff = "any";
 
     public static bool IsSitePath(PathString path) =>
-        path.StartsWithSegments(Appointment) || path.StartsWithSegments(Confirm) || path.StartsWithSegments(MyAppointment);
+        path.StartsWithSegments(Appointment) || path.StartsWithSegments(Confirm) || path.StartsWithSegments(MyAppointment)
+        || path.StartsWithSegments(Posts) || path == Sitemap || path == Robots;
 
     public static string Branch(string branchSlug) => $"{Appointment}/{Uri.EscapeDataString(branchSlug)}";
 
@@ -26,4 +30,8 @@ public static class SiteAreas
     public static string ManageChange(string token) => $"{Manage(token)}/change";
 
     public static string ManageCancel(string token) => $"{Manage(token)}/cancel";
+
+    public static string Post(string slug) => $"{Posts}/{Uri.EscapeDataString(slug)}";
+
+    public static string PostsPage(int page) => page <= 1 ? Posts : $"{Posts}?page={page}";
 }

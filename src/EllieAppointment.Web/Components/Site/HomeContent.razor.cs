@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace EllieAppointment.Web.Components.Site;
 
 /// <summary>
-/// The sections of a client's home page: hero, about, services, branches, and contact. The same markup serves all
+/// The sections of a client's home page: hero, about, services, latest posts, branches, and contact. The same markup serves all
 /// three designs; <c>site.css</c> arranges it per design. The text the super-admin leaves empty falls back to plain
 /// default wording.
 /// </summary>
@@ -26,7 +26,7 @@ public partial class HomeContent
 
     private ThemeContact Contact => Site.Look.Contact;
 
-    private bool TakesAppointments => Site.Branches.Any(branch => branch.Services.Count > 0);
+    private bool TakesAppointments => Site.TakesAppointments;
 
     private string Heading => Texts.HeroHeading ?? Site.BusinessName;
 

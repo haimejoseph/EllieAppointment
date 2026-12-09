@@ -77,6 +77,19 @@
         </section>
     }
 
+    @if (Site.HasPosts)
+    {
+        <section id="posts" class="site-band site-posts" aria-labelledby="posts-title">
+            <div class="site-band-inner">
+                <div class="site-section-head">
+                    <h2 id="posts-title">Latest posts</h2>
+                </div>
+                <PostCards Posts="Site.LatestPosts" Media="Media" HeadingLevel="3" />
+                <p class="site-posts-more"><a href="@SiteAreas.Posts">All posts</a></p>
+            </div>
+        </section>
+    }
+
     @if (Site.Branches.Count > 0)
     {
         <section id="branches" class="site-band site-branches" aria-labelledby="branches-title">

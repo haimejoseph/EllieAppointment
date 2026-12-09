@@ -24,6 +24,9 @@ public sealed record SiteOverview(
     /// <summary>The site links to its posts once there is one to read.</summary>
     public bool HasPosts => LatestPosts.Count > 0;
 
+    /// <summary>Some branch has a service customers can book online.</summary>
+    public bool TakesAppointments => Branches.Any(branch => branch.Services.Count > 0);
+
     public SiteBranch? FindBranch(string? slug) => Branches.SingleOrDefault(branch => branch.Slug == slug);
 }
 

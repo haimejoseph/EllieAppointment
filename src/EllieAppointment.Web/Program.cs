@@ -10,6 +10,7 @@ using EllieAppointment.Web.Branding;
 using EllieAppointment.Web.Catalog;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
+using EllieAppointment.Web.Posts;
 using EllieAppointment.Web.Site;
 using MudBlazor.Services;
 using Serilog;
@@ -73,6 +74,8 @@ app.MapAccountEndpoints();
 app.MapSuperAdminEndpoints();
 app.MapStaffPhotos();
 app.MapThemeAssets();
+app.MapPostImages();
+app.MapSitemap();
 app.MapBrandingPreview();
 app.MapFollowUpExport();
 app.MapRazorComponents<App>()

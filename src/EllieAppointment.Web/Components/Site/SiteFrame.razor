@@ -28,6 +28,10 @@
                         <a class="site-nav-link" href="#contact">Contact</a>
                     }
                 }
+                @if (Site.HasPosts)
+                {
+                    <a class="site-nav-link" href="@SiteAreas.Posts">Posts</a>
+                }
                 @if (ShowAppointmentLink)
                 {
                     <a class="site-header-button" href="@SiteAreas.Appointment">Make an appointment</a>
@@ -43,7 +47,7 @@
         }
         else
         {
-            <div class="site-container">
+            <div class="@(IsWide ? "site-container site-container-wide" : "site-container")">
                 @ChildContent
             </div>
         }

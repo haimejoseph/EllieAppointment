@@ -1,0 +1,40 @@
+@page "/posts"
+@inherits SitePage
+
+@if (_site is not null && _page is not null)
+{
+    <PageTitle>@PageTitleText</PageTitle>
+    <SiteFrame Site="_site" IsWide="true">
+        <Head>
+            <meta name="description" content="@($"News and offers from {_site.BusinessName}.")" />
+            <link rel="canonical" href="@Absolute(SiteAreas.PostsPage(_page.Page))" />
+        </Head>
+        <ChildContent>
+            <div class="site-posts-page">
+                <h1>Posts</h1>
+                @if (_page.Posts.Count == 0)
+                {
+                    <p class="site-muted">There are no posts yet. Please come back soon.</p>
+                }
+                else
+                {
+                    <PostCards Posts="_page.Posts" Media="ThemeAssets.Live(_site.Look)" />
+                }
+                @if (_page.PageCount > 1)
+                {
+                    <nav class="site-pager" aria-label="More posts">
+                        @if (_page.Page > 1)
+                        {
+                            <a class="site-button site-button-secondary" href="@SiteAreas.PostsPage(_page.Page - 1)">Newer posts</a>
+                        }
+                        <span class="site-muted">Page @_page.Page of @_page.PageCount</span>
+                        @if (_page.Page < _page.PageCount)
+                        {
+                            <a class="site-button site-button-secondary" href="@SiteAreas.PostsPage(_page.Page + 1)">Older posts</a>
+                        }
+                    </nav>
+                }
+            </div>
+        </ChildContent>
+    </SiteFrame>
+}

@@ -24,6 +24,10 @@ public partial class SiteFrame
     [Parameter]
     public bool IsHome { get; set; }
 
+    /// <summary>A wider column, for pages of cards such as the posts.</summary>
+    [Parameter]
+    public bool IsWide { get; set; }
+
     /// <summary>
     /// The page's own head tags. Blazor shows only the last <c>HeadContent</c> rendered, so pages pass theirs here
     /// instead of writing their own, which would hide the stylesheet or be hidden by it.

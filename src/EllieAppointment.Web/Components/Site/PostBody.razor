@@ -1,0 +1,31 @@
+<div class="site-post-body">
+    @foreach (var block in Blocks)
+    {
+        @switch (block)
+        {
+            case PostHeading heading:
+                <h2><PostInlines Runs="heading.Content" /></h2>
+                break;
+            case PostBulletList list:
+                <ul>
+                    @foreach (var item in list.Items)
+                    {
+                        <li><PostInlines Runs="item" /></li>
+                    }
+                </ul>
+                break;
+            case PostParagraph paragraph:
+                <p>
+                    @for (var index = 0; index < paragraph.Lines.Count; index++)
+                    {
+                        @if (index > 0)
+                        {
+                            <br />
+                        }
+                        <PostInlines Runs="paragraph.Lines[index]" />
+                    }
+                </p>
+                break;
+        }
+    }
+</div>

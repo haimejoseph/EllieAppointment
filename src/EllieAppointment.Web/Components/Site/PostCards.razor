@@ -1,0 +1,31 @@
+<ul class="site-post-list">
+    @foreach (var post in Posts)
+    {
+        <li class="site-post-card">
+            <a class="site-post-card-link" href="@SiteAreas.Post(post.Slug)">
+                @if (post.Cover is { } cover)
+                {
+                    <img class="site-post-card-image" src="@Media.PostPicture(cover.Id, thumbnail: true)" alt="@cover.AltText" loading="lazy" />
+                }
+                <span class="site-post-card-text">
+                    @if (post.PublishedOn is { } date)
+                    {
+                        <time class="site-post-date" datetime="@PostDates.Machine(date)">@PostDates.Display(date)</time>
+                    }
+                    @if (HeadingLevel == 3)
+                    {
+                        <h3 class="site-post-card-title">@post.Title</h3>
+                    }
+                    else
+                    {
+                        <h2 class="site-post-card-title">@post.Title</h2>
+                    }
+                    @if (post.Excerpt.Length > 0)
+                    {
+                        <span class="site-post-card-excerpt">@post.Excerpt</span>
+                    }
+                </span>
+            </a>
+        </li>
+    }
+</ul>

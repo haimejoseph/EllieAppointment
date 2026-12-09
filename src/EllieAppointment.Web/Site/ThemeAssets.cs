@@ -4,6 +4,7 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Application.Site;
 using EllieAppointment.Domain.Branding;
 using EllieAppointment.Web.Clients;
+using EllieAppointment.Web.Posts;
 
 namespace EllieAppointment.Web.Site;
 
@@ -12,8 +13,11 @@ namespace EllieAppointment.Web.Site;
 /// <param name="Logo">Or null without a logo.</param>
 /// <param name="Hero">Or null without a hero picture.</param>
 /// <param name="About">Or null without an about picture.</param>
-public sealed record SiteMedia(string Stylesheet, string? Logo, string? Hero, string? About)
+/// <param name="PostPictures">Where post pictures are served, without a trailing slash.</param>
+public sealed record SiteMedia(string Stylesheet, string? Logo, string? Hero, string? About, string PostPictures)
 {
+    public string PostPicture(Guid imageId, bool thumbnail = false) => PostImages.Url(PostPictures, imageId, thumbnail);
+
     public string? Of(BrandingImage image) => image switch
     {
         BrandingImage.Logo => Logo,
@@ -24,10 +28,12 @@ public sealed record SiteMedia(string Stylesheet, string? Logo, string? Hero, st
     /// <param name="look">The site's look.</param>
     /// <param name="basePath">Where the stylesheet and pictures are served, without a trailing slash.</param>
     /// <param name="query">Added to every address; the version makes browsers fetch new files after a save.</param>
-    public static SiteMedia For(SiteLook look, string basePath, string query)
+    /// <param name="postPictures">Where post pictures are served; the live address unless set.</param>
+    public static SiteMedia For(SiteLook look, string basePath, string query, string postPictures = PostImages.BasePath)
     {
         string? Picture(BrandingImage image) => look.Has(image) ? $"{basePath}/{ThemeAssets.FileName(image)}?{query}" : null;
-        return new SiteMedia($"{basePath}/{ThemeAssets.StylesheetFile}?{query}", Picture(BrandingImage.Logo), Picture(BrandingImage.Hero), Picture(BrandingImage.About));
+        return new SiteMedia(
+            $"{basePath}/{ThemeAssets.StylesheetFile}?{query}", Picture(BrandingImage.Logo), Picture(BrandingImage.Hero), Picture(BrandingImage.About), postPictures);
     }
 }
 

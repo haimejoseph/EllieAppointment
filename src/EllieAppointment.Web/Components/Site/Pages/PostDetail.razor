@@ -1,0 +1,30 @@
+@page "/posts/{Slug}"
+@inherits SitePage
+
+@if (_site is not null && _post is not null)
+{
+    <PageTitle>@_post.Title | @_site.BusinessName</PageTitle>
+    <SiteFrame Site="_site">
+        <Head>
+            <meta name="description" content="@_post.Description" />
+            <link rel="canonical" href="@CanonicalUrl" />
+            <meta property="og:type" content="article" />
+            <meta property="og:site_name" content="@_site.BusinessName" />
+            <meta property="og:title" content="@_post.Title" />
+            <meta property="og:description" content="@_post.Description" />
+            <meta property="og:url" content="@CanonicalUrl" />
+            @if (_post.Cover is { } cover)
+            {
+                <meta property="og:image" content="@Absolute(_media!.PostPicture(cover.Id))" />
+                <meta name="twitter:card" content="summary_large_image" />
+            }
+            @if (_post.PublishedOn is { } date)
+            {
+                <meta property="article:published_time" content="@PostDates.Machine(date)" />
+            }
+        </Head>
+        <ChildContent>
+            <PostArticle Post="_post" Media="_media!" ShowAppointmentButton="_site.TakesAppointments" />
+        </ChildContent>
+    </SiteFrame>
+}
