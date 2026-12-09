@@ -14,6 +14,7 @@ public partial class AdminLayout
     private IDbContextFactory<AppDbContext> DbContextFactory { get; set; } = default!;
 
     private string _clientName = "";
+    private bool _postsEnabled;
 
     protected override async Task OnInitializedAsync()
     {
@@ -23,6 +24,7 @@ public partial class AdminLayout
         }
 
         await using var context = await DbContextFactory.CreateDbContextAsync();
-        _clientName = await context.Clients.Select(client => client.Name).SingleOrDefaultAsync() ?? "";
+        var client = await context.Clients.Select(client => new { client.Name, client.PostsEnabled }).SingleOrDefaultAsync();
+        (_clientName, _postsEnabled) = (client?.Name ?? "", client?.PostsEnabled ?? false);
     }
 }

@@ -1,21 +1,12 @@
 using System.Net;
-using EllieAppointment.Application.Files;
-using EllieAppointment.Application.Hosting;
-using EllieAppointment.Application.Posts;
 using EllieAppointment.Domain.Posts;
-using EllieAppointment.Infrastructure.Persistence;
-using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Tests.Accounts;
-using EllieAppointment.Web.Tests.Clients;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace EllieAppointment.Web.Tests.Site;
 
 /// <summary>The public posts pages, post pictures, and the sitemap, over HTTP.</summary>
 public sealed class PostPagesTests(WebAppFactory app)
 {
-    private static readonly byte[] _jpeg = [0xFF, 0xD8, 0xFF, 0xDB, 1, 2, 3];
 
     private readonly CancellationToken _cancellationToken = TestContext.Current.CancellationToken;
 
@@ -156,41 +147,8 @@ public sealed class PostPagesTests(WebAppFactory app)
 
     private static string SitePath(string slug) => $"/posts/{slug}";
 
-    private async Task SwitchPostsAsync(Guid clientId, bool on)
-    {
-        await using var context = await app.Services.GetRequiredService<ISystemDbContextFactory>().CreateDbContextAsync(_cancellationToken);
-        var client = await context.Clients.SingleAsync(candidate => candidate.Id == clientId, _cancellationToken);
-        client.SetPostsModule(on, null);
-        await context.SaveChangesAsync(_cancellationToken);
-    }
+    private Task SwitchPostsAsync(Guid clientId, bool on) => TestPosts.SwitchAsync(app, clientId, on, _cancellationToken);
 
-    /// <summary>Saves a post through the client's own data access, with one stored picture when asked.</summary>
-    private async Task<Post> AddPostAsync(Guid clientId, string title, string body, bool published, bool withPicture = false)
-    {
-        await using var scope = app.Services.CreateAsyncScope();
-        scope.ServiceProvider.GetRequiredService<ClientContext>().Initialize(HostResolution.ForClient(clientId), SignedIn.Anonymous);
-        var store = scope.ServiceProvider.GetRequiredService<IPostStore>();
-        var now = DateTimeOffset.UtcNow;
-        var post = new Post(title, Post.SlugFor(title, await store.SlugsAsync(_cancellationToken)), body, now);
-        if (withPicture)
-        {
-            var files = scope.ServiceProvider.GetRequiredService<IFileStorage>();
-            using var web = new MemoryStream(_jpeg);
-            using var thumbnail = new MemoryStream(_jpeg);
-            post.AddImage(
-                await files.SaveAsync(clientId, "posts", ".jpg", web, _cancellationToken),
-                await files.SaveAsync(clientId, "posts", ".jpg", thumbnail, _cancellationToken),
-                _jpeg.Length * 2,
-                10,
-                now);
-        }
-
-        if (published)
-        {
-            post.Publish(now);
-        }
-
-        (await store.AddAsync(post, _cancellationToken)).Succeeded.Should().BeTrue();
-        return post;
-    }
+    private Task<Post> AddPostAsync(Guid clientId, string title, string body, bool published, bool withPicture = false) =>
+        TestPosts.AddAsync(app, clientId, title, body, published, _cancellationToken, withPicture);
 }

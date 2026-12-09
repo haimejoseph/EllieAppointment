@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@using EllieAppointment.Web.Posts
 
 <AdminShell Title="@_clientName" Home="@AdminAreas.AdminHome">
     <Navigation>
@@ -13,6 +14,10 @@
             <MudNavLink Href="/admin/services" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.ListAlt">Services</MudNavLink>
             <MudNavLink Href="/admin/branches" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Store">Branches</MudNavLink>
             <MudNavLink Href="/admin/managers" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.People">Branch managers</MudNavLink>
+            @if (_postsEnabled)
+            {
+                <MudNavLink Href="@PostPreviewEndpoints.Root" Match="NavLinkMatch.Prefix" Icon="@Icons.Material.Filled.Article">Posts</MudNavLink>
+            }
         </AuthorizeView>
     </Navigation>
     <ChildContent>@Body</ChildContent>

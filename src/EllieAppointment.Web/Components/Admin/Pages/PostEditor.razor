@@ -1,0 +1,161 @@
+@page "/admin/posts/new"
+@page "/admin/posts/{PostId:guid}"
+@attribute [Authorize(Policy = AdminPolicies.Owner)]
+@layout AdminLayout
+@using EllieAppointment.Application.Posts
+@using EllieAppointment.Domain.Posts
+@using EllieAppointment.Web.Posts
+
+<PageTitle>@(PostId is null ? "New post" : "Edit post")</PageTitle>
+
+<MudLink Href="@PostPreviewEndpoints.Root" Typo="Typo.body2" Class="mb-2 d-inline-block">&larr; All posts</MudLink>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Info">@_error</MudAlert>
+}
+else if (_loaded)
+{
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-4">
+        <MudText Typo="Typo.h4">@(PostId is null ? "New post" : "Edit post")</MudText>
+        @if (_post is not null)
+        {
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(IsPublished ? Color.Success : Color.Default)">@(IsPublished ? "Published" : "Draft")</MudChip>
+        }
+    </MudStack>
+
+    <MudGrid>
+        <MudItem xs="12" lg="@(_post is null ? 12 : 6)">
+            <MudPaper Class="pa-4 mb-4" Elevation="1">
+                @if (_message is not null)
+                {
+                    <MudAlert Severity="Severity.Error" Class="mb-3">@_message</MudAlert>
+                }
+                <MudTextField T="string" @bind-Value="_title" Label="Title" Variant="Variant.Outlined" MaxLength="@Post.MaxTitleLength" Counter="@Post.MaxTitleLength" Immediate="true" Class="mb-3" />
+                <MudTextField T="string" @bind-Value="_body" Label="Text" Variant="Variant.Outlined" Lines="16" MaxLength="@Post.MaxBodyLength" Immediate="true"
+                              HelperText="Plain text. See the formatting below." />
+                <MudExpansionPanels Elevation="0" Class="mt-2">
+                    <MudExpansionPanel Text="Formatting">
+                        <MudText Typo="Typo.body2">A blank line starts a new paragraph.</MudText>
+                        <MudText Typo="Typo.body2"><code>## Opening hours</code> at the start of a line makes a subheading.</MudText>
+                        <MudText Typo="Typo.body2"><code>- </code> or <code>* </code> at the start of lines makes a list.</MudText>
+                        <MudText Typo="Typo.body2"><code>**bold**</code> and <code>*italic*</code> for emphasis.</MudText>
+                        <MudText Typo="Typo.body2"><code>[our menu](https://example.com/menu)</code> makes a link; a web address on its own becomes a link too.</MudText>
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
+                @if (_post is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-3">
+                        Address on your site: <code>@SiteAddress</code>
+                        @(_post.CanChangeSlug ? " (it follows the title until the post is first published)" : " (fixed since the post was first published)")
+                    </MudText>
+                }
+            </MudPaper>
+
+            <MudStack Row="true" Spacing="2" Wrap="Wrap.Wrap" Class="mb-6">
+                @if (_post is null)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="CreateAsync">Save draft</MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="@(IsPublished ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" Disabled="_busy || !IsChanged" OnClick="SaveAsync">
+                        @(IsPublished ? "Save changes" : "Save draft")
+                    </MudButton>
+                    @if (IsPublished)
+                    {
+                        <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="UnpublishAsync">Unpublish</MudButton>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="PublishAsync">Publish</MudButton>
+                    }
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_busy" OnClick="DeleteAsync">Delete</MudButton>
+                }
+            </MudStack>
+
+            @if (_post is not null)
+            {
+                <MudPaper Class="pa-4 mb-4" Elevation="1">
+                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+                        <MudText Typo="Typo.h6">Pictures (@_post.Images.Count of @_post.MaxImages)</MudText>
+                        <MudFileUpload T="IReadOnlyList<IBrowserFile>" FilesChanged="PicturesChosenAsync" Accept=".jpg,.jpeg,.png,.webp" MaximumFileCount="@_post.MaxImages"
+                                       Disabled="@(_busy || _post.Images.Count >= _post.MaxImages)">
+                            <CustomContent Context="upload">
+                                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.AddPhotoAlternate" Disabled="@(_busy || _post.Images.Count >= _post.MaxImages)"
+                                           OnClick="upload.OpenFilePickerAsync">Add pictures</MudButton>
+                            </CustomContent>
+                            <SelectedTemplate Context="files"></SelectedTemplate>
+                        </MudFileUpload>
+                    </MudStack>
+                    <MudText Typo="Typo.caption" Class="d-block mb-3">
+                        JPG, PNG, or WebP, up to 2 MB each. The first picture is the cover unless you choose another.
+                        Picture space used: @_post.Storage.Describe().
+                    </MudText>
+                    @foreach (var problem in _uploadProblems)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@problem</MudAlert>
+                    }
+                    @for (var index = 0; index < _post.Images.Count; index++)
+                    {
+                        var image = _post.Images[index];
+                        var isFirst = index == 0;
+                        var isLast = index == _post.Images.Count - 1;
+                        var isCover = _post.Cover == image.Id;
+                        <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Start" Class="mb-4">
+                            <img src="@PostImages.Url(PostImages.BasePath, image.Id, thumbnail: true)" alt="@image.AltText" width="120" height="90" style="object-fit:cover;border-radius:4px" />
+                            <MudStack Spacing="1" Style="flex:1">
+                                <MudStack Row="true" Spacing="1" AlignItems="AlignItems.Center">
+                                    @if (isCover)
+                                    {
+                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">Cover</MudChip>
+                                    }
+                                    <MudText Typo="Typo.caption">@SizeText(image.SizeBytes)</MudText>
+                                </MudStack>
+                                <MudTextField T="string" Value="@AltTextOf(image)" ValueChanged="text => _altTexts[image.Id] = text" Immediate="true" Label="Description, for people who cannot see it"
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="@PostImage.MaxAltTextLength" />
+                                <MudStack Row="true" Spacing="1" Wrap="Wrap.Wrap">
+                                    <MudButton Size="Size.Small" Disabled="@(_busy || AltTextOf(image) == (image.AltText ?? ""))" OnClick="() => SaveAltTextAsync(image)">Save description</MudButton>
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.ArrowUpward" aria-label="Move earlier" Disabled="@(_busy || isFirst)" OnClick="() => MoveAsync(image, -1)" />
+                                    <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.ArrowDownward" aria-label="Move later" Disabled="@(_busy || isLast)" OnClick="() => MoveAsync(image, 1)" />
+                                    @if (isCover)
+                                    {
+                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => SetCoverAsync(null)">No cover</MudButton>
+                                    }
+                                    else
+                                    {
+                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => SetCoverAsync(image.Id)">Make cover</MudButton>
+                                    }
+                                    <MudButton Size="Size.Small" Color="Color.Error" Disabled="_busy" OnClick="() => RemovePictureAsync(image)">Remove</MudButton>
+                                </MudStack>
+                            </MudStack>
+                        </MudStack>
+                    }
+                </MudPaper>
+            }
+        </MudItem>
+
+        @if (_post is not null)
+        {
+            <MudItem xs="12" lg="6">
+                <MudPaper Class="pa-2" Elevation="1" Style="position:sticky;top:72px">
+                    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="px-2 pb-2">
+                        <MudText Typo="Typo.subtitle1">Preview of the saved post</MudText>
+                        <MudToggleGroup T="bool" @bind-Value="_phoneWidth" Size="Size.Small">
+                            <MudToggleItem Value="false" Text="Desktop" />
+                            <MudToggleItem Value="true" Text="Phone" />
+                        </MudToggleGroup>
+                    </MudStack>
+                    @if (IsChanged)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning" Class="px-2 pb-2 d-block">Your unsaved changes are not in the preview yet.</MudText>
+                    }
+                    <div style="display:flex;justify-content:center;background:#eceff1">
+                        <iframe src="@PreviewUrl" title="Preview of the post on your site" loading="lazy"
+                                style="@($"width:{(_phoneWidth ? "390px" : "100%")};height:75vh;border:0;background:#ffffff")"></iframe>
+                    </div>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}

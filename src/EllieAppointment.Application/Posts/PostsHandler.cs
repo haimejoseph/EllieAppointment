@@ -3,7 +3,9 @@ using EllieAppointment.Application.Audit;
 using EllieAppointment.Application.ClientAdmin;
 using EllieAppointment.Application.Clients;
 using EllieAppointment.Application.Files;
+using EllieAppointment.Application.Site;
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Posts;
 
 namespace EllieAppointment.Application.Posts;
@@ -16,11 +18,11 @@ public sealed record PostInput(string? Title, string? Body);
 /// <param name="Title">Its title.</param>
 /// <param name="Slug">Its address on the site.</param>
 /// <param name="Status">Draft or published.</param>
-/// <param name="PublishedUtc">When it was first published.</param>
-/// <param name="UpdatedUtc">When it last changed.</param>
+/// <param name="Published">When it was first published, on the client's clock.</param>
+/// <param name="Updated">When it last changed, on the client's clock.</param>
 /// <param name="ImageCount">How many pictures it has.</param>
 /// <param name="Cover">Its cover picture, or null.</param>
-public sealed record PostSummary(Guid Id, string Title, string Slug, PostStatus Status, DateTimeOffset? PublishedUtc, DateTimeOffset UpdatedUtc, int ImageCount, Guid? Cover);
+public sealed record PostSummary(Guid Id, string Title, string Slug, PostStatus Status, DateTime? Published, DateTime Updated, int ImageCount, Guid? Cover);
 
 /// <param name="Posts">Drafts first, then the newest.</param>
 /// <param name="Storage">The picture space used and allowed.</param>
@@ -44,8 +46,8 @@ public sealed record PostImageDetails(Guid Id, string? AltText, long SizeBytes);
 /// <param name="CanChangeSlug">False once it was ever published.</param>
 /// <param name="Body">Its text.</param>
 /// <param name="Status">Draft or published.</param>
-/// <param name="PublishedUtc">When it was first published.</param>
-/// <param name="UpdatedUtc">When it last changed.</param>
+/// <param name="Published">When it was first published, on the client's clock.</param>
+/// <param name="Updated">When it last changed, on the client's clock.</param>
 /// <param name="Cover">Its cover picture, or null.</param>
 /// <param name="Images">In order.</param>
 /// <param name="MaxImages">How many pictures a post may have.</param>
@@ -57,8 +59,8 @@ public sealed record PostDetails(
     bool CanChangeSlug,
     string? Body,
     PostStatus Status,
-    DateTimeOffset? PublishedUtc,
-    DateTimeOffset UpdatedUtc,
+    DateTime? Published,
+    DateTime Updated,
     Guid? Cover,
     IReadOnlyList<PostImageDetails> Images,
     int MaxImages,
@@ -107,8 +109,10 @@ public sealed class PostsHandler(
             return Result.Failure<PostsOverview>(allowed.Error!);
         }
 
+        var zone = LocalTimes.Zone(allowed.Value!.TimeZone);
         var posts = (await store.ListAsync(cancellationToken))
-            .Select(post => new PostSummary(post.Id, post.Title, post.Slug, post.Status, post.PublishedUtc, post.UpdatedUtc, post.Images.Count, post.CoverImageId))
+            .Select(post => new PostSummary(
+                post.Id, post.Title, post.Slug, post.Status, Local(zone, post.PublishedUtc), LocalTimes.ToLocal(zone, post.UpdatedUtc), post.Images.Count, post.CoverImageId))
             .ToList();
         return Result.Of(new PostsOverview(posts, await StorageAsync(allowed.Value!, cancellationToken)));
     }
@@ -126,6 +130,7 @@ public sealed class PostsHandler(
             return Result.Failure<PostDetails>(PostMessages.NotFound);
         }
 
+        var zone = LocalTimes.Zone(allowed.Value!.TimeZone);
         return Result.Of(new PostDetails(
             post.Id,
             post.Title,
@@ -133,12 +138,26 @@ public sealed class PostsHandler(
             post.CanChangeSlug,
             post.Body,
             post.Status,
-            post.PublishedUtc,
-            post.UpdatedUtc,
+            Local(zone, post.PublishedUtc),
+            LocalTimes.ToLocal(zone, post.UpdatedUtc),
             post.CoverImageId,
             post.Images.Select(image => new PostImageDetails(image.Id, image.AltText, image.SizeBytes)).ToList(),
             settings.MaxImagesPerPost,
             await StorageAsync(allowed.Value!, cancellationToken)));
+    }
+
+    /// <summary>The post as the site shows it, also while it is a draft, for the owner's preview.</summary>
+    public async Task<Result<SitePost>> PreviewAsync(Guid postId, CancellationToken cancellationToken)
+    {
+        var allowed = await AccessAsync(cancellationToken);
+        if (!allowed.Succeeded)
+        {
+            return Result.Failure<SitePost>(allowed.Error!);
+        }
+
+        return await store.FindAsync(postId, cancellationToken) is { } post
+            ? Result.Of(SitePosts.ToSitePost(post, allowed.Value!.TimeZone))
+            : Result.Failure<SitePost>(PostMessages.NotFound);
     }
 
     /// <returns>The new draft's ID.</returns>
@@ -315,6 +334,8 @@ public sealed class PostsHandler(
     /// <param name="cancellationToken">Cancels the save.</param>
     public Task<Result> SetCoverAsync(Guid postId, Guid? imageId, CancellationToken cancellationToken) =>
         ChangeAsync(postId, AuditActions.PostPicturesChanged, "Changed the cover picture of the post {0}.", (post, now) => post.SetCover(imageId, now), cancellationToken);
+
+    private static DateTime? Local(TimeZoneInfo zone, DateTimeOffset? utc) => utc is { } value ? LocalTimes.ToLocal(zone, value) : null;
 
     private static string? Validate(PostInput input) =>
         !Post.IsValidTitle(input.Title) ? $"Enter a title, up to {Post.MaxTitleLength} characters."

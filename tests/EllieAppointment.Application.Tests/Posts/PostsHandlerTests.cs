@@ -242,6 +242,25 @@ public sealed class PostsHandlerTests
         (await Handler().PublishAsync(foreign.Id, _cancellationToken)).Error.Should().Be(PostMessages.NotFound);
     }
 
+    [Fact]
+    public async Task The_owner_previews_a_draft_and_sees_times_on_the_business_clock()
+    {
+        var id = (await Handler().CreateAsync(new PostInput("Promo", "**Half price** cuts."), _cancellationToken)).Value;
+        await Handler().AddImageAsync(id, Upload(FileTypesTests.JpegBytes), _cancellationToken);
+
+        var preview = await Handler().PreviewAsync(id, _cancellationToken);
+        await Handler().PublishAsync(id, _cancellationToken);
+        var listed = (await Handler().ListAsync(_cancellationToken)).Value!.Posts.Single();
+
+        (preview.Value!.Title, preview.Value.PublishedOn, preview.Value.Cover?.Id).Should().Be(("Promo", (DateOnly?)null, _store.Posts[0].CoverImageId));
+        preview.Value.Blocks.Should().ContainSingle();
+        listed.Published.Should().Be(new DateTime(2026, 12, 9, 10, 0, 0), "Manila is 8 hours ahead of UTC");
+        listed.Updated.Should().BeCloseTo(new DateTime(2026, 12, 9, 10, 0, 0), TimeSpan.FromMilliseconds(1));
+        (await Handler().PreviewAsync(Guid.CreateVersion7(), _cancellationToken)).Error.Should().Be(PostMessages.NotFound);
+        _store.Module = new PostModule(false, null);
+        (await Handler().PreviewAsync(id, _cancellationToken)).Error.Should().Be(PostsHandler.ModuleOff);
+    }
+
     private PostsHandler Handler() =>
         new(_store, new BranchAccess(_currentAdmin, new FakeCatalogStore(_clientId)), new FixedClient(_clientId), _audit, _files, _images, _throttle, _settings, new FixedTimeProvider(_now));
 

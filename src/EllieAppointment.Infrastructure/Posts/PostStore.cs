@@ -14,7 +14,7 @@ internal sealed class PostStore(IDbContextFactory<AppDbContext> dbContextFactory
     {
         await using var context = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         return await context.Clients
-            .Select(client => new PostModule(client.PostsEnabled, client.PostStorageMegabytes))
+            .Select(client => new PostModule(client.PostsEnabled, client.PostStorageMegabytes, client.TimeZone))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

@@ -1,4 +1,5 @@
 using EllieAppointment.Domain;
+using EllieAppointment.Domain.Clients;
 using EllieAppointment.Domain.Posts;
 
 namespace EllieAppointment.Application.Posts;
@@ -51,6 +52,7 @@ public interface IPostStore
 
 /// <param name="IsEnabled">The super-admin switched the module on for this client.</param>
 /// <param name="StorageMegabytes">The client's own limit on picture space, or null for the default.</param>
-public sealed record PostModule(bool IsEnabled, int? StorageMegabytes);
+/// <param name="TimeZone">The client's time zone, for showing dates.</param>
+public sealed record PostModule(bool IsEnabled, int? StorageMegabytes, string TimeZone = Client.DefaultTimeZone);
 
 public sealed record PublishedPosts(IReadOnlyList<Post> Posts, int Total);

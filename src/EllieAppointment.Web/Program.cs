@@ -77,6 +77,7 @@ app.MapThemeAssets();
 app.MapPostImages();
 app.MapSitemap();
 app.MapBrandingPreview();
+app.MapPostPreview();
 app.MapFollowUpExport();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

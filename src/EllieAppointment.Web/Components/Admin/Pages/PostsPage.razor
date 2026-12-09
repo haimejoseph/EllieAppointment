@@ -1,0 +1,55 @@
+@page "/admin/posts"
+@attribute [Authorize(Policy = AdminPolicies.Owner)]
+@layout AdminLayout
+@using EllieAppointment.Domain.Posts
+@using EllieAppointment.Web.Posts
+
+<PageTitle>Posts</PageTitle>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-2">
+    <MudText Typo="Typo.h4">Posts</MudText>
+    @if (_overview is not null)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Href="@PostPreviewEndpoints.NewPost">New post</MudButton>
+    }
+</MudStack>
+
+@if (_error is not null)
+{
+    <MudAlert Severity="Severity.Info">@_error</MudAlert>
+}
+else if (_overview is not null)
+{
+    <MudText Typo="Typo.body2" Class="mb-1">
+        News, offers, and tips for your customers. A post appears on your site, newest first, once you publish it; drafts are only visible here.
+    </MudText>
+    <MudText Typo="Typo.body2" Class="mb-4">Picture space used: @_overview.Storage.Describe().</MudText>
+
+    <MudTable Items="_overview.Posts" Hover="true" Elevation="1">
+        <HeaderContent>
+            <MudTh>Title</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Published</MudTh>
+            <MudTh>Pictures</MudTh>
+            <MudTh>Last change</MudTh>
+            <MudTh></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Title">
+                <MudLink Href="@PostPreviewEndpoints.Editor(context.Id)">@context.Title</MudLink>
+            </MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(context.Status == PostStatus.Published ? Color.Success : Color.Default)">@StatusText(context)</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Published" Style="white-space:nowrap">@DateText(context.Published)</MudTd>
+            <MudTd DataLabel="Pictures">@context.ImageCount</MudTd>
+            <MudTd DataLabel="Last change" Style="white-space:nowrap">@DateText(context.Updated)</MudTd>
+            <MudTd Style="text-align:right">
+                <MudButton Size="Size.Small" Href="@PostPreviewEndpoints.Editor(context.Id)">Edit</MudButton>
+            </MudTd>
+        </RowTemplate>
+        <NoRecordsContent>
+            <MudText>No posts yet. Write the first one.</MudText>
+        </NoRecordsContent>
+    </MudTable>
+}
