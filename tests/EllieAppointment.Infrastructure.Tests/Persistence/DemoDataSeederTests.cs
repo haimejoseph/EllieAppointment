@@ -1,4 +1,5 @@
 using EllieAppointment.Domain.Branding;
+using EllieAppointment.Domain.Posts;
 using EllieAppointment.Infrastructure.Persistence;
 using EllieAppointment.Tests.Shared;
 using Microsoft.EntityFrameworkCore;
@@ -45,6 +46,34 @@ public sealed class DemoDataSeederTests(PostgresFixture postgres)
         clients.Select(client => themes[client.Id].Design).Should().Equal(SiteDesign.Elegant, SiteDesign.Fresh, SiteDesign.Bold);
         clients.Should().AllSatisfy(client => themes[client.Id].HeroHeading.Should().NotBeNullOrEmpty());
         themes[clients[0].Id].Colors.Should().Be(ThemeColors.DefaultsFor(SiteDesign.Elegant));
+        clients.Should().AllSatisfy(client => client.PostsEnabled.Should().BeTrue());
+        (await system.Posts.CountAsync(post => post.ClientId == clients[0].Id && post.Status == PostStatus.Published, cancellationToken)).Should().Be(2);
+        (await system.Posts.CountAsync(cancellationToken)).Should().Be(3 * 3);
+    }
+
+    [Fact]
+    public async Task A_demo_client_from_before_posts_gets_the_module_and_the_demo_posts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var database = await TestDatabase.CreateAsync(postgres.ConnectionString, cancellationToken);
+        await using var data = new DataAccess(database);
+        var seeder = new DemoDataSeeder(data.SystemFactory, new FixedTimeProvider(DataAccess.Now));
+        await seeder.SeedAsync("localhost", cancellationToken);
+        await using (var cleanup = await data.SystemAsync(cancellationToken))
+        {
+            await cleanup.Posts.ExecuteDeleteAsync(cancellationToken);
+            await cleanup.Clients.ExecuteUpdateAsync(setters => setters.SetProperty(client => client.PostsEnabled, false), cancellationToken);
+            var demo3 = await cleanup.Clients.SingleAsync(client => client.Slug == "demo3", cancellationToken);
+            demo3.SetPostsModule(true, null);
+            await cleanup.SaveChangesAsync(cancellationToken);
+        }
+
+        await seeder.SeedAsync("localhost", cancellationToken);
+
+        await using var system = await data.SystemAsync(cancellationToken);
+        (await system.Clients.CountAsync(client => client.PostsEnabled, cancellationToken)).Should().Be(3);
+        (await system.Posts.Join(system.Clients, post => post.ClientId, client => client.Id, (post, client) => client.Slug).Distinct().OrderBy(slug => slug).ToListAsync(cancellationToken))
+            .Should().Equal(["demo1", "demo2"], "demo3 already had the module on, so its owner chose to have no posts");
     }
 
     [Fact]

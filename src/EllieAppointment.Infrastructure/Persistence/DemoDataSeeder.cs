@@ -3,6 +3,7 @@ using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
+using EllieAppointment.Domain.Posts;
 using Microsoft.EntityFrameworkCore;
 using static System.DayOfWeek;
 
@@ -11,10 +12,12 @@ namespace EllieAppointment.Infrastructure.Persistence;
 /// <summary>
 /// Demo clients for local development, one on each of the three designs: <c>demo1</c> (Elegant, one branch),
 /// <c>demo2</c> (Fresh, two branches), and <c>demo3</c> (Bold, one branch), each on <c>{slug}.{root domain}</c>, with
-/// a few services, staff, opening hours, and the site's text and contact details. Development only; never part of a
+/// a few services, staff, opening hours, the site's text and contact details, and the Posts module with two
+/// published posts and a draft. Development only; never part of a
 /// migration, so demo data cannot reach production. A client that already exists (by slug) is left as it is, except
 /// that a demo client without any services gets the demo services and staff, one without any opening hours gets the
-/// demo hours, and one without a saved design gets the demo design, so older local databases catch up.
+/// demo hours, one without a saved design gets the demo design, and one from before posts (module off, no posts)
+/// gets the module and the demo posts, so older local databases catch up.
 /// </summary>
 public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactory, TimeProvider timeProvider)
 {
@@ -111,6 +114,7 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         var withServices = await context.Services.Select(service => service.ClientId).Distinct().ToListAsync(cancellationToken);
         var withHours = await context.BranchHours.Select(hours => hours.ClientId).Distinct().ToListAsync(cancellationToken);
         var withTheme = await context.ClientThemes.Select(theme => theme.ClientId).ToListAsync(cancellationToken);
+        var withPosts = await context.Posts.Select(post => post.ClientId).Distinct().ToListAsync(cancellationToken);
 
         foreach (var demo in _demoClients)
         {
@@ -131,6 +135,11 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
                 if (!withTheme.Contains(client.Id))
                 {
                     AddTheme(context, client, demo, now);
+                }
+
+                if (!client.PostsEnabled && !withPosts.Contains(client.Id))
+                {
+                    AddPosts(context, client, now);
                 }
 
                 continue;
@@ -155,6 +164,7 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
             var newStaff = AddCatalog(context, client, demo, newBranches, now);
             AddHours(context, client, demo, newBranches, newStaff, now);
             AddTheme(context, client, demo, now);
+            AddPosts(context, client, now);
         }
 
         await context.SaveChangesAsync(cancellationToken);
@@ -198,6 +208,42 @@ public sealed class DemoDataSeeder(ISystemDbContextFactory systemDbContextFactor
         theme.SetTexts(demo.Look.Texts);
         theme.SetContact(demo.Look.Contact);
         context.ClientThemes.Add(theme);
+    }
+
+    /// <summary>Switches the Posts module on with two published posts, using the text format, and a draft.</summary>
+    private static void AddPosts(SystemDbContext context, Client client, DateTimeOffset now)
+    {
+        client.SetPostsModule(true, storageMegabytes: null);
+        Post Add(string title, string slug, string body, int daysAgo, bool published)
+        {
+            var written = now.AddDays(-daysAgo);
+            var post = new Post(title, slug, body, written);
+            post.AssignToClient(client.Id);
+            if (published)
+            {
+                post.Publish(written);
+            }
+
+            context.Posts.Add(post);
+            return post;
+        }
+
+        Add("Book your appointment online", "book-your-appointment-online", $"""
+            You can now make an appointment with {client.Name} online, at any time of day.
+
+            ## How it works
+            - Choose a branch, a service, and a time
+            - Enter the code we email you
+            - That's it: your appointment is **confirmed**
+
+            Need to change it? Use the link in your confirmation email.
+            """, daysAgo: 12, published: true);
+        Add("Holiday opening hours", "holiday-opening-hours", """
+            We are open as usual over the holidays, except on **25 December** and **1 January**.
+
+            The days before Christmas fill up fast, so *book early*. Happy holidays!
+            """, daysAgo: 3, published: true);
+        Add("New services coming soon", "new-services-coming-soon", "A draft: only you can see it until you publish it.", daysAgo: 1, published: false);
     }
 
     /// <summary>The demo opening hours of each branch, and own hours for the staff who have them, matched by name.</summary>
