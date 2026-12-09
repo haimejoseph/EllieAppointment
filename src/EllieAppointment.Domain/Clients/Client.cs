@@ -14,6 +14,7 @@ public sealed class Client
     public const int TrialDays = 14;
     public const int DefaultGraceDays = 7;
     public const int MaxGraceDays = 90;
+    public const int MaxPostStorageMegabytes = 10_000;
 
     /// <summary>How many days before <see cref="PaidUntil"/> a client counts as due soon.</summary>
     public const int DueSoonDays = 7;
@@ -76,6 +77,12 @@ public sealed class Client
     /// <summary>When the daily check found the client overdue and told the super-admin; cleared once paid up.</summary>
     public DateOnly? OverdueFlaggedOn { get; private set; }
 
+    /// <summary>The optional Posts module, switched on by the super-admin. Switching it off hides posts but keeps them.</summary>
+    public bool PostsEnabled { get; private set; }
+
+    /// <summary>The space for post pictures, in megabytes, or null for the product's default.</summary>
+    public int? PostStorageMegabytes { get; private set; }
+
     public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
 
     public static bool IsValidTimeZone(string? timeZone) =>
@@ -131,6 +138,21 @@ public sealed class Client
         }
 
         StaffLimit = staffLimit;
+    }
+
+    public static bool IsValidPostStorageMegabytes(int? megabytes) => megabytes is null or (>= 1 and <= MaxPostStorageMegabytes);
+
+    /// <param name="enabled">Whether the client has the Posts module.</param>
+    /// <param name="storageMegabytes">The space for post pictures, or null for the product's default.</param>
+    public void SetPostsModule(bool enabled, int? storageMegabytes)
+    {
+        if (!IsValidPostStorageMegabytes(storageMegabytes))
+        {
+            throw new ArgumentException($"The space for post pictures is empty (the default) or between 1 and {MaxPostStorageMegabytes} MB.", nameof(storageMegabytes));
+        }
+
+        PostsEnabled = enabled;
+        PostStorageMegabytes = storageMegabytes;
     }
 
     public static bool IsValidGraceDays(int graceDays) => graceDays is >= 0 and <= MaxGraceDays;

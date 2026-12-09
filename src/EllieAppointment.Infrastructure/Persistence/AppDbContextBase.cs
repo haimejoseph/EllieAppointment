@@ -8,6 +8,7 @@ using EllieAppointment.Domain.Catalog;
 using EllieAppointment.Domain.Clients;
 using EllieAppointment.Domain.Email;
 using EllieAppointment.Domain.Payments;
+using EllieAppointment.Domain.Posts;
 using EllieAppointment.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -62,6 +63,10 @@ public abstract class AppDbContextBase(DbContextOptions options) : IdentityUserC
     public DbSet<Customer> Customers => Set<Customer>();
 
     public DbSet<Inquiry> Inquiries => Set<Inquiry>();
+
+    public DbSet<Post> Posts => Set<Post>();
+
+    public DbSet<PostImage> PostImages => Set<PostImage>();
 
     public DbSet<Payment> Payments => Set<Payment>();
 

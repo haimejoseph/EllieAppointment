@@ -100,4 +100,19 @@ public sealed class ClientTests
         tooLow.Should().Throw<ArgumentException>();
         Client.IsValidStaffLimit(Client.MaxStaffLimit + 1).Should().BeFalse();
     }
+
+    [Fact]
+    public void The_posts_module_has_an_optional_storage_limit()
+    {
+        var client = new Client("Bella", "bella", _now);
+        client.PostsEnabled.Should().BeFalse();
+
+        client.SetPostsModule(true, 500);
+
+        (client.PostsEnabled, client.PostStorageMegabytes).Should().Be((true, (int?)500));
+        Client.IsValidPostStorageMegabytes(null).Should().BeTrue();
+        Client.IsValidPostStorageMegabytes(0).Should().BeFalse();
+        var act = () => client.SetPostsModule(true, Client.MaxPostStorageMegabytes + 1);
+        act.Should().Throw<ArgumentException>();
+    }
 }

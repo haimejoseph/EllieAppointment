@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208140005_AddClientThemes";
+    public override string LastMigrationId => "20261209101531_AddPosts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1228,6 +1228,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("paid_until");
 
+                b.Property<int?>("PostStorageMegabytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("post_storage_megabytes");
+
+                b.Property<bool>("PostsEnabled")
+                    .HasColumnType("boolean")
+                    .HasColumnName("posts_enabled");
+
                 b.Property<string>("Slug")
                     .IsRequired()
                     .HasMaxLength(63)
@@ -1526,6 +1534,130 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_payments_client_id_paid_on");
 
                 b.ToTable("payments");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Posts.Post", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Body")
+                    .HasMaxLength(20000)
+                    .HasColumnType("character varying(20000)")
+                    .HasColumnName("body");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<Guid?>("CoverImageId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("cover_image_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<DateTimeOffset?>("PublishedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("published_utc");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(63)
+                    .HasColumnType("character varying(63)")
+                    .HasColumnName("slug");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("status");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(150)
+                    .HasColumnType("character varying(150)")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedUtc")
+                    .IsConcurrencyToken()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_utc");
+
+                b.HasKey("Id")
+                    .HasName("pk_posts");
+
+                b.HasAlternateKey("ClientId", "Id")
+                    .HasName("ak_posts_client_id_id");
+
+                b.HasIndex("ClientId", "Slug")
+                    .IsUnique()
+                    .HasDatabaseName("ix_posts_client_id_slug");
+
+                b.HasIndex("ClientId", "Status", "PublishedUtc")
+                    .HasDatabaseName("ix_posts_client_id_status_published_utc");
+
+                b.ToTable("posts", t =>
+                    {
+                        t.HasCheckConstraint("ck_posts_status", "status IN ('Draft', 'Published')");
+                    });
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Posts.PostImage", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("AltText")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("alt_text");
+
+                b.Property<Guid>("ClientId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("client_id");
+
+                b.Property<DateTimeOffset>("CreatedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_utc");
+
+                b.Property<string>("FileKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("file_key");
+
+                b.Property<Guid>("PostId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("post_id");
+
+                b.Property<long>("SizeBytes")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size_bytes");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("ThumbnailKey")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("thumbnail_key");
+
+                b.HasKey("Id")
+                    .HasName("pk_post_images");
+
+                b.HasIndex("ClientId", "PostId")
+                    .HasDatabaseName("ix_post_images_client_id_post_id");
+
+                b.ToTable("post_images", t =>
+                    {
+                        t.HasCheckConstraint("ck_post_images_size_bytes", "size_bytes > 0");
+                    });
             });
 
         modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>
@@ -1965,6 +2097,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_payments_clients_client_id");
             });
 
+        modelBuilder.Entity("EllieAppointment.Domain.Posts.Post", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Clients.Client", null)
+                    .WithMany()
+                    .HasForeignKey("ClientId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_posts_clients_client_id");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Posts.PostImage", b =>
+            {
+                b.HasOne("EllieAppointment.Domain.Posts.Post", null)
+                    .WithMany("Images")
+                    .HasForeignKey("ClientId", "PostId")
+                    .HasPrincipalKey("ClientId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_post_images_posts_client_id_post_id");
+            });
+
         modelBuilder.Entity("EllieAppointment.Infrastructure.Accounts.AppUser", b =>
             {
                 b.HasOne("EllieAppointment.Domain.Clients.Client", null)
@@ -2007,6 +2160,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("EllieAppointment.Domain.Appointments.Appointment", b =>
             {
                 b.Navigation("Services");
+            });
+
+        modelBuilder.Entity("EllieAppointment.Domain.Posts.Post", b =>
+            {
+                b.Navigation("Images");
             });
 #pragma warning restore 612, 618
     }
