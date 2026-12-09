@@ -25,7 +25,8 @@ public sealed class ClientHomeTests(WebAppFactory app)
             .And.Contain("href=\"/appointment\"")
             .And.Contain("Haircut").And.Contain("PHP 350")
             .And.Contain("Our branches").And.Contain("Cebu Branch").And.Contain("href=\"/appointment/cebu\"")
-            .And.Contain("Send us a message").And.Contain("Choose a branch");
+            .And.Contain("Send us a message").And.Contain("Choose a branch")
+            .And.Contain("<meta name=\"description\"").And.Contain("/theme/theme.css");
     }
 
     [Fact]

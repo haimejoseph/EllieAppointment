@@ -19,7 +19,10 @@ public sealed partial class ManageAppointmentTests(WebAppFactory app)
         var email = NewEmail();
         var manage = (await ConfirmAsync(browser, site, email)).Split('?')[0];
 
-        (await browser.GetPageAsync(manage)).Should().Contain("Change the time").And.Contain("Cancel the appointment").And.Contain("You can change the time or cancel online until");
+        (await browser.GetPageAsync(manage)).Should().Contain("Change the time").And.Contain("Cancel the appointment").And.Contain("You can change the time or cancel online until")
+            .And.Contain("<meta name=\"robots\" content=\"noindex\"", "a private link stays out of search engines")
+            .And.Contain("<meta name=\"referrer\" content=\"no-referrer\"")
+            .And.Contain("/theme/theme.css");
         var calendar = await browser.GetPageAsync($"{manage}/change?month={DateTimeOffset.UtcNow.AddMonths(1):yyyy-MM}");
         var times = ChangeLinks().Matches(calendar).Select(match => WebUtility.HtmlDecode(match.Groups[1].Value)).ToList();
         times.Should().HaveCountGreaterThan(1);

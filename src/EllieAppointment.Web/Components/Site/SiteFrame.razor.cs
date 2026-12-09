@@ -24,6 +24,13 @@ public partial class SiteFrame
     [Parameter]
     public bool IsHome { get; set; }
 
+    /// <summary>
+    /// The page's own head tags. Blazor shows only the last <c>HeadContent</c> rendered, so pages pass theirs here
+    /// instead of writing their own, which would hide the stylesheet or be hidden by it.
+    /// </summary>
+    [Parameter]
+    public RenderFragment? Head { get; set; }
+
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
