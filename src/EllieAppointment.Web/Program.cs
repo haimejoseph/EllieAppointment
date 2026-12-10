@@ -44,6 +44,7 @@ builder.Services.AddApplicationHandlers();
 builder.Services.AddAdminAccounts(builder.Environment);
 builder.Services.AddRateLimits();
 builder.Services.AddSecurityHeaders(builder.Environment);
+builder.Services.AddPersistedDataProtection();
 builder.Services.AddMudServices();
 
 builder.Services.AddRazorComponents()
