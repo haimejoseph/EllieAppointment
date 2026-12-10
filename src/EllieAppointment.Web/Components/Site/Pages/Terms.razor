@@ -1,0 +1,73 @@
+@page "/terms"
+@inherits SitePage
+
+@if (_site is { } site)
+{
+    <PageTitle>Terms of use | @site.BusinessName</PageTitle>
+    <SiteFrame Site="site">
+        <Head>
+            <meta name="description" content="@($"The terms for making an appointment with {site.BusinessName} through this website.")" />
+        </Head>
+        <ChildContent>
+            <article class="site-legal">
+                <h1>Terms of use</h1>
+                <p class="site-muted">Last updated <time datetime="@SitePolicies.UpdatedMachine">@SitePolicies.UpdatedDisplay</time></p>
+                <p>
+                    These terms apply when you use this website to make an appointment with @site.BusinessName or to send it a
+                    message. By using the website you agree to them.
+                </p>
+
+                <h2>Appointments</h2>
+                <ul>
+                    <li>
+                        When you ask for a time, it is held for a few minutes while you enter the code we email you. Your appointment
+                        is confirmed once the code is entered, and you get an email with the details and a private link.
+                    </li>
+                    <li>
+                        Use the private link to change the time or cancel. Online changes close a set number of hours before the
+                        appointment; after that, contact @site.BusinessName directly.
+                    </li>
+                    <li>
+                        @site.BusinessName may need to move or cancel an appointment, for example when a staff member is not available.
+                        It will tell you by email.
+                    </li>
+                    <li>
+                        Prices and durations shown are set by @site.BusinessName and may change. This website does not take payments:
+                        you pay @site.BusinessName directly.
+                    </li>
+                </ul>
+
+                <h2>Your details</h2>
+                <p>
+                    Give your real name, email address, and mobile number, so @site.BusinessName can reach you about your
+                    appointment. Keep your private link to yourself: anyone who has it can change or cancel your appointment.
+                </p>
+
+                <h2>Fair use</h2>
+                <p>
+                    Do not send false appointment requests, spam, or anything unlawful or offensive, and do not try to disrupt the
+                    website. Requests may be limited or refused to protect the website and the business.
+                </p>
+
+                <h2>Who provides the service</h2>
+                <p>
+                    The services you book are provided by @site.BusinessName, which is responsible for them. EllieAppointment runs
+                    this website for @site.BusinessName and is not a party to your appointment. We try to keep the website working
+                    at all times but cannot promise that it always will. If something goes wrong, contact @site.BusinessName.
+                </p>
+
+                <h2>Your personal information</h2>
+                <p>Our <a href="@SiteAreas.Privacy">privacy policy</a> explains how we use and protect it.</p>
+
+                <h2>Changes and law</h2>
+                <p>
+                    We may update these terms. The date at the top shows when they last changed. These terms are governed by the
+                    laws of the Philippines.
+                </p>
+
+                <h2>Contact us</h2>
+                <PolicyContact Site="site" />
+            </article>
+        </ChildContent>
+    </SiteFrame>
+}

@@ -1,0 +1,36 @@
+@if (Contact.Email is not null || Contact.Phone is not null)
+{
+    <ul>
+        @if (Contact.Email is not null)
+        {
+            <li>Email: <a href="mailto:@Contact.Email">@Contact.Email</a></li>
+        }
+        @if (Contact.Phone is not null)
+        {
+            <li>Phone: <a href="tel:@Contact.Phone">@Contact.Phone</a></li>
+        }
+    </ul>
+}
+@if (BranchesWithContact.Count > 0)
+{
+    <ul>
+        @foreach (var branch in BranchesWithContact)
+        {
+            <li>
+                @branch.Name@(branch.Address is not null ? $", {branch.Address}" : "")
+                @if (branch.Email is not null)
+                {
+                    <br /><a href="mailto:@branch.Email">@branch.Email</a>
+                }
+                @if (branch.Phone is not null)
+                {
+                    <br /><a href="tel:@branch.Phone">@branch.Phone</a>
+                }
+            </li>
+        }
+    </ul>
+}
+@if (Site.Branches.Count > 0)
+{
+    <p>You can also send a message through the <a href="/#contact">contact form</a> on our home page.</p>
+}

@@ -40,6 +40,8 @@ public sealed class EndpointAuthorizationTests(WebAppFactory app)
         ["/posts/{Slug}"] = "published posts, client sites only",
         ["/sitemap.xml"] = "search engines, client sites only",
         ["/robots.txt"] = "search engines, client sites only",
+        ["/privacy"] = "the site's privacy policy, client sites only",
+        ["/terms"] = "the site's terms of use, client sites only",
         ["/theme/theme.css"] = "the site's colours, client sites only",
         ["/theme/{name}"] = "the site's logo and pictures, client sites only",
         ["/media/staff/{staffId:guid}"] = "staff photos of the request's own client",

@@ -102,6 +102,15 @@ body { margin: 0; background: var(--site-color-background); }
     max-width: var(--site-width-wide); margin: 0 auto; padding: 20px var(--site-space);
 }
 .site-footer-name { font-family: var(--site-heading-font); }
+.site-footer-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.site-footer a { color: inherit; }
+
+/* Privacy policy and terms */
+.site-legal h2 { font-size: 1.2rem; margin: calc(var(--site-space) * 1.5) 0 calc(var(--site-space) * 0.5); }
+.site-legal p, .site-legal ul { margin: 0 0 var(--site-space); }
+.site-legal ul { padding-left: 1.4em; }
+.site-legal li { margin: 4px 0; }
+.site-legal a { overflow-wrap: anywhere; }
 
 /* Appointment steps and shared pieces */
 .site-back { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 4px; text-decoration: none; }

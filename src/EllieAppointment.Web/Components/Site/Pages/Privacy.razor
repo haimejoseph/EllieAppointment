@@ -1,0 +1,93 @@
+@page "/privacy"
+@inherits SitePage
+
+@if (_site is { } site)
+{
+    <PageTitle>Privacy policy | @site.BusinessName</PageTitle>
+    <SiteFrame Site="site">
+        <Head>
+            <meta name="description" content="@($"How {site.BusinessName} uses and protects the personal information you give through this website.")" />
+        </Head>
+        <ChildContent>
+            <article class="site-legal">
+                <h1>Privacy policy</h1>
+                <p class="site-muted">Last updated <time datetime="@SitePolicies.UpdatedMachine">@SitePolicies.UpdatedDisplay</time></p>
+                <p>
+                    @site.BusinessName uses this website to take appointments and messages. This policy explains what personal
+                    information we collect, why, how long we keep it, and your rights under the Data Privacy Act of 2012
+                    (Republic Act No. 10173).
+                </p>
+
+                <h2>Who is responsible</h2>
+                <p>
+                    @site.BusinessName decides how your information is used (the personal information controller).
+                    EllieAppointment runs this website for @site.BusinessName and handles your information only on its
+                    instructions (the personal information processor).
+                </p>
+
+                <h2>What we collect</h2>
+                <ul>
+                    <li>When you make an appointment: your name, email address, mobile number, any notes you add, and the appointment's branch, service, staff member, and time.</li>
+                    <li>When you send a message: your name, email address, your mobile number if you give it, and your message.</li>
+                    <li>
+                        To protect the website from abuse, the server briefly uses your internet (IP) address to limit repeated
+                        requests, and keeps technical records of page requests without your name, email address, or mobile number.
+                    </li>
+                </ul>
+                <p>The website uses only the cookies its forms need to work securely. It does not use advertising or tracking cookies.</p>
+
+                <h2>Why we use it</h2>
+                <ul>
+                    <li>To hold your appointment and confirm it, by emailing you a one-time code.</li>
+                    <li>To send you the confirmation, a reminder, and any change to your appointment, with a private link to change or cancel it.</li>
+                    <li>To reply to your message.</li>
+                    <li>To keep our appointment records.</li>
+                </ul>
+                <p>
+                    We use your information because you asked us to make an appointment or to reply to you, and you agreed to the
+                    privacy notice when you sent the form. We do not sell it, use it for advertising, or send you marketing.
+                </p>
+
+                <h2>Who can see it</h2>
+                <ul>
+                    <li>@site.BusinessName's owner and the people who manage appointments, including the managers of the branch you chose.</li>
+                    <li>EllieAppointment, which runs this website, and the providers it uses to host the website and send emails, only to provide this service.</li>
+                    <li>Others only when the law requires it.</li>
+                </ul>
+
+                <h2>How long we keep it</h2>
+                <ul>
+                    <li>A request that does not become an appointment, for example when the email code is not entered, is deleted after 12 months. So are messages sent through the contact form.</li>
+                    <li>Appointments are kept as @site.BusinessName's records while it uses this website.</li>
+                    <li>If @site.BusinessName stops using this website, its records, including yours, are kept for @SitePolicies.KeptAfterCancelledDays days and then deleted.</li>
+                    <li>Emails are removed from the sending system once they are sent.</li>
+                </ul>
+
+                <h2>How we protect it</h2>
+                <p>
+                    Your information travels over an encrypted connection and is stored in a database that keeps each business's
+                    records apart. Codes and private links are stored only in scrambled (hashed) form. The people who manage
+                    appointments sign in with a password and an authenticator app.
+                </p>
+
+                <h2>Your rights</h2>
+                <p>
+                    Under the Data Privacy Act you have the right to be informed; to see your information and get a copy of it; to
+                    object; to have it corrected, erased, or blocked; and to claim damages. To use these rights, contact
+                    @site.BusinessName using the details below. We may first check that the request comes from you, for example
+                    through the email address we have. If you have an upcoming appointment, we cancel it before erasing your details.
+                </p>
+                <p>
+                    If you are not satisfied with our answer, you can complain to the National Privacy Commission
+                    (<a href="https://privacy.gov.ph" rel="noopener noreferrer">privacy.gov.ph</a>).
+                </p>
+
+                <h2>Contact us</h2>
+                <PolicyContact Site="site" />
+
+                <h2>Changes to this policy</h2>
+                <p>We may update this policy. The date at the top shows when it last changed. Our <a href="@SiteAreas.Terms">terms of use</a> also apply.</p>
+            </article>
+        </ChildContent>
+    </SiteFrame>
+}
