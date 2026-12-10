@@ -16,8 +16,11 @@ public static partial class RequestLogging
     public const string PathProperty = "RequestPath";
     public const string Hidden = "{hidden}";
 
-    public static void Configure(RequestLoggingOptions options)
+    /// <param name="options">Serilog's request logging options.</param>
+    /// <param name="services">The app's services; the summary goes to this app's logger, not the process-wide one.</param>
+    public static void Configure(RequestLoggingOptions options, IServiceProvider services)
     {
+        options.Logger = services.GetRequiredService<Serilog.ILogger>();
         options.IncludeQueryInRequestPath = false;
         options.GetMessageTemplateProperties = (context, requestPath, elapsed, statusCode) =>
         [
