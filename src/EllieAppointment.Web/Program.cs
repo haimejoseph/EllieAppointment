@@ -45,6 +45,7 @@ builder.Services.AddAdminAccounts(builder.Environment);
 builder.Services.AddRateLimits();
 builder.Services.AddSecurityHeaders(builder.Environment);
 builder.Services.AddPersistedDataProtection();
+builder.Services.AddSiteOutputCache();
 builder.Services.AddMudServices();
 
 builder.Services.AddRazorComponents()
@@ -72,6 +73,7 @@ app.UseClientResolution();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.UseAntiforgery();
+app.UseOutputCache();
 
 app.MapStaticAssets();
 app.MapEllieApi();

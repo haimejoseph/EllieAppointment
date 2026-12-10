@@ -45,7 +45,7 @@ public static class SitemapEndpoints
             var document = new XDocument(new XDeclaration("1.0", "utf-8", null), new XElement(_sitemap + "urlset", entries));
             http.Response.Headers.CacheControl = "public, max-age=3600";
             return Results.Text(document.Declaration + "\n" + document.Root, "application/xml; charset=utf-8");
-        });
+        }).CacheOutput(SiteOutputCache.PolicyName);
 
         endpoints.MapGet(SiteAreas.Robots, (ClientContext client, HttpContext http) =>
         {
@@ -64,7 +64,7 @@ public static class SitemapEndpoints
                 """;
             http.Response.Headers.CacheControl = "public, max-age=86400";
             return Results.Text(robots, "text/plain; charset=utf-8");
-        });
+        }).CacheOutput(SiteOutputCache.PolicyName);
 
         return endpoints;
     }
