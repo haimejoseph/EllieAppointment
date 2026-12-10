@@ -33,4 +33,14 @@ public sealed class ClientCircuitHandler(
 #pragma warning restore BL0013
         clientContext.Initialize(host, authenticationState.User);
     }
+
+    /// <summary>Each event from the browser (a click, a form, a timer's render) logs with the circuit's client.</summary>
+    public override Func<CircuitInboundActivityContext, Task> CreateInboundActivityHandler(Func<CircuitInboundActivityContext, Task> next) =>
+        async context =>
+        {
+            using (ClientLogging.Push(clientContext.ClientId))
+            {
+                await next(context);
+            }
+        };
 }

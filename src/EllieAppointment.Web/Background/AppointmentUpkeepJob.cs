@@ -46,6 +46,7 @@ public sealed class AppointmentUpkeepJob(IServiceScopeFactory scopeFactory, ICon
     /// <summary>One client's reminders and notices, in a scope working as that client.</summary>
     public async Task SendNoticesAsync(ClientWithNotices client, CancellationToken cancellationToken)
     {
+        using var logScope = ClientLogging.Push(client.ClientId);
         await using var scope = _scopeFactory.CreateAsyncScope();
         var isActive = client.Status == ClientStatus.Active;
         scope.ServiceProvider.GetRequiredService<ClientContext>().Initialize(HostResolution.ForClient(client.ClientId, isActive), new ClaimsPrincipal());

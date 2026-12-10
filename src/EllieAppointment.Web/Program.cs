@@ -65,7 +65,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(RequestLogging.Configure);
 app.UseCookiePolicy();
 app.UseAuthentication();
 app.UseClientResolution();

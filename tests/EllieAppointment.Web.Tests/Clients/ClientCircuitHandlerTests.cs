@@ -3,6 +3,7 @@ using EllieAppointment.Application.Hosting;
 using EllieAppointment.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Serilog;
 
 namespace EllieAppointment.Web.Tests.Clients;
 
@@ -38,6 +39,28 @@ public sealed class ClientCircuitHandlerTests
 
         clientContext.HostKind.Should().Be(HostKind.Unknown);
         clientContext.ClientId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Events_from_the_browser_log_with_the_circuits_client()
+    {
+        var clientContext = new ClientContext();
+        var handler = new ClientCircuitHandler(clientContext, _lookup.Resolver(), new TestNavigationManager("http://bella.localhost:5000/"), new FixedAuthenticationState(SignedIn.Anonymous));
+        await handler.OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
+        var lines = new CapturedLogs();
+        using var logger = new LoggerConfiguration().Enrich.FromLogContext().WriteTo.Sink(lines).CreateLogger();
+
+        // The handler does not use the activity's context, which tests cannot construct.
+        await handler.CreateInboundActivityHandler(_ =>
+        {
+            logger.Information("Saved");
+            return Task.CompletedTask;
+        })(null!);
+        logger.Information("Outside");
+
+        lines.Events.Should().HaveCount(2);
+        lines.Events[0].Properties[ClientLogging.PropertyName].ToString().Should().Be(_bella.ToString());
+        lines.Events[1].Properties.Should().NotContainKey(ClientLogging.PropertyName);
     }
 
     private async Task<ClientContext> OpenCircuitAsync(string baseUri, ClaimsPrincipal user)

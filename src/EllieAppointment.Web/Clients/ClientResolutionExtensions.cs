@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Clients;
 using EllieAppointment.Application.Hosting;
 using Microsoft.AspNetCore.Components.Server.Circuits;
+using Serilog.Core;
 
 namespace EllieAppointment.Web.Clients;
 
@@ -23,6 +24,10 @@ public static class ClientResolutionExtensions
         services.AddScoped<ClientContext>();
         services.AddScoped<IClientContext>(serviceProvider => serviceProvider.GetRequiredService<ClientContext>());
         services.AddScoped<CircuitHandler, ClientCircuitHandler>();
+
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ILogEventEnricher, ClientLogEnricher>();
+        services.AddSingleton<ILogEventEnricher, SafeRequestPathEnricher>();
 
         return services;
     }
