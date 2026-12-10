@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210022254_AddClientDataErasure";
+    public override string LastMigrationId => "20261210023449_AddPerformanceIndexes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -190,9 +190,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasAlternateKey("ClientId", "Id")
                     .HasName("ak_appointments_client_id_id");
 
-                b.HasIndex("HoldExpiresUtc")
-                    .HasDatabaseName("ix_appointments_expiry_notice_due")
-                    .HasFilter("status IN ('Unverified', 'Expired') AND expiry_notice_sent_utc IS NULL");
+                b.HasIndex("CreatedUtc")
+                    .HasDatabaseName("ix_appointments_unfinished_created")
+                    .HasFilter("status IN ('Unverified', 'Expired')");
+
+                b.HasIndex("EndUtc")
+                    .HasDatabaseName("ix_appointments_to_complete")
+                    .HasFilter("status = 'Confirmed'");
 
                 b.HasIndex("ManageTokenHash")
                     .IsUnique()
@@ -205,6 +209,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("StartUtc")
                     .HasDatabaseName("ix_appointments_reminder_due")
                     .HasFilter("status = 'Confirmed' AND reminder_sent_utc IS NULL");
+
+                b.HasIndex("BranchId", "CreatedUtc")
+                    .HasDatabaseName("ix_appointments_branch_id_created_utc");
 
                 b.HasIndex("BranchId", "StartUtc")
                     .HasDatabaseName("ix_appointments_branch_id_start_utc");
@@ -220,6 +227,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("StaffId", "StartUtc")
                     .HasDatabaseName("ix_appointments_staff_id_start_utc");
+
+                b.HasIndex(new[] { "HoldExpiresUtc" }, "ExpiryNoticeDue")
+                    .HasDatabaseName("ix_appointments_expiry_notice_due")
+                    .HasFilter("status IN ('Unverified', 'Expired') AND expiry_notice_sent_utc IS NULL");
+
+                b.HasIndex(new[] { "HoldExpiresUtc" }, "HoldRunning")
+                    .HasDatabaseName("ix_appointments_hold_running")
+                    .HasFilter("status = 'Unverified'");
 
                 b.ToTable("appointments", t =>
                     {
@@ -424,6 +439,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_inquiries");
+
+                b.HasIndex("CreatedUtc")
+                    .HasDatabaseName("ix_inquiries_created_utc");
 
                 b.HasIndex("BranchId", "CreatedUtc")
                     .HasDatabaseName("ix_inquiries_branch_id_created_utc");

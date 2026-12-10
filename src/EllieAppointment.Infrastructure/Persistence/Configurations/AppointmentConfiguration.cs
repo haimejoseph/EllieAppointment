@@ -65,16 +65,31 @@ internal sealed class AppointmentConfiguration : IEntityTypeConfiguration<Appoin
 
         builder.HasIndex(appointment => new { appointment.StaffId, appointment.StartUtc });
         builder.HasIndex(appointment => new { appointment.BranchId, appointment.StartUtc });
+        builder.HasIndex(appointment => new { appointment.BranchId, appointment.CreatedUtc });
         builder.HasIndex(appointment => appointment.ManageTokenHash).IsUnique();
         builder.HasIndex(appointment => appointment.ReminderTokenHash).IsUnique();
 
-        // The background upkeep's searches across clients: reminders to send, and requests that ran out.
+        // The background jobs' searches across clients: reminders to send, requests that ran out, holds to expire,
+        // appointments to complete, and unfinished requests to delete.
         builder.HasIndex(appointment => appointment.StartUtc)
             .HasFilter("status = 'Confirmed' AND reminder_sent_utc IS NULL")
             .HasDatabaseName("ix_appointments_reminder_due");
-        builder.HasIndex(appointment => appointment.HoldExpiresUtc)
+        builder.HasIndex(appointment => appointment.HoldExpiresUtc, "ExpiryNoticeDue")
             .HasFilter("status IN ('Unverified', 'Expired') AND expiry_notice_sent_utc IS NULL")
             .HasDatabaseName("ix_appointments_expiry_notice_due");
+        builder.HasIndex(appointment => appointment.HoldExpiresUtc, "HoldRunning")
+            .HasFilter("status = 'Unverified'")
+            .HasDatabaseName("ix_appointments_hold_running");
+        builder.HasIndex(appointment => appointment.EndUtc)
+            .HasFilter("status = 'Confirmed'")
+            .HasDatabaseName("ix_appointments_to_complete");
+        builder.HasIndex(appointment => appointment.CreatedUtc)
+            .HasFilter("status IN ('Unverified', 'Expired')")
+            .HasDatabaseName("ix_appointments_unfinished_created");
+
+        // Also ix_appointments_client_id_email_created on (client_id, lower(customer_email), created_utc), for the
+        // requests-per-email limit and a customer's data; EF Core cannot describe an index on an expression, so the
+        // AddPerformanceIndexes migration creates it in SQL.
     }
 
     internal static readonly string FollowUpOutcomeCheck = StatusCheck("follow_up_outcome", Enum.GetNames<FollowUpOutcome>());
@@ -155,5 +170,6 @@ internal sealed class InquiryConfiguration : IEntityTypeConfiguration<Inquiry>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(inquiry => new { inquiry.BranchId, inquiry.CreatedUtc });
+        builder.HasIndex(inquiry => inquiry.CreatedUtc);
     }
 }
