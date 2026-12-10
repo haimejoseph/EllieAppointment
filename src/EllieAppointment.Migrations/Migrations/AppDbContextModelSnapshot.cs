@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210021703_AddCustomerErasure";
+    public override string LastMigrationId => "20261210022254_AddClientDataErasure";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1203,6 +1203,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDefaultValue(1)
                     .HasColumnName("branch_limit");
 
+                b.Property<DateTimeOffset?>("CancelledUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancelled_utc");
+
                 b.Property<DateTimeOffset>("CreatedUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_utc");
@@ -1213,6 +1217,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character(3)")
                     .HasColumnName("currency")
                     .IsFixedLength();
+
+                b.Property<DateTimeOffset?>("DataErasedUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("data_erased_utc");
 
                 b.Property<int>("GraceDays")
                     .HasColumnType("integer")

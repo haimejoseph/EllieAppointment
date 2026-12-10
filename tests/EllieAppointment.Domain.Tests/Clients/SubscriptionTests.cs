@@ -98,7 +98,7 @@ public sealed class SubscriptionTests
     public void Inactive_clients_are_not_flagged(ClientStatus status)
     {
         var client = new Client("Bella", "bella", new DateTimeOffset(2026, 1, 10, 3, 0, 0, TimeSpan.Zero));
-        client.ChangeStatus(status);
+        client.ChangeStatus(status, DateTimeOffset.UtcNow);
 
         client.FlagIfOverdue(new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero)).Should().BeFalse();
     }

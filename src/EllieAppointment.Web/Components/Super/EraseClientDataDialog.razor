@@ -1,0 +1,19 @@
+<MudDialog>
+    <DialogContent>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@_error</MudAlert>
+        }
+        <MudText Class="mb-2">
+            This deletes the client's customers, appointments, requests and messages, staff, services, branches, hours,
+            posts, pictures, design, web addresses, and admin accounts. It cannot be undone, and the client cannot be
+            reactivated afterwards.
+        </MudText>
+        <MudText Class="mb-3">Kept: the client's name, payments with their receipts, and the audit log.</MudText>
+        <MudTextField @bind-Value="_typedName" Label="@($"Type {ClientName} to confirm")" Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => Dialog.Cancel()">Cancel</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="_saving" OnClick="EraseAsync">Erase data</MudButton>
+    </DialogActions>
+</MudDialog>

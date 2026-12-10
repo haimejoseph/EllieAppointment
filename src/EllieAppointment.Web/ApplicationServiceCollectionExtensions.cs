@@ -39,6 +39,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddHostedService<EmailOutboxJob>();
         services.AddScoped<CreateClientHandler>();
         services.AddScoped<ClientSettingsHandler>();
+        services.AddScoped<ClientErasureHandler>();
         services.AddScoped<ClientDomainsHandler>();
         services.AddScoped<ClientAccountsHandler>();
         services.AddScoped<OverdueClientsHandler>();

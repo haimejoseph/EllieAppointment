@@ -59,7 +59,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var (dental, dentalDomain, dentalBranch) = NewClient($"Dental {marker}");
         await store.AddAsync(bella, bellaDomain, bellaBranch, ThemeFor(bella), _cancellationToken);
         await store.AddAsync(dental, dentalDomain, dentalBranch, ThemeFor(dental), _cancellationToken);
-        await store.UpdateAsync(dental.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
+        await store.UpdateAsync(dental.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended, DateTimeOffset.UtcNow), _cancellationToken);
 
         (await store.ListAsync(marker, null, _cancellationToken)).Select(summary => summary.Id).Should().BeEquivalentTo([bella.Id, dental.Id]);
         (await store.ListAsync(marker, ClientStatus.Suspended, _cancellationToken)).Select(summary => summary.Id).Should().Equal(dental.Id);
@@ -197,7 +197,7 @@ public sealed class ClientAdministrationStoreTests(PostgresFixture postgres)
         var (suspended, suspendedDomain, suspendedBranch) = NewClient("Suspended", createdUtc: longAgo);
         await store.AddAsync(late, lateDomain, lateBranch, ThemeFor(late), _cancellationToken);
         await store.AddAsync(suspended, suspendedDomain, suspendedBranch, ThemeFor(suspended), _cancellationToken);
-        await store.UpdateAsync(suspended.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended), _cancellationToken);
+        await store.UpdateAsync(suspended.Id, (client, _) => client.ChangeStatus(ClientStatus.Suspended, DateTimeOffset.UtcNow), _cancellationToken);
         var checkTime = longAgo.AddDays(60);
 
         var flagged = await store.FlagOverdueAsync(checkTime, _cancellationToken);

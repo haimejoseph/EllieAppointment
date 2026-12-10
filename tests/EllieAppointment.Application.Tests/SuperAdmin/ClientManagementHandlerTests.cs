@@ -18,7 +18,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella");
 
-        var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
+        var result = await new ClientSettingsHandler(_store, _audit, TimeProvider.System).UpdateAsync(
             new UpdateClientRequest(client.Id, "Bella Spa", "Asia/Singapore", "sgd", 4, 10, 12), _cancellationToken);
 
         result.Succeeded.Should().BeTrue();
@@ -30,7 +30,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella");
         _store.ActiveStaff = 5;
-        var handler = new ClientSettingsHandler(_store, _audit);
+        var handler = new ClientSettingsHandler(_store, _audit, TimeProvider.System);
 
         var refused = await handler.UpdateAsync(new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 1, 7, 4), _cancellationToken);
         var zero = await handler.UpdateAsync(new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 1, 7, 0), _cancellationToken);
@@ -48,7 +48,7 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella", activeBranches: 3, branchLimit: 3);
 
-        var result = await new ClientSettingsHandler(_store, _audit).UpdateAsync(
+        var result = await new ClientSettingsHandler(_store, _audit, TimeProvider.System).UpdateAsync(
             new UpdateClientRequest(client.Id, "Bella", "Asia/Manila", "PHP", 2, 7, null), _cancellationToken);
 
         result.Error.Should().Contain("3 active branches");
@@ -60,7 +60,7 @@ public sealed class ClientManagementHandlerTests
     public async Task The_posts_module_is_switched_on_with_its_own_picture_space()
     {
         var client = _store.AddClient("bella");
-        var handler = new ClientSettingsHandler(_store, _audit);
+        var handler = new ClientSettingsHandler(_store, _audit, TimeProvider.System);
 
         var result = await handler.UpdatePostsModuleAsync(client.Id, enabled: true, 500, _cancellationToken);
         var refused = await handler.UpdatePostsModuleAsync(client.Id, enabled: false, 0, _cancellationToken);
@@ -75,7 +75,7 @@ public sealed class ClientManagementHandlerTests
     public async Task Status_changes_follow_the_client_rules()
     {
         var client = _store.AddClient("bella");
-        var handler = new ClientSettingsHandler(_store, _audit);
+        var handler = new ClientSettingsHandler(_store, _audit, TimeProvider.System);
 
         (await handler.ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken)).Succeeded.Should().BeTrue();
         (await handler.ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken)).Succeeded.Should().BeFalse();
@@ -86,7 +86,7 @@ public sealed class ClientManagementHandlerTests
     [Fact]
     public async Task A_missing_client_is_a_normal_failure()
     {
-        var result = await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(Guid.NewGuid(), ClientStatus.Suspended, _cancellationToken);
+        var result = await new ClientSettingsHandler(_store, _audit, TimeProvider.System).ChangeStatusAsync(Guid.NewGuid(), ClientStatus.Suspended, _cancellationToken);
 
         result.Error.Should().Contain("no longer exists");
     }
@@ -163,8 +163,8 @@ public sealed class ClientManagementHandlerTests
     {
         var client = _store.AddClient("bella");
 
-        await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
-        await new ClientSettingsHandler(_store, _audit).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
+        await new ClientSettingsHandler(_store, _audit, TimeProvider.System).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
+        await new ClientSettingsHandler(_store, _audit, TimeProvider.System).ChangeStatusAsync(client.Id, ClientStatus.Suspended, _cancellationToken);
 
         _audit.Entries.Should().Equal((client.Id, "client.status_changed", "Changed the status to Suspended.", client.Id));
     }

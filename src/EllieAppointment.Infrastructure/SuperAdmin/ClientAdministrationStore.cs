@@ -87,7 +87,7 @@ internal sealed class ClientAdministrationStore(ISystemDbContextFactory systemDb
         return new ClientDetails(
             client.Id, client.Name, client.Slug, client.Status, client.TimeZone, client.Currency, client.BranchLimit, client.StaffLimit, activeStaff, client.CreatedUtc,
             client.BillingAnchor, client.PaidUntil, client.GraceDays, client.SubscriptionOn(client.LocalDate(timeProvider.GetUtcNow())),
-            domains, branches, client.PostsEnabled, client.PostStorageMegabytes, postImageBytes);
+            domains, branches, client.PostsEnabled, client.PostStorageMegabytes, postImageBytes, client.CancelledUtc, client.DataErasedUtc);
     }
 
     public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken cancellationToken)

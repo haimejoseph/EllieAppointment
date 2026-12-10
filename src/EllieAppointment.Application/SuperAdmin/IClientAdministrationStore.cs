@@ -85,7 +85,13 @@ public sealed record ClientDetails(
     IReadOnlyList<BranchInfo> Branches,
     bool PostsEnabled,
     int? PostStorageMegabytes,
-    long PostImageBytes);
+    long PostImageBytes,
+    DateTimeOffset? CancelledUtc,
+    DateTimeOffset? DataErasedUtc)
+{
+    /// <summary>When a cancelled client's data may be erased; null when it is not cancelled.</summary>
+    public DateTimeOffset? DataErasableFromUtc => CancelledUtc?.AddDays(Client.DataKeptAfterCancelledDays);
+}
 
 public sealed record ClientDomainInfo(Guid Id, string Hostname, bool IsPrimary, bool IsVerified);
 

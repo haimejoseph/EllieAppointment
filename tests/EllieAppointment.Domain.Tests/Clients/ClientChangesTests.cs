@@ -16,7 +16,7 @@ public sealed class ClientChangesTests
     {
         var client = ClientWithStatus(from);
 
-        client.ChangeStatus(to).Succeeded.Should().BeTrue();
+        client.ChangeStatus(to, DateTimeOffset.UtcNow).Succeeded.Should().BeTrue();
 
         client.Status.Should().Be(to);
     }
@@ -30,7 +30,7 @@ public sealed class ClientChangesTests
     {
         var client = ClientWithStatus(from);
 
-        var result = client.ChangeStatus(to);
+        var result = client.ChangeStatus(to, DateTimeOffset.UtcNow);
 
         result.Succeeded.Should().BeFalse();
         result.Error.Should().Contain(from.ToString().ToLowerInvariant());
@@ -78,11 +78,11 @@ public sealed class ClientChangesTests
         var client = new Client("Bella", "bella", _now);
         if (status == ClientStatus.Cancelled)
         {
-            client.ChangeStatus(ClientStatus.Cancelled);
+            client.ChangeStatus(ClientStatus.Cancelled, DateTimeOffset.UtcNow);
         }
         else if (status == ClientStatus.Suspended)
         {
-            client.ChangeStatus(ClientStatus.Suspended);
+            client.ChangeStatus(ClientStatus.Suspended, DateTimeOffset.UtcNow);
         }
 
         return client;

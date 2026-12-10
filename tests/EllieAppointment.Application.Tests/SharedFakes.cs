@@ -22,6 +22,17 @@ internal sealed class FakeFileStorage : IFileStorage
     public Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken) =>
         Task.FromResult<Stream?>(Stored.TryGetValue(key, out var bytes) ? new MemoryStream(bytes) : null);
 
+    public Task DeleteClientFilesAsync(Guid clientId, IReadOnlyCollection<string> keepFolders, CancellationToken cancellationToken)
+    {
+        foreach (var key in Stored.Keys.Where(key => key.StartsWith($"{clientId}/") && !keepFolders.Contains(key.Split('/')[1])).ToList())
+        {
+            Stored.Remove(key);
+            Deleted.Add(key);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {
         Stored.Remove(key);

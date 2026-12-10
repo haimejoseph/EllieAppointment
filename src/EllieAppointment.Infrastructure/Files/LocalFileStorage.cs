@@ -44,6 +44,27 @@ internal sealed partial class LocalFileStorage(IConfiguration configuration, IHo
         return Task.CompletedTask;
     }
 
+    public Task DeleteClientFilesAsync(Guid clientId, IReadOnlyCollection<string> keepFolders, CancellationToken cancellationToken)
+    {
+        if (clientId == Guid.Empty)
+        {
+            throw new ArgumentException("Files are stored per client.", nameof(clientId));
+        }
+
+        var clientFolder = new DirectoryInfo(Path.Combine(Root, clientId.ToString()));
+        if (!clientFolder.Exists)
+        {
+            return Task.CompletedTask;
+        }
+
+        foreach (var folder in clientFolder.EnumerateDirectories().Where(folder => !keepFolders.Contains(folder.Name)))
+        {
+            folder.Delete(recursive: true);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private string PathFor(string key)
     {
         if (!Key().IsMatch(key))

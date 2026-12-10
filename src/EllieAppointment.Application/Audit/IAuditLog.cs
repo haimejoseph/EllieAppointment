@@ -36,6 +36,7 @@ public static class AuditActions
     public const string ClientCreated = "client.created";
     public const string ClientUpdated = "client.updated";
     public const string ClientStatusChanged = "client.status_changed";
+    public const string ClientDataErased = "client.data_erased";
     public const string ClientDesignChanged = "client.design_changed";
     public const string ClientModulesChanged = "client.modules_changed";
     public const string ClientFlaggedOverdue = "client.flagged_overdue";

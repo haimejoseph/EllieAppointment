@@ -74,7 +74,7 @@ public sealed class ClientHostLookupTests(PostgresFixture postgres)
         await using (var system = await data.SystemAsync(_cancellationToken))
         {
             var loaded = await system.Clients.SingleAsync(candidate => candidate.Id == client.Id, _cancellationToken);
-            loaded.ChangeStatus(ClientStatus.Suspended);
+            loaded.ChangeStatus(ClientStatus.Suspended, DateTimeOffset.UtcNow);
             await system.SaveChangesAsync(_cancellationToken);
         }
 

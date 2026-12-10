@@ -16,6 +16,12 @@ public sealed class Client
     public const int MaxGraceDays = 90;
     public const int MaxPostStorageMegabytes = 10_000;
 
+    /// <summary>
+    /// How long a cancelled client's data is kept, so they can come back or ask for a copy, before the super-admin
+    /// may erase it. The privacy policy and client contract state the same period.
+    /// </summary>
+    public const int DataKeptAfterCancelledDays = 90;
+
     /// <summary>How many days before <see cref="PaidUntil"/> a client counts as due soon.</summary>
     public const int DueSoonDays = 7;
 
@@ -82,6 +88,18 @@ public sealed class Client
 
     /// <summary>The space for post pictures, in megabytes, or null for the product's default.</summary>
     public int? PostStorageMegabytes { get; private set; }
+
+    /// <summary>When the client was last marked cancelled; null while active or suspended.</summary>
+    public DateTimeOffset? CancelledUtc { get; private set; }
+
+    /// <summary>
+    /// When the super-admin erased the client's data after it stayed cancelled for
+    /// <see cref="DataKeptAfterCancelledDays"/>. The record, payments, and audit log are kept.
+    /// </summary>
+    public DateTimeOffset? DataErasedUtc { get; private set; }
+
+    /// <summary>The first moment the data of this cancelled client may be erased, or null when it is not cancelled.</summary>
+    public DateTimeOffset? DataErasableFromUtc => CancelledUtc?.AddDays(DataKeptAfterCancelledDays);
 
     public static bool IsValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= MaxNameLength;
 
@@ -212,11 +230,16 @@ public sealed class Client
     }
 
     /// <summary>
-    /// Active and suspended clients can be cancelled; suspended and cancelled clients can be made active again.
-    /// Data is never deleted by a status change.
+    /// Active and suspended clients can be cancelled; suspended and cancelled clients can be made active again,
+    /// unless their data was erased. Data is never deleted by a status change.
     /// </summary>
-    public Result ChangeStatus(ClientStatus newStatus)
+    public Result ChangeStatus(ClientStatus newStatus, DateTimeOffset now)
     {
+        if (DataErasedUtc is not null)
+        {
+            return Result.Failure("This client's data was erased, so it cannot be changed. Create a new client instead.");
+        }
+
         var allowed = (Status, newStatus) switch
         {
             (ClientStatus.Active, ClientStatus.Suspended) => true,
@@ -231,6 +254,28 @@ public sealed class Client
         }
 
         Status = newStatus;
+        CancelledUtc = newStatus == ClientStatus.Cancelled ? now.ToUniversalTime() : null;
+        return Result.Success;
+    }
+
+    /// <summary>Cancelled for at least <see cref="DataKeptAfterCancelledDays"/>, and not erased yet.</summary>
+    public bool IsDueForErasure(DateTimeOffset now) =>
+        Status == ClientStatus.Cancelled && DataErasedUtc is null && DataErasableFromUtc <= now;
+
+    /// <summary>Records that the client's data was erased; the caller deletes it in the same transaction.</summary>
+    public Result MarkDataErased(DateTimeOffset now)
+    {
+        if (Status != ClientStatus.Cancelled || DataErasedUtc is not null)
+        {
+            return Result.Failure("Only a cancelled client's data can be erased, once.");
+        }
+
+        if (!IsDueForErasure(now))
+        {
+            return Result.Failure($"A cancelled client's data is kept for {DataKeptAfterCancelledDays} days. It can be erased from {DataErasableFromUtc:yyyy-MM-dd}.");
+        }
+
+        DataErasedUtc = now.ToUniversalTime();
         return Result.Success;
     }
 }

@@ -44,6 +44,9 @@ public sealed class SystemDataAccessTests
         "EllieAppointment.Infrastructure.SuperAdmin.PaymentStore",
         "EllieAppointment.Infrastructure.SuperAdmin.ClientDataExportStore",
 
+        // The super-admin's erasure of a cancelled client's data, after the kept period.
+        "EllieAppointment.Infrastructure.SuperAdmin.ClientErasureStore",
+
         // The background purge of old unfinished requests, which runs for every client.
         "EllieAppointment.Infrastructure.Appointments.RetentionStore",
 

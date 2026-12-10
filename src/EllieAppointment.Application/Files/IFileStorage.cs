@@ -18,6 +18,9 @@ public interface IFileStorage
     Task<Stream?> OpenReadAsync(string key, CancellationToken cancellationToken);
 
     Task DeleteAsync(string key, CancellationToken cancellationToken);
+
+    /// <summary>Deletes every file of the client except those in <paramref name="keepFolders"/>.</summary>
+    Task DeleteClientFilesAsync(Guid clientId, IReadOnlyCollection<string> keepFolders, CancellationToken cancellationToken);
 }
 
 /// <param name="FileName">The name the browser sent; used only for display after cleaning.</param>

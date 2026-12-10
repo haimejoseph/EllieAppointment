@@ -46,6 +46,7 @@ public partial class ClientDetail
     private IReadOnlyList<AuditEntryInfo> _activity = [];
     private bool _notFound;
     private DateOnly _today;
+    private DateTimeOffset _now;
     private bool _busy;
 
     private string _name = "";
@@ -76,7 +77,8 @@ public partial class ClientDetail
 
         _accounts = await Accounts.ListForClientAsync(ClientId, CancellationToken.None);
         _activity = await Audit.ListAsync(ClientId, 20, CancellationToken.None);
-        _today = Client.LocalDate(_client.TimeZone, TimeProvider.GetUtcNow());
+        _now = TimeProvider.GetUtcNow();
+        _today = Client.LocalDate(_client.TimeZone, _now);
         _name = _client.Name;
         _timeZone = _client.TimeZone;
         _currency = _client.Currency;
@@ -110,7 +112,7 @@ public partial class ClientDetail
         var (title, message) = status switch
         {
             ClientStatus.Suspended => ("Suspend client?", "The owner and branch managers will be signed out within a minute and cannot sign in. Nothing is deleted."),
-            ClientStatus.Cancelled => ("Mark as cancelled?", "The owner and branch managers cannot sign in. Nothing is deleted; you can reactivate the client later."),
+            ClientStatus.Cancelled => ("Mark as cancelled?", $"The owner and branch managers cannot sign in. Nothing is deleted yet; you can reactivate the client later. After {Client.DataKeptAfterCancelledDays} days you can erase its data."),
             _ => ("Reactivate client?", "The owner and branch managers can sign in again."),
         };
 
@@ -175,6 +177,17 @@ public partial class ClientDetail
 
             return result;
         }, "The owner was invited by email.");
+
+    private async Task EraseDataAsync()
+    {
+        var parameters = new DialogParameters { [nameof(EraseClientDataDialog.ClientId)] = ClientId, [nameof(EraseClientDataDialog.ClientName)] = _client!.Name };
+        var dialog = await Dialogs.ShowAsync<EraseClientDataDialog>("Erase this client's data?", parameters);
+        if (await dialog.Result is { Canceled: false })
+        {
+            Snackbar.Add("The client's data was erased.", Severity.Success);
+            await LoadAsync();
+        }
+    }
 
     private async Task RunAsync(Func<Task<Result>> action, string success)
     {

@@ -20,175 +20,206 @@ else if (_client is { } client)
         </MudStack>
         <MudStack Row="true" Spacing="2">
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Download" Href="@($"/super/clients/{client.Id}/export.zip")">Export data</MudButton>
-            @if (client.Status == ClientStatus.Active)
+            @if (client.DataErasedUtc is null)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Suspended)">Suspend</MudButton>
-            }
-            else
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Success" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Active)">Reactivate</MudButton>
-            }
-            @if (client.Status != ClientStatus.Cancelled)
-            {
-                <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Cancelled)">Mark cancelled</MudButton>
+                if (client.Status == ClientStatus.Active)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Suspended)">Suspend</MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Success" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Active)">Reactivate</MudButton>
+                }
+                if (client.Status != ClientStatus.Cancelled)
+                {
+                    <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_busy" OnClick="() => ChangeStatusAsync(ClientStatus.Cancelled)">Mark cancelled</MudButton>
+                }
             }
         </MudStack>
     </MudStack>
 
-    <MudGrid>
-        <MudItem xs="12" md="6">
-            <MudPaper Class="pa-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Settings</MudText>
-                <MudTextField @bind-Value="_name" Label="Business name" MaxLength="200" Class="mb-2" />
-                <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="SuperAdminDisplay.SearchTimeZonesAsync" Label="Time zone" MaxItems="null" Strict="true" Class="mb-2" />
-                <MudStack Row="true" Spacing="4" Class="mb-2">
-                    <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" />
-                    <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" />
-                    <MudNumericField @bind-Value="_graceDays" Label="Grace days" Min="0" Max="Client.MaxGraceDays" />
-                </MudStack>
-                <MudNumericField T="int?" @bind-Value="_staffLimit" Label="Staff limit" Min="1" Max="Client.MaxStaffLimit" Class="mb-2"
-                                 HelperText="@($"Active staff now: {client.ActiveStaff}. Leave empty for no limit.")" Clearable="true" />
-                <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
-                <MudStack Row="true" Spacing="2">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
-                    <MudButton Href="/super/clients" Variant="Variant.Text">Cancel</MudButton>
-                </MudStack>
-            </MudPaper>
-        </MudItem>
+    @if (client.DataErasedUtc is { } erased)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            This client's data was erased on @SuperAdminDisplay.Date(erased), after it was cancelled. Its name, payments, receipts, and audit log are kept.
+        </MudAlert>
+    }
+    else if (client is { Status: ClientStatus.Cancelled, CancelledUtc: { } cancelled, DataErasableFromUtc: { } erasableFrom })
+    {
+        <MudAlert Severity="@(erasableFrom <= _now ? Severity.Warning : Severity.Normal)" Class="mb-4">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Wrap="Wrap.Wrap">
+                <span>
+                    Cancelled on @SuperAdminDisplay.Date(cancelled). Its data is kept for @Client.DataKeptAfterCancelledDays days, until @SuperAdminDisplay.Date(erasableFrom).
+                    @(erasableFrom <= _now ? " It can be erased now." : "")
+                </span>
+                @if (erasableFrom <= _now)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_busy" OnClick="EraseDataAsync">Erase data</MudButton>
+                }
+            </MudStack>
+        </MudAlert>
+    }
 
-        <MudItem xs="12" md="6">
-            <MudPaper Class="pa-4 mb-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Subscription</MudText>
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                    <SubscriptionChip State="client.Subscription" />
-                    <MudText>Paid until @client.PaidUntil.ToString("yyyy-MM-dd")</MudText>
-                </MudStack>
-                <MudText Typo="Typo.body2" Class="mt-2">
-                    Billed monthly on day @client.BillingAnchor.Day (the trial ended @client.BillingAnchor.ToString("yyyy-MM-dd")).
-                    Overdue after @client.GraceDays grace days; you decide whether to suspend.
-                </MudText>
-            </MudPaper>
-            <MudPaper Class="pa-4 mb-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Website design</MudText>
-                <MudText Typo="Typo.body2" Class="mb-3">The design, colors, pictures, text, and contact details of the client's public site. Clients cannot change them.</MudText>
-                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Palette" Href="@($"/super/clients/{client.Id}/design")">Edit the website design</MudButton>
-            </MudPaper>
-            <MudPaper Class="pa-4 mb-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Modules</MudText>
-                <MudSwitch T="bool" @bind-Value="_postsEnabled" Color="Color.Primary" Label="Posts: the owner publishes news and offers on the site" Class="mb-2" />
-                <MudNumericField T="int?" @bind-Value="_postStorageMegabytes" Label="Space for post pictures (MB)" Min="1" Max="Client.MaxPostStorageMegabytes"
-                                 Clearable="true" HelperText="@PostStorageHelp" Class="mb-3" />
-                <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="SaveModulesAsync">Save modules</MudButton>
-            </MudPaper>
-            <MudPaper Class="pa-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Branches (@client.Branches.Count(branch => branch.IsActive) active of @client.BranchLimit)</MudText>
-                <MudList T="string" Dense="true">
-                    @foreach (var branch in client.Branches)
-                    {
-                        <MudListItem T="string" Icon="@Icons.Material.Filled.Store">
-                            @branch.Name @(branch.IsActive ? "" : "(inactive)")
-                        </MudListItem>
-                    }
-                </MudList>
-                <MudText Typo="Typo.body2">The owner manages branches from their admin area.</MudText>
-            </MudPaper>
-        </MudItem>
+    <MudGrid>
+        @if (client.DataErasedUtc is null)
+        {
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Settings</MudText>
+                    <MudTextField @bind-Value="_name" Label="Business name" MaxLength="200" Class="mb-2" />
+                    <MudAutocomplete T="string" @bind-Value="_timeZone" SearchFunc="SuperAdminDisplay.SearchTimeZonesAsync" Label="Time zone" MaxItems="null" Strict="true" Class="mb-2" />
+                    <MudStack Row="true" Spacing="4" Class="mb-2">
+                        <MudTextField @bind-Value="_currency" Label="Currency" MaxLength="3" />
+                        <MudNumericField @bind-Value="_branchLimit" Label="Branch limit" Min="1" Max="Client.MaxBranchLimit" />
+                        <MudNumericField @bind-Value="_graceDays" Label="Grace days" Min="0" Max="Client.MaxGraceDays" />
+                    </MudStack>
+                    <MudNumericField T="int?" @bind-Value="_staffLimit" Label="Staff limit" Min="1" Max="Client.MaxStaffLimit" Class="mb-2"
+                                     HelperText="@($"Active staff now: {client.ActiveStaff}. Leave empty for no limit.")" Clearable="true" />
+                    <MudText Typo="Typo.body2" Class="mb-3">Subdomain: @client.Slug · Added @SuperAdminDisplay.Date(client.CreatedUtc)</MudText>
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_busy" OnClick="SaveSettingsAsync">Save</MudButton>
+                        <MudButton Href="/super/clients" Variant="Variant.Text">Cancel</MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="6">
+                <MudPaper Class="pa-4 mb-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Subscription</MudText>
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <SubscriptionChip State="client.Subscription" />
+                        <MudText>Paid until @client.PaidUntil.ToString("yyyy-MM-dd")</MudText>
+                    </MudStack>
+                    <MudText Typo="Typo.body2" Class="mt-2">
+                        Billed monthly on day @client.BillingAnchor.Day (the trial ended @client.BillingAnchor.ToString("yyyy-MM-dd")).
+                        Overdue after @client.GraceDays grace days; you decide whether to suspend.
+                    </MudText>
+                </MudPaper>
+                <MudPaper Class="pa-4 mb-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Website design</MudText>
+                    <MudText Typo="Typo.body2" Class="mb-3">The design, colors, pictures, text, and contact details of the client's public site. Clients cannot change them.</MudText>
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Palette" Href="@($"/super/clients/{client.Id}/design")">Edit the website design</MudButton>
+                </MudPaper>
+                <MudPaper Class="pa-4 mb-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Modules</MudText>
+                    <MudSwitch T="bool" @bind-Value="_postsEnabled" Color="Color.Primary" Label="Posts: the owner publishes news and offers on the site" Class="mb-2" />
+                    <MudNumericField T="int?" @bind-Value="_postStorageMegabytes" Label="Space for post pictures (MB)" Min="1" Max="Client.MaxPostStorageMegabytes"
+                                     Clearable="true" HelperText="@PostStorageHelp" Class="mb-3" />
+                    <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="SaveModulesAsync">Save modules</MudButton>
+                </MudPaper>
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Branches (@client.Branches.Count(branch => branch.IsActive) active of @client.BranchLimit)</MudText>
+                    <MudList T="string" Dense="true">
+                        @foreach (var branch in client.Branches)
+                        {
+                            <MudListItem T="string" Icon="@Icons.Material.Filled.Store">
+                                @branch.Name @(branch.IsActive ? "" : "(inactive)")
+                            </MudListItem>
+                        }
+                    </MudList>
+                    <MudText Typo="Typo.body2">The owner manages branches from their admin area.</MudText>
+                </MudPaper>
+            </MudItem>
+        }
 
         <MudItem xs="12">
             <ClientPayments ClientId="client.Id" Currency="client.Currency" Today="_today" OnChanged="LoadAsync" />
         </MudItem>
 
-        <MudItem xs="12">
-            <MudPaper Class="pa-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Addresses</MudText>
-                <MudSimpleTable Dense="true" Elevation="0">
-                    <tbody>
-                        @foreach (var domain in client.Domains)
-                        {
-                            <tr>
-                                <td>@domain.Hostname</td>
-                                <td>
-                                    @if (domain.IsPrimary)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Primary">Main</MudChip>
-                                    }
-                                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(domain.IsVerified ? Color.Success : Color.Warning)">
-                                        @(domain.IsVerified ? "Verified" : "Not verified")
-                                    </MudChip>
-                                </td>
-                                <td style="text-align:right">
-                                    @if (!domain.IsVerified)
-                                    {
-                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => VerifyDomainAsync(domain)">Mark verified</MudButton>
-                                    }
-                                    else if (!domain.IsPrimary)
-                                    {
-                                        <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => MakePrimaryAsync(domain)">Make main</MudButton>
-                                    }
-                                    @if (!domain.IsPrimary)
-                                    {
-                                        <MudButton Size="Size.Small" Color="Color.Error" Disabled="_busy" OnClick="() => RemoveDomainAsync(domain)">Remove</MudButton>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </MudSimpleTable>
-                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End" Class="mt-3">
-                    <MudTextField @bind-Value="_newHostname" Label="Add the client's own domain" Placeholder="bellasalon.com" MaxLength="253" />
-                    <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="AddDomainAsync">Add</MudButton>
-                </MudStack>
-                <MudText Typo="Typo.body2" Class="mt-2">
-                    A new domain is not served until you mark it verified, after checking that its DNS points to this server.
-                </MudText>
-            </MudPaper>
-        </MudItem>
-
-        <MudItem xs="12">
-            <MudPaper Class="pa-4" Elevation="1">
-                <MudText Typo="Typo.h6" Class="mb-2">Admin accounts</MudText>
-                @if (_accounts.Count == 0)
-                {
-                    <MudText Typo="Typo.body2" Class="mb-2">No accounts yet.</MudText>
-                }
-                else
-                {
-                    <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+        @if (client.DataErasedUtc is null)
+        {
+            <MudItem xs="12">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Addresses</MudText>
+                    <MudSimpleTable Dense="true" Elevation="0">
                         <tbody>
-                            @foreach (var account in _accounts)
+                            @foreach (var domain in client.Domains)
                             {
                                 <tr>
-                                    <td>@account.FullName</td>
-                                    <td>@account.Email</td>
-                                    <td>@(account.Kind == AccountKind.Owner ? "Owner" : "Branch manager")</td>
-                                    <td>@AccountState(account)</td>
-                                    <td style="text-align:right">
-                                        @if (!account.HasPassword)
+                                    <td>@domain.Hostname</td>
+                                    <td>
+                                        @if (domain.IsPrimary)
                                         {
-                                            <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => ResendInviteAsync(account)">Resend invite</MudButton>
+                                            <MudChip T="string" Size="Size.Small" Color="Color.Primary">Main</MudChip>
                                         }
-                                        @if (account.HasAuthenticator)
+                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@(domain.IsVerified ? Color.Success : Color.Warning)">
+                                            @(domain.IsVerified ? "Verified" : "Not verified")
+                                        </MudChip>
+                                    </td>
+                                    <td style="text-align:right">
+                                        @if (!domain.IsVerified)
                                         {
-                                            <MudButton Size="Size.Small" Color="Color.Warning" Disabled="_busy" OnClick="() => ResetAuthenticatorAsync(account)">Reset authenticator</MudButton>
+                                            <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => VerifyDomainAsync(domain)">Mark verified</MudButton>
+                                        }
+                                        else if (!domain.IsPrimary)
+                                        {
+                                            <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => MakePrimaryAsync(domain)">Make main</MudButton>
+                                        }
+                                        @if (!domain.IsPrimary)
+                                        {
+                                            <MudButton Size="Size.Small" Color="Color.Error" Disabled="_busy" OnClick="() => RemoveDomainAsync(domain)">Remove</MudButton>
                                         }
                                     </td>
                                 </tr>
                             }
                         </tbody>
                     </MudSimpleTable>
-                }
-
-                @if (!_accounts.Any(account => account.Kind == AccountKind.Owner))
-                {
-                    <MudText Typo="Typo.subtitle2">Invite the owner</MudText>
-                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
-                        <MudTextField @bind-Value="_ownerName" Label="Owner's name" MaxLength="200" />
-                        <MudTextField @bind-Value="_ownerEmail" Label="Owner's email" InputType="InputType.Email" MaxLength="254" />
-                        <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="InviteOwnerAsync">Invite</MudButton>
+                    <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End" Class="mt-3">
+                        <MudTextField @bind-Value="_newHostname" Label="Add the client's own domain" Placeholder="bellasalon.com" MaxLength="253" />
+                        <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="AddDomainAsync">Add</MudButton>
                     </MudStack>
-                }
-            </MudPaper>
-        </MudItem>
+                    <MudText Typo="Typo.body2" Class="mt-2">
+                        A new domain is not served until you mark it verified, after checking that its DNS points to this server.
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12">
+                <MudPaper Class="pa-4" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-2">Admin accounts</MudText>
+                    @if (_accounts.Count == 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2">No accounts yet.</MudText>
+                    }
+                    else
+                    {
+                        <MudSimpleTable Dense="true" Elevation="0" Class="mb-3">
+                            <tbody>
+                                @foreach (var account in _accounts)
+                                {
+                                    <tr>
+                                        <td>@account.FullName</td>
+                                        <td>@account.Email</td>
+                                        <td>@(account.Kind == AccountKind.Owner ? "Owner" : "Branch manager")</td>
+                                        <td>@AccountState(account)</td>
+                                        <td style="text-align:right">
+                                            @if (!account.HasPassword)
+                                            {
+                                                <MudButton Size="Size.Small" Disabled="_busy" OnClick="() => ResendInviteAsync(account)">Resend invite</MudButton>
+                                            }
+                                            @if (account.HasAuthenticator)
+                                            {
+                                                <MudButton Size="Size.Small" Color="Color.Warning" Disabled="_busy" OnClick="() => ResetAuthenticatorAsync(account)">Reset authenticator</MudButton>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </MudSimpleTable>
+                    }
+
+                    @if (!_accounts.Any(account => account.Kind == AccountKind.Owner))
+                    {
+                        <MudText Typo="Typo.subtitle2">Invite the owner</MudText>
+                        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.End">
+                            <MudTextField @bind-Value="_ownerName" Label="Owner's name" MaxLength="200" />
+                            <MudTextField @bind-Value="_ownerEmail" Label="Owner's email" InputType="InputType.Email" MaxLength="254" />
+                            <MudButton Variant="Variant.Outlined" Disabled="_busy" OnClick="InviteOwnerAsync">Invite</MudButton>
+                        </MudStack>
+                    }
+                </MudPaper>
+            </MudItem>
+        }
         <MudItem xs="12">
             <MudText Typo="Typo.h6" Class="mb-2">Recent activity</MudText>
             <AuditTable Entries="_activity" />

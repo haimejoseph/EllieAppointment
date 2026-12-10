@@ -17,7 +17,7 @@ public sealed record UpdateClientRequest(Guid ClientId, string Name, string Time
 /// The super-admin's changes to a client: name, region, branch and staff limits, grace days, status, and optional
 /// modules.
 /// </summary>
-public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAuditLog audit)
+public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAuditLog audit, TimeProvider timeProvider)
 {
     public async Task<Result> UpdateAsync(UpdateClientRequest request, CancellationToken cancellationToken)
     {
@@ -123,7 +123,7 @@ public sealed class ClientSettingsHandler(IClientAdministrationStore store, IAud
     /// </summary>
     public async Task<Result> ChangeStatusAsync(Guid clientId, ClientStatus status, CancellationToken cancellationToken)
     {
-        var result = await store.UpdateAsync(clientId, (client, _) => client.ChangeStatus(status), cancellationToken);
+        var result = await store.UpdateAsync(clientId, (client, _) => client.ChangeStatus(status, timeProvider.GetUtcNow()), cancellationToken);
         if (result.Succeeded)
         {
             await audit.RecordAsync(clientId, AuditActions.ClientStatusChanged, $"Changed the status to {status}.", clientId, cancellationToken);
