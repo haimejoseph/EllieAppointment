@@ -1,6 +1,7 @@
 using EllieAppointment.Application.Hosting;
 using EllieAppointment.Web.Accounts;
 using EllieAppointment.Web.Clients;
+using EllieAppointment.Web.Security;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using static Microsoft.AspNetCore.Components.Web.RenderMode;
@@ -14,6 +15,8 @@ public partial class App
 
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
+
+    private string Nonce => CspNonce.For(HttpContext);
 
     private bool IsAdminAddress => ClientContext.HostKind == HostKind.Admin;
 

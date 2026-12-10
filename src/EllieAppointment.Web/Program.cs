@@ -11,6 +11,7 @@ using EllieAppointment.Web.Catalog;
 using EllieAppointment.Web.Clients;
 using EllieAppointment.Web.Components;
 using EllieAppointment.Web.Posts;
+using EllieAppointment.Web.Security;
 using EllieAppointment.Web.Site;
 using MudBlazor.Services;
 using Serilog;
@@ -42,6 +43,7 @@ builder.Services.AddEllieApi();
 builder.Services.AddApplicationHandlers();
 builder.Services.AddAdminAccounts(builder.Environment);
 builder.Services.AddRateLimits();
+builder.Services.AddSecurityHeaders(builder.Environment);
 builder.Services.AddMudServices();
 
 builder.Services.AddRazorComponents()
@@ -54,6 +56,7 @@ if (args is [SuperAdminCommand.Name, ..])
     return await SuperAdminCommand.RunAsync(app.Services, args, Console.Out);
 }
 
+app.UseSecurityHeaders();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
@@ -62,6 +65,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseSerilogRequestLogging();
+app.UseCookiePolicy();
 app.UseAuthentication();
 app.UseClientResolution();
 app.UseRateLimiter();
