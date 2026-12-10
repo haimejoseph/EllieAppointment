@@ -53,7 +53,9 @@ public static class SiteOutputCache
             context.EnableOutputCaching = cacheable;
             context.AllowCacheLookup = cacheable;
             context.AllowCacheStorage = cacheable;
-            context.AllowLocking = true;
+            // No request coalescing: with it, an entry could be stored again just after an admin change cleared it
+            // (seen in tests), showing the old answer for another minute. These answers are cheap to make twice.
+            context.AllowLocking = false;
             if (cacheable)
             {
                 var clientId = client.ClientId!.Value;
