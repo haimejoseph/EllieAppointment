@@ -26,13 +26,22 @@
     </MudDrawer>
     <MudMainContent>
         <MudContainer MaxWidth="MaxWidth.Large" Class="py-6">
-            @ChildContent
+            <ErrorBoundary @ref="_errorBoundary">
+                <ChildContent>@ChildContent</ChildContent>
+                <ErrorContent>
+                    <MudAlert Severity="Severity.Error" Class="mb-4">
+                        Something went wrong, and what you were doing may not have been saved. Please try again; if it
+                        keeps happening, reload the page.
+                    </MudAlert>
+                    <MudButton Variant="Variant.Outlined" OnClick="() => _errorBoundary?.Recover()">Try again</MudButton>
+                </ErrorContent>
+            </ErrorBoundary>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
+    Something went wrong.
+    <a href="." class="reload">Reload the page</a>
     <span class="dismiss">🗙</span>
 </div>

@@ -43,7 +43,7 @@ public sealed class ClientSiteTests(WebAppFactory app)
         var response = await client.GetAsync("/", _cancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await response.Content.ReadAsStringAsync(_cancellationToken)).Should().Contain("<h1>Not found</h1>");
+        (await response.Content.ReadAsStringAsync(_cancellationToken)).Should().Contain("<h1>Page not found</h1>");
     }
 
     [Fact]

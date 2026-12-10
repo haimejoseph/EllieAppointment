@@ -1,7 +1,33 @@
 @page "/not-found"
 @layout MainLayout
+@using EllieAppointment.Web.Components.Site
 
-<PageTitle>Not found</PageTitle>
-
-<h1>Not found</h1>
-<p>Sorry, the page you are looking for does not exist.</p>
+@if (_site is not null)
+{
+    <PageTitle>Page not found | @_site.BusinessName</PageTitle>
+    <SiteFrame Site="_site">
+        <Head>
+            <meta name="robots" content="noindex" />
+        </Head>
+        <ChildContent>
+            <h1>Page not found</h1>
+            <p>Sorry, this page does not exist or has moved.</p>
+            <p class="site-actions">
+                <a class="site-button" href="/">Go to the home page</a>
+                <a class="site-button site-button-secondary" href="/appointment">Make an appointment</a>
+            </p>
+        </ChildContent>
+    </SiteFrame>
+}
+else if (_isLoaded)
+{
+    <PageTitle>Page not found</PageTitle>
+    <HeadContent>
+        <meta name="robots" content="noindex" />
+    </HeadContent>
+    <PlainPage>
+        <h1>Page not found</h1>
+        <p>Sorry, the page you are looking for does not exist.</p>
+        <p><a href="/">Go to the home page</a></p>
+    </PlainPage>
+}
