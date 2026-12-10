@@ -41,6 +41,9 @@ public sealed class Appointment : ClientOwnedEntity
     /// <summary>A confirmed appointment counts as completed this long after it ends, unless staff mark it otherwise.</summary>
     public static readonly TimeSpan CompletedAfterEnd = TimeSpan.FromDays(1);
 
+    /// <summary>Shown in place of the name once the customer's details are erased.</summary>
+    public const string ErasedCustomerName = "Erased customer";
+
     private readonly List<AppointmentService> _services = [];
 
     private Appointment()
@@ -121,6 +124,12 @@ public sealed class Appointment : ClientOwnedEntity
 
     /// <summary>The business's notes when the appointment is on the follow-up list.</summary>
     public FollowUp FollowUp { get; private set; } = FollowUp.None;
+
+    /// <summary>
+    /// When the customer's personal details were erased at their request (<see cref="EraseCustomer"/>). The
+    /// appointment stays, without them, so calendars and counts stay right.
+    /// </summary>
+    public DateTimeOffset? CustomerErasedUtc { get; private set; }
 
     public IReadOnlyList<AppointmentService> Services => _services;
 
@@ -210,13 +219,47 @@ public sealed class Appointment : ClientOwnedEntity
 
     /// <summary>Whether the business may want to contact the person: they did not get or keep an appointment.</summary>
     public bool NeedsFollowUp(DateTimeOffset now) =>
-        Status == AppointmentStatus.Unverified ? HoldExpiresUtc <= now : FollowUpStatuses.Contains(Status);
+        CustomerErasedUtc is null
+        && (Status == AppointmentStatus.Unverified ? HoldExpiresUtc <= now : FollowUpStatuses.Contains(Status));
 
     /// <summary>Until when the customer may cancel or move it themselves: the start minus the branch's cutoff.</summary>
     public DateTimeOffset CustomerChangeDeadline(int cancellationCutoffHours) => StartUtc.AddHours(-cancellationCutoffHours);
 
     public bool CustomerCanChange(int cancellationCutoffHours, DateTimeOffset now) =>
         Status == AppointmentStatus.Confirmed && now <= CustomerChangeDeadline(cancellationCutoffHours);
+
+    /// <summary>Confirmed and not yet ended, or a request still waiting for its code.</summary>
+    public bool IsUpcoming(DateTimeOffset now) =>
+        EndUtc > now && (Status == AppointmentStatus.Confirmed || (Status == AppointmentStatus.Unverified && HoldExpiresUtc > now));
+
+    /// <summary>
+    /// Removes the customer's personal details at their request (Data Privacy Act): name, email, mobile, notes, the
+    /// business's follow-up notes, and the private links, and unlinks the customer record. The time, service, staff,
+    /// and status stay. No reminder or notice is sent afterwards. Refused while the appointment is upcoming: the
+    /// business cancels it first, so the customer is told.
+    /// </summary>
+    public Result EraseCustomer(DateTimeOffset now)
+    {
+        if (IsUpcoming(now))
+        {
+            return Result.Failure("This customer has an upcoming appointment. Cancel it first, so they are told, then erase their details.");
+        }
+
+        CustomerId = null;
+        CustomerName = ErasedCustomerName;
+        CustomerEmail = "";
+        CustomerMobile = "";
+        Notes = null;
+        CodeHash = null;
+        ManageTokenHash = null;
+        ReminderTokenHash = null;
+        ManageTokenExpiresUtc = null;
+        FollowUp = FollowUp.None;
+        ReminderSentUtc ??= now.ToUniversalTime();
+        ExpiryNoticeSentUtc ??= now.ToUniversalTime();
+        CustomerErasedUtc ??= now.ToUniversalTime();
+        return Result.Success;
+    }
 
     /// <summary>Whether the staff member's time is taken by this appointment at <paramref name="now"/>.</summary>
     public bool HoldsTime(DateTimeOffset now) =>

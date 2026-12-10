@@ -9,12 +9,19 @@ public partial class CustomerDialog
 {
     private CustomerHistory? _history;
     private bool _changed;
+    private bool _erasing;
 
     [Inject]
     private CustomersHandler Handler { get; set; } = default!;
 
     [Inject]
     private IDialogService Dialogs { get; set; } = default!;
+
+    [Inject]
+    private CustomerDataHandler DataHandler { get; set; } = default!;
+
+    [Inject]
+    private ISnackbar Snackbar { get; set; } = default!;
 
     [CascadingParameter]
     private IMudDialogInstance Dialog { get; set; } = default!;
@@ -25,6 +32,34 @@ public partial class CustomerDialog
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private async Task LoadAsync() => _history = await Handler.HistoryAsync(CustomerId, CancellationToken.None);
+
+    /// <summary>The customer's erasure request: confirmed first, because it cannot be undone.</summary>
+    private async Task EraseAsync()
+    {
+        var confirmed = await Dialogs.ShowMessageBoxAsync(
+            "Erase this customer's details?",
+            "Their name, email, mobile number, and notes are removed from every appointment, which stay as \"Erased customer\" "
+            + "so your calendar and counts stay right. Their messages and the customer record are deleted. "
+            + "This cannot be undone. Download their data first if they asked for a copy.",
+            yesText: "Erase",
+            cancelText: "Cancel");
+        if (confirmed != true)
+        {
+            return;
+        }
+
+        _erasing = true;
+        var erased = await DataHandler.EraseAsync(CustomerId, CancellationToken.None);
+        _erasing = false;
+        if (!erased.Succeeded)
+        {
+            Snackbar.Add(erased.Error!, Severity.Warning);
+            return;
+        }
+
+        Snackbar.Add("The customer's details were erased.", Severity.Success);
+        Dialog.Close(DialogResult.Ok(true));
+    }
 
     private async Task OpenAsync(AppointmentView appointment)
     {

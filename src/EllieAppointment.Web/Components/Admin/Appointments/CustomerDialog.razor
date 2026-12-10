@@ -1,3 +1,4 @@
+@using EllieAppointment.Web.Appointments
 <MudDialog>
     <DialogContent>
         @if (_history is null)
@@ -29,6 +30,16 @@
         }
     </DialogContent>
     <DialogActions>
+        @if (_history is not null)
+        {
+            <AuthorizeView Policy="@AdminPolicies.Owner">
+                <MudTooltip Text="A copy of everything held about this customer, for their request under the Data Privacy Act">
+                    <MudButton Href="@CustomerDataDownload.Href(_history.Id)" Target="_blank" StartIcon="@Icons.Material.Filled.Download">Download data</MudButton>
+                </MudTooltip>
+                <MudButton Color="Color.Error" StartIcon="@Icons.Material.Filled.PersonRemove" OnClick="EraseAsync" Disabled="_erasing">Erase details</MudButton>
+            </AuthorizeView>
+        }
+        <MudSpacer />
         <MudButton OnClick="() => Dialog.Close(DialogResult.Ok(_changed))">Close</MudButton>
     </DialogActions>
 </MudDialog>

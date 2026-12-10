@@ -84,6 +84,7 @@ app.MapSitemap();
 app.MapBrandingPreview();
 app.MapPostPreview();
 app.MapFollowUpExport();
+app.MapCustomerDataDownload();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

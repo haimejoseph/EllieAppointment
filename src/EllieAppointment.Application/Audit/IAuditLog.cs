@@ -83,6 +83,8 @@ public static class AuditActions
     public const string FollowUpRecorded = "follow_up.recorded";
     public const string FollowUpsExported = "follow_up.exported";
     public const string ClientDataExported = "client.data_exported";
+    public const string CustomerDataExported = "customer.data_exported";
+    public const string CustomerErased = "customer.erased";
     public const string PostCreated = "post.created";
     public const string PostUpdated = "post.updated";
     public const string PostPublished = "post.published";

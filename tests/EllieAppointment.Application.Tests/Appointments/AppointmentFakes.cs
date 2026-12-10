@@ -18,7 +18,7 @@ internal sealed class ManualClock(DateTimeOffset utcNow) : TimeProvider
 /// taken time overlaps another of the same staff member that still keeps its time is refused. <see cref="RaceLostFor"/>
 /// simulates someone else taking a person's time between the check and the save.
 /// </summary>
-internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentStore, IAppointmentQueries
+internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentStore, IAppointmentQueries, ICustomerDataStore
 {
     public List<Appointment> Appointments { get; } = [];
 
@@ -174,6 +174,34 @@ internal sealed class FakeAppointmentStore(TimeProvider clock) : IAppointmentSto
             .Where(inquiry => branchIds.Contains(inquiry.BranchId) && inquiry.CreatedUtc >= from && inquiry.CreatedUtc < to)
             .OrderByDescending(inquiry => inquiry.CreatedUtc)
             .ToList());
+
+    public Task<CustomerData?> LoadAsync(Guid customerId, CancellationToken cancellationToken) => Task.FromResult(DataOf(customerId));
+
+    public Task<Result?> EraseAsync(Guid customerId, Func<CustomerData, Result> erase, CancellationToken cancellationToken)
+    {
+        if (DataOf(customerId) is not { } data)
+        {
+            return Task.FromResult<Result?>(null);
+        }
+
+        var outcome = erase(data);
+        if (outcome.Succeeded)
+        {
+            Inquiries.RemoveAll(data.Inquiries.Contains);
+            Customers.Remove(data.Customer);
+        }
+
+        return Task.FromResult<Result?>(outcome);
+    }
+
+    private CustomerData? DataOf(Guid customerId) =>
+        Customers.SingleOrDefault(customer => customer.Id == customerId) is { } customer
+            ? new CustomerData(
+                customer,
+                Appointments.Where(appointment => appointment.CustomerId == customerId || Customer.NormalizeEmail(appointment.CustomerEmail) == customer.NormalizedEmail)
+                    .OrderBy(appointment => appointment.StartUtc).ToList(),
+                Inquiries.Where(inquiry => Customer.NormalizeEmail(inquiry.Email) == customer.NormalizedEmail).OrderBy(inquiry => inquiry.CreatedUtc).ToList())
+            : null;
 
     private bool IsTaken(Appointment appointment) =>
         RaceLostFor.Contains(appointment.StaffId) || Appointments.Any(existing =>
