@@ -34,6 +34,4 @@ public partial class PostDetail
 
         _media = ThemeAssets.Live(_site!.Look);
     }
-
-    private string Absolute(string path) => Navigation.ToAbsoluteUri(path).AbsoluteUri;
 }

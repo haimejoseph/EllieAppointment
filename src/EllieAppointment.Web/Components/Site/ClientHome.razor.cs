@@ -1,5 +1,6 @@
 using EllieAppointment.Application.Site;
 using EllieAppointment.Domain.Appointments;
+using EllieAppointment.Web.Site;
 using Microsoft.AspNetCore.Components;
 
 namespace EllieAppointment.Web.Components.Site;
@@ -25,9 +26,23 @@ public partial class ClientHome
     private bool _sent;
     private string? _error;
 
-    private string Description => _site!.Branches.Any(branch => branch.Services.Count > 0)
-        ? $"Make an appointment with {_site.BusinessName} online."
-        : _site.BusinessName;
+    [Inject]
+    private SiteListing Listing { get; set; } = default!;
+
+    private IReadOnlyList<ListedBranch> _branches = [];
+
+    private string HomeUrl => Absolute("/");
+
+    /// <summary>The hero picture, else the logo, for shared links and search results.</summary>
+    private string? ShareImage
+    {
+        get
+        {
+            var media = ThemeAssets.Live(_site!.Look);
+            var path = media.Hero ?? media.Logo;
+            return path is null ? null : Absolute(path);
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -38,6 +53,8 @@ public partial class ClientHome
             Navigation.NotFound();
             return;
         }
+
+        _branches = await Listing.LoadAsync(Aborted);
 
         _sent = SentQuery == "1" && !HttpMethods.IsPost(HttpContext.Request.Method);
     }

@@ -5,7 +5,19 @@
     <PageTitle>@_site.BusinessName</PageTitle>
     <SiteFrame Site="_site" IsHome="true">
         <Head>
-            <meta name="description" content="@Description" />
+            <meta name="description" content="@_site.Description" />
+            <link rel="canonical" href="@HomeUrl" />
+            <meta property="og:type" content="website" />
+            <meta property="og:site_name" content="@_site.BusinessName" />
+            <meta property="og:title" content="@_site.BusinessName" />
+            <meta property="og:description" content="@_site.Description" />
+            <meta property="og:url" content="@HomeUrl" />
+            @if (ShareImage is { } image)
+            {
+                <meta property="og:image" content="@image" />
+                <meta name="twitter:card" content="summary_large_image" />
+            }
+            @LocalBusinessData.Script(_site.BusinessName, _branches, HomeUrl, ShareImage)
         </Head>
         <ChildContent>
             <HomeContent Site="_site" Media="ThemeAssets.Live(_site.Look)">

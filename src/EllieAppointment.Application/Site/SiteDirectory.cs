@@ -2,6 +2,7 @@ using EllieAppointment.Application.Appointments;
 using EllieAppointment.Application.Catalog;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Catalog;
+using EllieAppointment.Domain.Posts;
 
 namespace EllieAppointment.Application.Site;
 
@@ -26,6 +27,11 @@ public sealed record SiteOverview(
 
     /// <summary>Some branch has a service customers can book online.</summary>
     public bool TakesAppointments => Branches.Any(branch => branch.Services.Count > 0);
+
+    /// <summary>For search engines and shared links: the start of the home page's own text, else a plain line.</summary>
+    public string Description => Look.Texts.HeroText is { Length: > 0 } text
+        ? PostText.Excerpt(text, SitePosts.ExcerptLength)
+        : TakesAppointments ? $"Make an appointment with {BusinessName} online." : BusinessName;
 
     public SiteBranch? FindBranch(string? slug) => Branches.SingleOrDefault(branch => branch.Slug == slug);
 }

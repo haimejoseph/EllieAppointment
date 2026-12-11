@@ -26,6 +26,4 @@ public partial class PostsList
             Navigation.NotFound();
         }
     }
-
-    private string Absolute(string path) => Navigation.ToAbsoluteUri(path).AbsoluteUri;
 }

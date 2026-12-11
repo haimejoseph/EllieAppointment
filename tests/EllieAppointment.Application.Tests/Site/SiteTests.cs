@@ -4,6 +4,7 @@ using EllieAppointment.Application.Tests.Availability;
 using EllieAppointment.Application.Tests.Email;
 using EllieAppointment.Application.Tests.Posts;
 using EllieAppointment.Domain.Appointments;
+using EllieAppointment.Domain.Availability;
 using EllieAppointment.Domain.Branches;
 using EllieAppointment.Domain.Branding;
 using EllieAppointment.Domain.Posts;
@@ -150,6 +151,38 @@ public sealed class SiteTests
         sent.Succeeded.Should().BeTrue();
         _setup.Appointments.Inquiries.Should().BeEmpty();
         _emails.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task The_listing_gives_each_active_branch_its_address_contact_and_opening_hours()
+    {
+        _setup.Makati.SetAddress("1 Ayala Ave", "Makati", "Metro Manila", "1226");
+        _setup.Makati.SetContact("02 8123 4567", "makati@example.com");
+        (await _setup.Schedule.UpdateAsync(schedule => schedule.SetOpeningHours(_setup.Makati.Id, WeeklyHours.From(ScheduleTestSetup.Weekdays(9, 18)), ScheduleTestSetup.Now), _cancellationToken))
+            .Succeeded.Should().BeTrue();
+        new ClientBranches(_setup.ClientId, 5, _setup.Catalog.Branches).Deactivate(_setup.Cebu.Id).Succeeded.Should().BeTrue();
+
+        var branches = await new SiteListing(_setup.Schedule).LoadAsync(_cancellationToken);
+
+        var makati = branches.Should().ContainSingle().Which;
+        makati.Should().BeEquivalentTo(new { Name = "Makati", StreetAddress = "1 Ayala Ave", City = "Makati", Province = "Metro Manila", PostalCode = "1226", Phone = "02 8123 4567", Email = "makati@example.com" });
+        makati.OpeningHours.Select(range => (range.Day, range.Time.StartMinute, range.Time.EndMinute)).Should().Equal(
+            ScheduleTestSetup.Weekdays(9, 18).Select(range => (range.Day, range.Time.StartMinute, range.Time.EndMinute)));
+    }
+
+    [Fact]
+    public async Task The_description_is_the_start_of_the_hero_text_or_a_plain_line()
+    {
+        var theme = ClientTheme.Default(_setup.ClientId);
+        var site = (await Directory(new FakeThemeStore(theme)).LoadAsync(_cancellationToken))!;
+        site.Description.Should().Be("Make an appointment with Bella Salon online.");
+        (site with { Branches = [] }).Description.Should().Be("Bella Salon");
+
+        theme.SetTexts(new ThemeTexts(null, string.Join(' ', Enumerable.Repeat("Unhurried cuts and color.", 10)), null, null));
+        var described = (await Directory(new FakeThemeStore(theme)).LoadAsync(_cancellationToken))!.Description;
+
+        described.Should().StartWith("Unhurried cuts and color. Unhurried").And.EndWith("…");
+        described.Length.Should().BeLessThanOrEqualTo(SitePosts.ExcerptLength);
     }
 
     private ContactHandler Handler() => new(_setup.Catalog, _setup.Appointments, _recipients, _emails, _setup.Clock);

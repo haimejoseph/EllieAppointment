@@ -18,6 +18,9 @@ public abstract class SitePage : ComponentBase
 
     protected CancellationToken Aborted => HttpContext.RequestAborted;
 
+    /// <summary>A path on this site as a full address, for canonical links and shared-link tags.</summary>
+    protected string Absolute(string path) => Navigation.ToAbsoluteUri(path).AbsoluteUri;
+
     /// <summary>
     /// The steps are service, staff, time, details, and code, after a branch step when there is more than one branch.
     /// </summary>
