@@ -962,17 +962,55 @@ links staying plain text.
 
 ---
 
-## Phase 9: Hardening (not built yet)
+## Phase 9: Hardening and quality
 
-| ID | Must be true | Result |
-|---|---|---|
-| P9-01 | Every item on the security checklist in `CLAUDE.md` is reviewed. | |
-| P9-02 | Privacy policy and terms are published; a customer's data can be exported and deleted. | |
-| P9-03 | Logs hold no personal data and name the client on every line. | |
-| P9-04 | Errors and missing pages show friendly pages without details. | |
-| P9-05 | A backup is restored for real, including receipts and images. | |
-| P9-06 | Pages stay fast under load; cached pages never show another client's content. | |
-| P9-07 | Pages work with keyboard only and have titles and descriptions. | |
+Restart the app first. Use Bella Salon from Phase 6 (you need its owner) and a customer who has made an appointment.
+For P9-BAK, Docker must be running.
+
+### Security and errors
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P9-SEC-01 | On `http://demo1.localhost:5000`, open the browser's developer tools > Network, reload, and click the page request. | The response headers include `Content-Security-Policy` (with `script-src 'self' 'nonce-...'`), `X-Content-Type-Options: nosniff`, and a `Referrer-Policy`. The page works as before. | |
+| P9-SEC-02 | Sign in to the admin area, stop the app, start it again, and reload the admin page. | You are still signed in (the keys survived the restart). | |
+| P9-SEC-03 | Open `http://demo1.localhost:5000/no-such-page` and `http://admin.localhost:5000/no-such-page`. | The first shows "Page not found" in demo1's design with its header and footer; the second a plain "Page not found". Neither shows technical details. | |
+| P9-SEC-04 | Look at the app's console log while opening a private appointment link (`/my-appointment/...`). | The logged address shows the path without the token, and the line names the client. No customer name, email, or mobile appears. | |
+
+### Privacy
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P9-PRI-01 | On Bella's site, follow "Privacy policy" and "Terms of use" in the footer. | Both pages open in Bella's design with Bella's name and contact details. | |
+| P9-PRI-02 | As Bella's owner: Customers > open a customer > "Download data". | A file downloads with the customer's details, appointments, and messages. The audit log has an entry that does not name the customer. | |
+| P9-PRI-03 | On the same customer, "Erase details" and confirm. | The customer is gone from Customers. Their appointments are still in the calendar, without the name, email, and mobile. | |
+| P9-PRI-04 | As a branch manager, open a customer. | No "Download data" or "Erase details" (owner only). | |
+| P9-PRI-05 | As the super-admin, cancel a test client. Open its page. | It says when its data can be erased (90 days after cancelling) and "Erase data" is not offered yet. | |
+
+### Backups
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P9-BAK-01 | `pwsh scripts/backup-local.ps1` | It prints `backup: /backups/ellieappointment_local-...`. The folder `backups/` has a new folder with `db.dump`, `files.tar.gz`, `keys.tar.gz`, `manifest`, and `SHA256SUMS`. `git status` does not show `backups/`. | |
+| P9-BAK-02 | `pwsh scripts/backup-local.ps1 -Action Check` | It lists each table's row count, says the last migration, files, and keys are "ok", and ends with "restore check: passed". No `ellieappointment_local_restorecheck` database is left behind. | |
+| P9-BAK-03 | Add a line to the drill log in `docs/backups.md` with today's date and the result. | | |
+
+### Search engines and keyboard
+
+| ID | Do this | Expect | Result |
+|---|---|---|---|
+| P9-SEO-01 | On `http://demo2.localhost:5000` (two branches), view the page source. | The head has a description, `<link rel="canonical" href="http://demo2.localhost:5000/">`, `og:title`, `og:url`, and a `application/ld+json` block with two `LocalBusiness` entries named "{business} - {branch}", with each branch's address, phone, and opening hours. | |
+| P9-SEO-02 | As the super-admin, set a hero text for demo1 and save. View demo1's page source. | The description is the start of the hero text. | |
+| P9-SEO-03 | Start an appointment and reach "Your details". View the page source. | `<meta name="robots" content="noindex">`. | |
+| P9-KEY-01 | On each demo site, click the address bar, then press Tab. | "Skip to content" appears at the top left. Enter jumps past the header to the page's content. | |
+| P9-KEY-02 | Keep pressing Tab through the home page and the appointment steps, in all three designs. | Every link, button, time, and field shows a clear ring when reached; you can make a whole appointment with the keyboard only. | |
+
+### Not practical by hand
+Covered by automated tests: every endpoint needs a permission or is on the reviewed public list; a restore brings back
+the row-level security rules, grants, and the double-booking constraint, and refuses an existing database, a
+non-empty folder, or a damaged backup; pruning keeps 14 daily and 12 monthly backups of one database only; the
+queries use their indexes; the times page under load; the cached sitemap cleared only for the client that changed; a
+business name with `</script>` in it cannot break the search data; every public page has one main heading, picture
+text, and unique element IDs.
 
 ## Phase 10: Deploy, custom domains, and pilot (not built yet)
 

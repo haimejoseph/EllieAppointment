@@ -1346,3 +1346,153 @@ isolation, and the posts module per client · `65bfbde` super-admin switch for t
 own head tags next to the theme stylesheet · `432356a` public posts pages in all three designs, with picture serving
 and a sitemap · `bda706f` owner's posts pages with pictures and a preview in the site's design · `db9d531` demo
 clients have the posts module with two posts and a draft
+
+## Phase 9: Hardening and quality
+
+**Finished:** 2026-12-11, on `develop` (ticked once you have signed `docs/hardening-checklist.md`).
+
+### In short
+Nothing new for customers to click, but the app is now **safe enough to put real businesses on it**. Browsers get
+strict security rules, sign-ins survive restarts, every address is checked to need the right permission, and logs
+name the client without holding private details. Errors and missing pages are friendly. For the **Data Privacy Act**,
+every client site has a privacy policy and terms of use, an owner can hand a customer their data or erase it, and the
+super-admin can erase a cancelled client's data after 90 days. The busiest queries have indexes and the slot engine
+was tested under load. **Backups** of the database, uploaded files, and keys can be made and restored, and that is
+tested on every test run. Search engines now get a proper description of each branch, and the site works better with
+a keyboard. The checklist for your review is `docs/hardening-checklist.md`.
+
+### What you can do now
+**1. Restart the app.** The migrations `AddCustomerErasure`, `AddClientDataErasure`, and `AddPerformanceIndexes` are
+already applied to your local database.
+
+**2. Review the checklist.** `docs/hardening-checklist.md` lists every protection with where to see it, and the
+open items with who closes them. Sign it at the top when you are happy with it; that is Phase 9's definition of done.
+
+**3. Privacy pages.** Every client site has `/privacy` and `/terms`, linked in the footer, with the business's own
+name and contact details filled in. The drafts for the lawyer are in `docs/legal/`.
+
+**4. A customer's data request.** As an owner: Customers > open a customer > **Download data** (everything held about
+them, as a file) or **Erase details** (asks first). Erasing keeps the appointments without the name, email, and
+mobile, so calendars and counts stay right, and deletes their messages and their customer record.
+
+**5. Erasing a cancelled client.** The super-admin home lists cancelled clients whose 90 days have passed. On the
+client's page, **Erase data** asks you to type the client's name. It deletes customers, appointments, staff,
+services, branches, posts, branding, domains, accounts, and their files; it keeps the client's name, payments with
+receipts, and the audit log. It cannot be undone.
+
+**6. Make a backup and prove it restores.** With Docker running:
+```
+pwsh scripts/backup-local.ps1                # a backup of your local database, files, and keys in backups/
+pwsh scripts/backup-local.ps1 -Action Check  # restores the newest one into a scratch copy, checks it, removes it
+```
+The `backups/` folder is git-ignored: it holds personal data and keys.
+
+**7. Look at the search data.** Open a demo site, view the page source (Ctrl+U), and find
+`application/ld+json`: one `LocalBusiness` per branch with its address, phone, email, and opening hours. Google's
+Rich Results Test can read it once the site is online.
+
+**8. Try the keyboard.** On a client site, press Tab once: "Skip to content" appears at the top left. Every link and
+button shows a clear ring when reached with Tab.
+
+### What exists in the app
+**Browser rules (9.1).** Think of the security headers as a house rulebook handed to the browser with every page:
+"only run scripts that came from this house and carry today's stamp", "never show this house inside someone else's
+window", "always use the locked door (HTTPS) for a year". Concretely: a content security policy with a new random
+stamp (nonce) for each request, frames only from the app itself, form posts only to the app, HSTS for a year (not for
+subdomains, because a client's own domain may have other subdomains), and one cookie policy (HttpOnly, SameSite=Lax,
+Secure outside Development). A test checks that every endpoint needs a permission or is on a reviewed public list, so
+a new page cannot be open by accident.
+
+**Keys that survive restarts.** The keys that sign sign-in cookies and emailed invite and reset links are kept on disk
+(`DataProtection:KeysPath`, default `App_Data/keys`). Before, a restart signed everyone out and broke links already
+emailed.
+
+**Logs and errors (9.3).** Every log line carries the client ID, and private-link tokens are cut out of logged
+addresses. Customer names, emails, and mobile numbers are not logged. A missing page shows "Page not found" in the
+client's own design on a client site; an error shows a plain apology with no technical details; the admin areas catch
+a crash in one part of the page without losing the whole screen.
+
+**Privacy (9.2).** See items 3 to 5 above. Both requests and the erasure are in the audit log without the customer's
+details. A cancelled client's data is kept 90 days (`Client.DataKeptAfterCancelledDays`), as the policy and contract
+drafts say.
+
+**Speed (9.4).** New indexes for the per-email request limit, the background jobs (running holds, appointments to
+complete, unfinished requests), and the follow-ups list, with tests that PostgreSQL actually uses them. The slot
+engine and the times page were tested with a busy month and many staff. Each client's sitemap and robots.txt are kept
+for a minute, per client, and dropped as soon as anything changes for that client. Pages are not cached: each carries
+the visitor's own form token, and the load test shows rendering each one is fast enough.
+
+**Backups (9.5).** Four small scripts in `scripts/backup/`, run in the same `postgres:18-alpine` image on any server:
+`backup.sh` (database, uploaded files, and keys in one dated folder with checksums), `prune.sh` (keeps 14 daily and
+12 monthly), `restore.sh` (into a new database and empty folders, never overwriting, refusing a damaged backup), and
+`restore-check.sh` (restores a scratch copy, compares it, removes it). A restore must also recreate the database's
+two app roles, because the row-level security rules name them; the script does that. `docs/backups.md` is the
+runbook, including the step-by-step restore after losing a server.
+
+**Search engines and accessibility (9.6).** The home page's description is the start of the client's own hero text
+(else "Make an appointment with ... online."), with a canonical address and the tags social sites read, using the hero
+picture (or the logo). Each active branch is described as a schema.org `LocalBusiness`. The client's text in it is
+escaped so it cannot break out of the data block. The details step is kept out of search results, like the code and
+private-link pages. Every site page has a skip link and a visible keyboard focus ring in the link color, which the
+palette already keeps readable on every surface.
+
+**Small things.** The `.gitignore` rule `Backup*/` from the Visual Studio template now applies only to the repository
+root (it was hiding `scripts/backup/`). The site cache lets concurrent requests share one render again; turning that
+off earlier was based on a wrong diagnosis.
+
+**No packages added.**
+
+### How it is checked
+1,164 tests in total (up from 1,088 at the end of Phase 8b).
+- **Security:** the headers and cookie rules on pages, errors, and early refusals; every endpoint's permission; the
+  keys kept across app restarts; client ID on log lines and no tokens in them.
+- **Privacy:** downloading and erasing a customer (owner only, other clients' customers never reachable, appointments
+  kept without details); erasing a cancelled client only after 90 days and only when cancelled, files deleted, payments
+  and receipts kept; the policy pages on client sites only.
+- **Speed:** the queries use their indexes; the times page under load; the sitemap cached per client and cleared by an
+  admin change for that client only.
+- **Backups (real PostgreSQL):** a database with the real migrations, two clients, appointments, files, and keys is
+  backed up and restored; every table's row count, the row-level security rules, grants, constraints (including the
+  double-booking one), indexes, files, and keys match, and the app login on the restored copy still sees one client
+  only. A restore refuses an existing database, a non-empty folder, and a damaged backup; pruning keeps the right ones.
+- **Search and accessibility:** the `LocalBusiness` data per branch (address, contact, hours, a business name with
+  `</script>` in it); the home page's head tags; the details step's "do not index"; every public page has a language,
+  a title, one main heading, the skip link, picture text, and unique element IDs.
+
+### Not there yet
+- **Backups are not scheduled.** There is no server yet: the daily backup, the weekly restore check, the encrypted
+  copy off the server, and failure alerts are set up in Phase 10 (`docs/backups.md`, "Schedule").
+- **A restore onto a new server** has not been done; only local and automated restores. Do one before the first real
+  client.
+- **The lawyer review** of `docs/legal/` is yours to arrange before the first real client.
+- **The pipeline checks** (gitleaks, vulnerable packages) run only once the Azure DevOps project exists.
+- **Admin areas** rely on MudBlazor's accessibility; they were not checked page by page.
+- **No CAPTCHA** (Turnstile) on public forms; the honeypot, rate limits, and per-email limit are the spam protection.
+- **A look in a real browser by Claude** at the skip link and focus ring was not done (your app was running). The
+  checks are in `docs/test-cases.md` (P9).
+
+### Your to-do
+1. Read the three migrations in `src/EllieAppointment.Migrations/Migrations/` (already applied locally).
+2. Review and sign `docs/hardening-checklist.md`.
+3. Restart the app and go through the Phase 9 tests in `docs/test-cases.md`.
+4. Send `docs/legal/` to a lawyer before the first real client.
+
+### Notes for later phases
+- **Phase 10:** add forwarded headers behind the proxy (rate limits must see the visitor's IP); keep `App_Data/keys`
+  and the storage folder on Docker volumes; schedule `backup.sh` daily and `restore-check.sh` weekly with an encrypted
+  off-site copy and alerts; do one full restore onto a fresh server; check HSTS once HTTPS is live; choose error
+  tracking and uptime checks (10.6). A CDN must keep the host in its cache key.
+
+### Commits
+`3814682` browser security headers with a per-request script nonce, one cookie policy, and a year of HSTS · `0a8d560`
+keep Data Protection keys on disk so restarts keep sign-ins and emailed links working · `3aa0596` every endpoint
+requires a policy or is on the reviewed public list · `f638f63` client ID on log lines and no private-link tokens in
+logs · `0814c7c` request summary lines go to the app's own logger · `87a945a` friendly error and not-found pages, and
+an error boundary in the admin areas · `afc5354` the owner can download or erase a customer's data · `30747a0` the
+super-admin can erase a cancelled client's data after 90 days · `8646a8e` privacy policy and terms of use on every
+client site · `800d572` client contract, privacy policy, and terms drafts for lawyer review · `fc1d87a` indexes for
+the per-email request limit, background jobs, and follow-ups · `f623c08` slot engine and times page under load ·
+`a642457` cache each client's sitemap and robots.txt · `df60479` an admin change reliably clears the cached sitemap ·
+`16824a4` concurrent requests for a cached site answer share one render · `e99cf94` backup and restore scripts,
+tested on every run · `2b51f9a` schema.org LocalBusiness per branch, a canonical address, and shared-link tags ·
+`5e7c7d9` a skip link and a visible keyboard focus ring
