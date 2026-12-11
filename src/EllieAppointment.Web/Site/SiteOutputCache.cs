@@ -16,6 +16,8 @@ namespace EllieAppointment.Web.Site;
 /// <para>
 /// Entries are keyed by the client ID (hard rule 4) and the host, kept for <see cref="Duration"/>, and tagged with
 /// the client, so any admin change for that client clears them at once (see <see cref="SiteCacheClearingAuditLog"/>).
+/// An answer that was already being made when the change landed is still stored, so it can show the old content for up
+/// to <see cref="Duration"/>; concurrent requests for the same answer wait for one render (the framework's locking).
 /// </para>
 /// </summary>
 public static class SiteOutputCache
@@ -53,9 +55,6 @@ public static class SiteOutputCache
             context.EnableOutputCaching = cacheable;
             context.AllowCacheLookup = cacheable;
             context.AllowCacheStorage = cacheable;
-            // No request coalescing: with it, an entry could be stored again just after an admin change cleared it
-            // (seen in tests), showing the old answer for another minute. These answers are cheap to make twice.
-            context.AllowLocking = false;
             if (cacheable)
             {
                 var clientId = client.ClientId!.Value;
