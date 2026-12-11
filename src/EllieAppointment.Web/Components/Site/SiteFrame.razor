@@ -3,6 +3,7 @@
     @Head
 </HeadContent>
 <div class="site" data-layout="@Layout">
+    <a class="site-skip" href="#main">Skip to content</a>
     <header class="site-header">
         <div class="site-header-row">
             <a class="site-brand" href="/">
@@ -40,7 +41,7 @@
         </div>
     </header>
 
-    <main class="@(IsHome ? "site-main site-main-home" : "site-main")">
+    <main id="main" tabindex="-1" class="@(IsHome ? "site-main site-main-home" : "site-main")">
         @if (IsHome)
         {
             @ChildContent

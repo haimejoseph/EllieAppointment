@@ -57,6 +57,11 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--site-color-background); }
 .site a { color: var(--site-color-link); }
+/* Keyboard focus is always visible: the link color passes 4.5:1 on every surface the site draws, so it shows as a ring. */
+.site :focus-visible { outline: 3px solid var(--site-color-link); outline-offset: 2px; }
+.site main:focus { outline: none; }
+.site-skip { position: absolute; left: var(--site-space); top: -100px; z-index: 10; padding: 10px 16px; background: var(--site-color-surface); color: var(--site-color-link); border-radius: 8px; }
+.site-skip:focus { top: var(--site-space); }
 .site img { max-width: 100%; display: block; }
 
 .site h1, .site h2, .site h3 {
