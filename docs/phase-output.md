@@ -1349,7 +1349,7 @@ clients have the posts module with two posts and a draft
 
 ## Phase 9: Hardening and quality
 
-**Finished:** 2026-12-11, on `develop` (ticked once you have signed `docs/hardening-checklist.md`).
+**Finished:** 2026-12-11, on `develop`. You reviewed the checklist the same day.
 
 ### In short
 Nothing new for customers to click, but the app is now **safe enough to put real businesses on it**. Browsers get
@@ -1464,7 +1464,7 @@ off earlier was based on a wrong diagnosis.
   copy off the server, and failure alerts are set up in Phase 10 (`docs/backups.md`, "Schedule").
 - **A restore onto a new server** has not been done; only local and automated restores. Do one before the first real
   client.
-- **The lawyer review** of `docs/legal/` is yours to arrange before the first real client.
+- **The lawyer review** of `docs/legal/` is deferred, by your decision, until before the first real client.
 - **The pipeline checks** (gitleaks, vulnerable packages) run only once the Azure DevOps project exists.
 - **Admin areas** rely on MudBlazor's accessibility; they were not checked page by page.
 - **No CAPTCHA** (Turnstile) on public forms; the honeypot, rate limits, and per-email limit are the spam protection.
@@ -1473,9 +1473,8 @@ off earlier was based on a wrong diagnosis.
 
 ### Your to-do
 1. Read the three migrations in `src/EllieAppointment.Migrations/Migrations/` (already applied locally).
-2. Review and sign `docs/hardening-checklist.md`.
-3. Restart the app and go through the Phase 9 tests in `docs/test-cases.md`.
-4. Send `docs/legal/` to a lawyer before the first real client.
+2. Restart the app and go through the Phase 9 tests in `docs/test-cases.md`.
+3. Later, before the first real client: send `docs/legal/` to a lawyer.
 
 ### Notes for later phases
 - **Phase 10:** add forwarded headers behind the proxy (rate limits must see the visitor's IP); keep `App_Data/keys`

@@ -314,5 +314,5 @@ A realistic first target is a working demo after Phase 5, and a pilot client aft
 - [x] 7 Notifications
 - [x] 8 Three designs and branding
 - [x] 8b Client posts (optional module)
-- [ ] 9 Hardening
+- [x] 9 Hardening
 - [ ] 10 Deploy, custom domains, pilot

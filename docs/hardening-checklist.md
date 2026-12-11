@@ -4,7 +4,7 @@ The written checklist from Phase 9's definition of done. Each line says what pro
 (code, test, or document). **Open** lines are known gaps, with the phase or person that closes them. OWASP ASVS
 level 1 was the guide; the chapter is in brackets.
 
-Reviewed by: ____________________  Date: ____________
+Reviewed by: the developer. Date: 2026-12-11.
 
 ## Sign-in and accounts [V2, V3]
 
@@ -64,8 +64,8 @@ Reviewed by: ____________________  Date: ____________
   after 90 days. Data is never deleted for non-payment.
 - [x] Unfinished requests and inquiries are deleted after 12 months; finished outbox emails lose their content and go
   after 30 days.
-- [ ] **Open (developer, before the first real client):** have a lawyer review `docs/legal/` (client contract, privacy
-  policy, terms of use).
+- [ ] **Open (deferred by the developer until before the first real client):** have a lawyer review `docs/legal/`
+  (client contract, privacy policy, terms of use).
 
 ## Supply chain and secrets [V14]
 
