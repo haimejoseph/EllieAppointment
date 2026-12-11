@@ -11,4 +11,9 @@
     <ProjectReference Include="..\..\src\EllieAppointment.Infrastructure\EllieAppointment.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\EllieAppointment.Migrations\EllieAppointment.Migrations.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The backup scripts run inside the test server's container (BackupScriptTests). -->
+    <None Include="..\..\scripts\backup\*.sh" LinkBase="backup" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

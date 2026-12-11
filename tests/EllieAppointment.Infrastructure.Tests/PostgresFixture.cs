@@ -1,3 +1,4 @@
+using DotNet.Testcontainers.Containers;
 using EllieAppointment.Infrastructure.Tests;
 using EllieAppointment.Tests.Shared;
 using Npgsql;
@@ -39,6 +40,12 @@ public sealed class PostgresFixture : IAsyncLifetime
             _sharedDatabaseLock.Release();
         }
     }
+
+    /// <summary>Runs a command inside the server's container, where pg_dump and the other PostgreSQL tools are.</summary>
+    public Task<ExecResult> ExecAsync(IList<string> command, CancellationToken cancellationToken) => _container.ExecAsync(command, cancellationToken);
+
+    public Task CopyAsync(byte[] content, string path, CancellationToken cancellationToken) =>
+        _container.CopyAsync(content, path, ct: cancellationToken);
 
     public async ValueTask InitializeAsync() => await _container.StartAsync();
 

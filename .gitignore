@@ -265,7 +265,7 @@ Generated_Code/
 # to a newer Visual Studio version. Backup files are not needed,
 # because we have git ;-)
 _UpgradeReport_Files/
-Backup*/
+/Backup*/
 UpgradeLog*.XML
 UpgradeLog*.htm
 ServiceFabricBackup/
@@ -488,3 +488,6 @@ $RECYCLE.BIN/
 
 # Local app data: development emails, uploaded files
 App_Data/
+
+# Local backups (scripts/backup-local.ps1): they hold personal data and keys
+/backups/
