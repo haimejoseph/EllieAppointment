@@ -55,7 +55,7 @@ Each phase is a vertical slice: build it, test it, commit it, then move on.
 - **Test libraries:** xUnit, AwesomeAssertions, NSubstitute, Testcontainers.
 - **Comments:** no obvious comments; XML docs only where they add information; comments explain why; no commented-out code.
 - **Razor components:** markup in the `.razor` file, all C# in a `.razor.cs` code-behind partial class (services through `[Inject]`). An architecture test enforces it.
-- **Git and CI/CD:** Azure Repos and Azure Pipelines (free tier: 5 users, 1,800 build minutes per month). Branches `develop` (dev environment) and `main` (production). No pull requests. Distinct commits per logical change, each building and passing tests, conventional messages. Push to `develop`, then `git merge --ff-only` into `main`.
+- **Git and CI/CD:** A private GitHub repository and GitHub Actions (free plan: 2,000 build minutes per month). Branches `develop` (dev environment) and `main` (production). No pull requests. Distinct commits per logical change, each building and passing tests, conventional messages. Push to `develop`, then `git merge --ff-only` into `main`.
 - **Migrations:** one per feature slice. Claude applies each migration it creates to the local database (together with any earlier pending ones) before reporting the work as done, so the developer never runs migrations by hand; the developer reviews them in the diff. Committed migrations are never edited. The dev and production databases are migrated only by the pipeline.
 - **Pipeline stages:** build and test on every push; deploy-dev only on `develop`; deploy-prod only on `main`; both gated on tests; optional approval on prod; migrations run before the new version starts.
 - **Hosting:** decided in Phase 10 and independent of development. Run in Docker so providers are swappable. Notes so far: Hostinger shared and cloud plans cannot run it (its VPS with Ubuntu can); Contabo is cheapest but has poor reviews; DigitalOcean Singapore is the leading option (about $24 for a 4 GB droplet, managed PostgreSQL from about $15, backups 20-30% of the droplet price); AWS Lightsail is similar; Oracle free tier is unsuitable for production.
@@ -87,7 +87,7 @@ Tips:
 - [ ] Create a Resend account before Phase 2.
 - [ ] Buy the product domain before Phase 5. Emailing real customers needs a verified sending domain (check current Resend requirements).
 - [x] Install: .NET 11 SDK, Docker Desktop, Git, an IDE (Visual Studio, Rider, or VS Code).
-- [ ] Create the Azure DevOps project and a private Azure Repos repository.
+- [ ] Create a private GitHub repository.
 
 ---
 
@@ -98,7 +98,7 @@ Tips:
 - 0.2 `docker-compose.yml` with PostgreSQL for local development.
 - 0.3 EF Core `AppDbContext`, connection string via user-secrets, first empty migration.
 - 0.4 Logging (Serilog), health check endpoint, `.editorconfig`, nullable on, warnings as errors, comment rules in the analyzer settings where possible.
-- 0.5 Azure Pipelines: build and test on every push. Branches `develop` and `main`.
+- 0.5 GitHub Actions: build and test on every push. Branches `develop` and `main`.
 - 0.6 Architecture tests (NetArchTest) enforcing the project dependency direction. `app.MapEllieApi()` wired with one health endpoint.
 
 **Test as we go:** `dotnet build` and `dotnet test` pass, the app runs, `/health` returns OK, the pipeline is green.
@@ -275,7 +275,7 @@ Tips:
 - 10.1 Dockerfile and production compose file.
 - 10.2 Choose and set up hosting (see Technical decisions), PostgreSQL (managed or self-hosted), environment-based secrets.
 - 10.3 Cloudflare DNS for the product domain, wildcard `*.yourapp.com` subdomains and SSL.
-- 10.4 Azure Pipelines CD: build image, deploy to dev from `develop` and to prod from `main`, run migrations, smoke test, optional prod approval. Dev shares the production server, with a separate app and database.
+- 10.4 GitHub Actions CD: build image, deploy to dev from `develop` and to prod from `main`, run migrations, smoke test, optional prod approval. Dev shares the production server, with a separate app and database.
 - 10.5 **Custom domains:** automatic HTTPS per domain through Caddy on-demand TLS (Let's Encrypt) with an internal "is this domain registered and verified?" endpoint. You check DNS and mark the domain verified in super-admin. Give the client DNS instructions (a bare domain usually needs an A record; a subdomain can use a CNAME). Automatic DNS verification and Cloudflare for SaaS are later options. Admin sign-in stays on the central address.
 - 10.6 Monitoring: choose the error-tracking and uptime tools (compare current free tiers), then set up the uptime check, error tracking, and log retention.
 - 10.7 Simple product marketing page inside the app.

@@ -11,7 +11,7 @@ A new section is added at the end of every phase.
 ## Phase 0: Setup and skeleton
 
 **Finished:** 2026-12-02, on `develop`. The code is done. The phase is not ticked in the plan until the first Azure
-Pipelines run is green, because the Azure DevOps project does not exist yet.
+Pipelines run is green, because the Azure DevOps project does not exist yet. (2026-12-14: now GitHub Actions.)
 
 ### In short
 An empty but properly structured app that builds, tests, and runs. There are no features for clients or customers
@@ -1465,7 +1465,7 @@ off earlier was based on a wrong diagnosis.
 - **A restore onto a new server** has not been done; only local and automated restores. Do one before the first real
   client.
 - **The lawyer review** of `docs/legal/` is deferred, by your decision, until before the first real client.
-- **The pipeline checks** (gitleaks, vulnerable packages) run only once the Azure DevOps project exists.
+- **The pipeline checks** (gitleaks, vulnerable packages) run only once the GitHub repository is connected.
 - **Admin areas** rely on MudBlazor's accessibility; they were not checked page by page.
 - **No CAPTCHA** (Turnstile) on public forms; the honeypot, rate limits, and per-email limit are the spam protection.
 - **A look in a real browser by Claude** at the skip link and focus ring was not done (your app was running). The

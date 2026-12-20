@@ -96,7 +96,7 @@ Found while preparing these tests and not fixed yet. The tests listed here are e
 | P0-07 | In VS Code, start "EllieAppointment.Web" from Run and Debug. | The database starts, the app builds, and the browser opens. | |
 | P0-08 | Run `git ls-files .env "*App_Data*"`. | Prints nothing: passwords, emails, and receipts are not in the repo. | |
 | P0-09 | Run `dotnet list package --vulnerable --include-transitive`. | Every project: "no vulnerable packages". | |
-| P0-10 | Push `develop` to Azure Repos. | The pipeline runs by itself: secret scan, vulnerable-package check, build, and tests are green, and test results show in the run. | |
+| P0-10 | Push `develop` to GitHub. | The pipeline runs by itself: secret scan, vulnerable-package check, build, and tests are green, and test results show in the run. | |
 
 ---
 

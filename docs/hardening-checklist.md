@@ -73,7 +73,7 @@ Reviewed by: the developer. Date: 2026-12-11.
   history in the pipeline.
 - [x] `dotnet list package --vulnerable --include-transitive` fails the pipeline build on a vulnerable package.
 - [x] Only free, permissively licensed packages (no MediatR, AutoMapper, FluentAssertions v8+).
-- [ ] **Open (Phase 0/10):** both pipeline checks run only once the Azure DevOps project exists.
+- [ ] **Open (Phase 0/10):** both pipeline checks run only once the GitHub repository is connected.
 
 ## Performance (9.4)
 

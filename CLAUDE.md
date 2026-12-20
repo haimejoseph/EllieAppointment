@@ -27,7 +27,7 @@ Customers (the clients' end users) make an appointment for a service with a staf
 - Images: SkiaSharp (MIT), from Phase 3.
 - Files: `IFileStorage` abstraction, local disk first.
 - Tests: xUnit, AwesomeAssertions (**not FluentAssertions**: v8+ is paid), NSubstitute, Testcontainers (real PostgreSQL), NetArchTest for architecture rules.
-- Source control and CI/CD: Azure Repos + Azure Pipelines. Deploy with Docker. Hosting is decided in Phase 10 (leaning DigitalOcean Singapore).
+- Source control and CI/CD: a private GitHub repository + GitHub Actions. Deploy with Docker. Hosting is decided in Phase 10 (leaning DigitalOcean Singapore).
 
 ## Product rules
 - **No AI inside the app.** No runtime AI service or model, no AI-generated text. AI is a development aid only.
@@ -106,7 +106,7 @@ Local clients: use `*.localhost` (for example `demo1.localhost:5000`), and `admi
 ### Git, branches, commits
 - Branches: `develop` (deploys to dev) and `main` (deploys to prod). No pull requests: sole developer. Push to `develop`; promote with `git merge --ff-only` into `main`.
 - **Distinct commits per logical change.** Group changes that belong together (code plus its tests) into one commit. Each commit builds and passes tests. Do not make one giant commit per phase. Use conventional messages (`feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`).
-- Azure Pipelines: build and test on every push. Deploy-dev only from `develop`, deploy-prod only from `main`, both gated on passing tests. Optional approval check on prod. Run migrations in the pipeline before the new app version starts.
+- GitHub Actions (`.github/workflows/ci-cd.yml`): build and test on every push. Until Phase 10, `develop` deploys to the household test server (`docs/test-server.md`). Deploy-dev only from `develop`, deploy-prod only from `main`, both gated on passing tests. Optional approval check on prod. Run migrations in the pipeline before the new app version starts.
 
 ## How we work (Claude + developer)
 1. Start each session by reading this file, `docs/PLAN.md`, and the Status section below.
@@ -127,7 +127,7 @@ Online deposits and payments, automated subscription billing, SMS, Google Calend
 See the "Open decisions" section in `docs/PLAN.md`. Do not assume an answer for those without asking.
 
 ## Status
-- [ ] Phase 0: Setup. Code, tests, and pipeline file done 2026-12-02 on `develop`; not ticked until the first Azure Pipelines run is green (the Azure DevOps project does not exist yet).
+- [ ] Phase 0: Setup. Code, tests, and pipeline file done 2026-12-02 on `develop`; not ticked until the first GitHub Actions run is green (the GitHub repository is not connected yet).
 - [x] Phase 1: Client foundation, done 2026-12-02 on `develop`.
 - [x] Phase 2: Authentication, admin shell, and client billing, done 2026-12-02 on `develop`.
 - [x] Phase 3: Services and staff, done 2026-12-07 on `develop`.
@@ -139,6 +139,7 @@ See the "Open decisions" section in `docs/PLAN.md`. Do not assume an answer for 
 - [x] Phase 8b: Client posts, done 2026-12-09 on `develop`.
 - [x] Phase 9: Hardening and quality, done 2026-12-11 on `develop` (checklist reviewed by the developer).
 - Current phase: 10 (next)
+- 2026-12-14: moved CI/CD from Azure DevOps to GitHub and GitHub Actions (free). A household test server (a laptop on the home network with a self-hosted runner) gets every `develop` push; `deploy/` runs in Development mode over plain HTTP and is never for real users.
 - Last updated: 2026-12-11
 - Notes / decisions: planning decisions settled 2026-11-30, including multiple branches, branch managers, home page, and contact form (see `docs/PLAN.md`). Subscription price and hosting are still open.
 - 2026-12-02: database names are snake_case (EFCore.NamingConventions). `dotnet test` runs xUnit v3 on Microsoft.Testing.Platform (`global.json`), which fails a test project that runs zero tests (exit code 8). The local database uses port 5433.
