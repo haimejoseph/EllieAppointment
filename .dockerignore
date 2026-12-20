@@ -1,0 +1,13 @@
+.git
+.github
+.vs
+.vscode
+.env
+**/.env
+**/bin
+**/obj
+**/App_Data
+artifacts
+deploy
+docs
+tests

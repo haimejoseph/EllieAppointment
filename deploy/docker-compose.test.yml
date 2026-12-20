@@ -1,0 +1,73 @@
+# The household test server: a second computer on the home network, updated by the pipeline through deploy.ps1.
+# It runs in Development mode on purpose: plain HTTP, demo businesses, and emails saved to files instead of sent.
+# Never use this file for a server that real people or the internet can reach.
+name: ellieappointment-test
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, so the temporary server that runs while the volume is first set up does not count.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Run once per deployment, before the app is replaced.
+  migrate:
+    image: ${MIGRATOR_IMAGE:?}
+    profiles: [deploy]
+    environment:
+      DOTNET_ENVIRONMENT: Development
+      ConnectionStrings__Migrations: Host=db;Database=ellieappointment_dev;Username=postgres;Password=${DB_OWNER_PASSWORD:?}
+
+  # The migrations create the two app roles without a login.
+  roles:
+    image: postgres:18-alpine
+    profiles: [deploy]
+    environment:
+      PGPASSWORD: ${DB_OWNER_PASSWORD:?}
+    command:
+      - psql
+      - --host=db
+      - --username=postgres
+      - --dbname=ellieappointment_dev
+      - --set=ON_ERROR_STOP=1
+      - --command=ALTER ROLE ellieappointment_dev_app LOGIN PASSWORD '${DB_APP_PASSWORD:?}'; ALTER ROLE ellieappointment_dev_system LOGIN PASSWORD '${DB_SYSTEM_PASSWORD:?}';
+
+  app:
+    image: ${APP_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      DetailedErrors: "false"
+      ConnectionStrings__App: Host=db;Database=ellieappointment_dev;Username=ellieappointment_dev_app;Password=${DB_APP_PASSWORD:?}
+      ConnectionStrings__System: Host=db;Database=ellieappointment_dev;Username=ellieappointment_dev_system;Password=${DB_SYSTEM_PASSWORD:?}
+    ports:
+      - "5000:8080"
+    volumes:
+      - app-data:/app/App_Data
+
+  # The testers' mailbox: lists the saved emails, including sign-in and invite links.
+  inbox:
+    image: python:3-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    command: ["python", "-m", "http.server", "8025", "--directory", "/data/emails"]
+    ports:
+      - "8025:8025"
+    volumes:
+      - app-data:/data:ro
+
+volumes:
+  db-data:
+  app-data:
